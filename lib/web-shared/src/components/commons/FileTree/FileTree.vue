@@ -232,6 +232,18 @@ async function reloadDir(key) {
   await load(key, true)
 }
 
+// 重读这个目录和它下面所有展开过的层；收起的分支留着缓存，展开时再读。
+async function reloadSubtree(key) {
+  const prefix = String(key || '')
+  const keys = [prefix]
+  for (const item of Object.keys(expanded)) {
+    if (!expanded[item] || keys.includes(item)) continue
+    if (prefix && item !== prefix && !item.startsWith(prefix + '/')) continue
+    keys.push(item)
+  }
+  await Promise.all(keys.map((item) => load(item, true)))
+}
+
 // 外部变化后重读：只动正在展开的层，折叠层的缓存与整棵树的展开状态都留着。
 async function reloadExpanded() {
   const keys = Object.keys(expanded).filter((key) => expanded[key])
@@ -445,6 +457,7 @@ defineExpose({
   reveal,
   reload,
   reloadDir,
+  reloadSubtree,
   reloadExpanded,
   reloadDirs,
   refreshAll,
