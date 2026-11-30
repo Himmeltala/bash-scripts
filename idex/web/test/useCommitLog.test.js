@@ -95,3 +95,36 @@ test('加载更多去重，翻完一页就标记到底', async () => {
   await view.more()
   assert.equal(view.entries.value.length, 1)
 })
+
+test('导出取说明按提交缓存，路径回填到列表条目', async () => {
+  let commits = 0
+  const client = {
+    log: async () => ({
+      entries: [entry('r1', [{ path: 'a.js', name: 'a.js', action: 'M' }]), entry('r2')],
+      remote: null,
+    }),
+    commit: async (ws, rev) => {
+      commits += 1
+      return {
+        revision: rev,
+        paths: [{ path: 'b.js', name: 'b.js', action: 'A' }],
+        message: `说明 ${rev}`,
+      }
+    },
+    revision: async () => ({ text: '', truncated: false }),
+  }
+  const view = setup(client)
+  await view.load()
+  // 首屏会自动选中第一条并取一次说明。
+  commits = 0
+  await view.detailOf(view.current.value)
+  assert.equal(commits, 0)
+
+  const target = view.entries.value[1]
+  const first = await view.detailOf(target)
+  const second = await view.detailOf(target)
+  assert.equal(commits, 1)
+  assert.equal(first.message, '说明 r2')
+  assert.equal(second, first)
+  assert.deepEqual(target.paths.map((item) => item.path), ['b.js'])
+})

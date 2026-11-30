@@ -12,6 +12,41 @@
       远端没同步上：{{ remote.error }}，下面是上次同步到的记录。
     </p>
 
+    <div class="tools">
+      <template v-if="pickMode">
+        <span class="picked">已选 {{ picked.size }} 条</span>
+        <v-btn size="small" variant="text" @click="pickAll">全选本页</v-btn>
+        <v-btn size="small" variant="text" :disabled="!picked.size" @click="clearPicked">
+          清空
+        </v-btn>
+        <v-spacer />
+        <v-btn size="small" variant="text" @click="cancelPick">取消</v-btn>
+        <v-btn
+          size="small"
+          variant="flat"
+          color="primary"
+          prepend-icon="mdi-image-outline"
+          :loading="exporting"
+          :disabled="!picked.size"
+          @click="exportPicked"
+        >
+          导出图片
+        </v-btn>
+      </template>
+      <template v-else>
+        <v-spacer />
+        <v-btn
+          size="small"
+          variant="text"
+          prepend-icon="mdi-image-outline"
+          :disabled="!entries.length"
+          @click="pickMode = true"
+        >
+          导出图片
+        </v-btn>
+      </template>
+    </div>
+
     <div ref="splitRef" class="split" :class="{ resizing }">
       <aside class="revs" :style="{ '--list-width': `${listWidth}px` }">
         <EmptyState
@@ -28,7 +63,7 @@
             active: current && current.revision === entry.revision,
             incoming: !entry.local,
           }"
-          @click="select(entry)"
+          @click="rowClick(entry)"
         >
           <svg
             v-if="lineOf(entry)"
@@ -51,6 +86,13 @@
           </svg>
           <div class="revbody" :style="isGit ? { paddingLeft: `${graphWidth}px` } : null">
             <div class="line1">
+              <label v-if="pickMode" class="pick" @click.stop>
+                <input
+                  type="checkbox"
+                  :checked="picked.has(entry.revision)"
+                  @change="togglePick(entry)"
+                />
+              </label>
               <span class="rev mono">{{ revLabel(entry.revision) }}</span>
               <span class="author">{{ entry.author || '（无作者）' }}</span>
               <span class="date">{{ formatDateTime(entry.date) }}</span>
@@ -325,11 +367,12 @@ import {
   tone,
 } from '../lib/logView'
 import { useCommitLog } from '../composables/useCommitLog'
+import { downloadCanvas, renderCommitSheet } from '../lib/commitImage'
 import MergeDiffEditor from '../../editor/components/MergeDiffEditor.vue'
 import { toast } from '../../../utils/notice'
 import { useEditorSettings } from '../../settings/composables/useSettings'
 import { usePreferencesStore } from '../../../stores/preferences'
-import { useFileTree, useSplitPane } from '@bash-scripts/web-shared'
+import { treeRows as flattenTree, useFileTree, useSplitPane } from '@bash-scripts/web-shared'
 
 const props = defineProps({
   ws: { type: Object, required: true },
@@ -367,6 +410,7 @@ const {
   load,
   more,
   select,
+  detailOf,
   openPath,
   showDeferred,
 } = useCommitLog({
@@ -480,6 +524,98 @@ function toggleDiff() {
   diffCollapsed.value = true
 }
 
+// 导出图片：进选择模式后勾多条提交，按列表顺序合成一张长图。
+const pickMode = ref(false)
+const picked = ref(new Set())
+const exporting = ref(false)
+
+function rowClick(entry) {
+  if (pickMode.value) togglePick(entry)
+  else select(entry)
+}
+
+function togglePick(entry) {
+  const next = new Set(picked.value)
+  if (next.has(entry.revision)) next.delete(entry.revision)
+  else next.add(entry.revision)
+  picked.value = next
+}
+
+function pickAll() {
+  picked.value = new Set(entries.value.map((entry) => entry.revision))
+}
+
+function clearPicked() {
+  picked.value = new Set()
+}
+
+function cancelPick() {
+  pickMode.value = false
+  picked.value = new Set()
+}
+
+// 图片里的文件清单跟列表当前的摊平方式走，但目录一律展开，免得导出缺文件。
+function imageRows(paths) {
+  if (logFilesMode.value === 'tree') {
+    return flattenTree(paths, {}, (file) => ({ label: shortenPath(file.name, 40) })).map((row) =>
+      row.kind === 'dir'
+        ? { kind: 'dir', label: row.name, depth: row.depth, count: row.count }
+        : { kind: 'file', label: row.label, depth: row.depth, action: row.file.action },
+    )
+  }
+  return paths.map((item) => ({
+    kind: 'file',
+    label: shortenPath(shortPath(item.path), 60),
+    depth: 0,
+    action: item.action,
+  }))
+}
+
+function imageCard(entry, info) {
+  const paths = ((info && info.paths && info.paths.length ? info.paths : entry.paths) || []).slice()
+  const state = stateOf(entry)
+  return {
+    revision: revLabel(entry.revision),
+    labels: refsOf(entry).map((mark) => ({ text: mark.text, kind: mark.kind })),
+    state: state ? { text: state.text, kind: state.kind } : null,
+    author: (info && info.author) || entry.author || '（无作者）',
+    date: formatDateTime((info && info.date) || entry.date),
+    message: (info && info.message) || entry.message || '（没有写提交说明）',
+    parents: (info && info.parents) || [],
+    detailRefs: (info && info.refs) || [],
+    files: imageRows(paths),
+  }
+}
+
+function imageName(count) {
+  const now = new Date()
+  const pad = (value) => String(value).padStart(2, '0')
+  return `提交记录-${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${count}条.png`
+}
+
+async function exportPicked() {
+  const list = entries.value.filter((entry) => picked.value.has(entry.revision))
+  if (!list.length || exporting.value) return
+  exporting.value = true
+  try {
+    const cards = []
+    for (const entry of list) {
+      cards.push(imageCard(entry, await detailOf(entry)))
+    }
+    const canvas = renderCommitSheet({
+      commits: cards,
+      colors: theme.current.value.colors,
+      scale: 2,
+    })
+    downloadCanvas(canvas, imageName(list.length))
+    toast(`已导出 ${list.length} 条提交`, 'success')
+  } catch (err) {
+    toast(`导出图片失败：${err.message}`, 'error')
+  } finally {
+    exporting.value = false
+  }
+}
+
 const diffTitle = computed(() => {
   if (!current.value) return ''
   const rev = revLabel(current.value.revision)
@@ -495,6 +631,19 @@ defineExpose({ load })
   flex-direction: column;
   flex: 1 1 auto;
   min-height: 0;
+}
+.tools {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 2px 8px;
+  border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.08);
+}
+.picked {
+  font-size: 0.78rem;
+  color: rgb(var(--v-theme-on-surface-variant));
 }
 .split {
   flex: 1 1 auto;
@@ -553,6 +702,19 @@ defineExpose({ load })
   display: flex;
   align-items: baseline;
   gap: 8px;
+}
+.pick {
+  display: inline-flex;
+  align-items: center;
+  align-self: center;
+  cursor: pointer;
+}
+.pick input {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: rgb(var(--v-theme-primary));
+  cursor: pointer;
 }
 .rev {
   font-size: 0.78rem;

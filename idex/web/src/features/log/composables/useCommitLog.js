@@ -22,6 +22,9 @@ export function useCommitLog({ wsId, refresh, allBranches, diffScope, isGit, pag
   // 只留最近看过的几条：两份整文件原文不小，翻得越久越占内存。
   const textCache = new Map()
   const TEXT_CACHE_MAX = 30
+  // 说明只在选中时取；导出多选要逐条取，看过的按提交号留着，免得来回重复请求。
+  const detailCache = new Map()
+  const DETAIL_CACHE_MAX = 60
   // 锁文件与构建产物不自动取差异。同一提交里点过“加载差异”的路径记下来，换回来不再拦；
   // 换提交要重新拦一次，同一个路径在不同提交里的差异是另一份。
   const revealed = ref(new Set())
@@ -139,9 +142,16 @@ export function useCommitLog({ wsId, refresh, allBranches, diffScope, isGit, pag
     if (entry.paths.length) await openPath(entry.paths[0].path)
   }
 
+  function rememberDetail(revision, data) {
+    if (!data) return
+    detailCache.set(revision, data)
+    while (detailCache.size > DETAIL_CACHE_MAX) detailCache.delete(detailCache.keys().next().value)
+  }
+
   async function loadDetail(entry) {
     try {
       const data = await client.commit(wsId(), entry.revision)
+      rememberDetail(entry.revision, data)
       // 连点不同提交时，晚到的旧结果不能盖住当前选中的说明。
       if (current.value && current.value.revision === entry.revision) detail.value = data
       return data
@@ -149,6 +159,28 @@ export function useCommitLog({ wsId, refresh, allBranches, diffScope, isGit, pag
       // 取不到就继续用列表里的第一行，不影响看差异。
       return null
     }
+  }
+
+  // 导出图片按提交号逐条取说明，不动当前选中；取到的路径也回填到列表条目。
+  async function detailOf(entry) {
+    if (!entry) return null
+    const revision = entry.revision
+    if (current.value && current.value.revision === revision && detail.value) {
+      rememberDetail(revision, detail.value)
+      return detail.value
+    }
+    if (detailCache.has(revision)) return detailCache.get(revision)
+    let data = null
+    try {
+      data = await client.commit(wsId(), revision)
+    } catch (err) {
+      return null
+    }
+    rememberDetail(revision, data)
+    if (data && data.paths && data.paths.length && !(entry.paths || []).length) {
+      entry.paths = data.paths
+    }
+    return data
   }
 
   async function openPath(path) {
@@ -278,6 +310,7 @@ export function useCommitLog({ wsId, refresh, allBranches, diffScope, isGit, pag
     load,
     more,
     select,
+    detailOf,
     openPath,
     showDeferred,
   }
