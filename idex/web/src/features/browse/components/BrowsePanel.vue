@@ -607,26 +607,28 @@
       </template>
     </div>
 
-    <div v-if="uploads.length" class="upload-panel">
-      <div class="upload-head">
-        <span>{{ uploadBusy ? '正在上传' : '上传完成' }}</span>
-        <button type="button" class="upload-close" title="关闭" @click="clearUploads">
-          <v-icon size="14">mdi-close</v-icon>
-        </button>
-      </div>
-      <div v-for="item in uploads" :key="item.id" class="upload-row">
-        <div class="upload-line">
-          <span class="upload-name" :title="item.error || item.name">{{ item.name }}</span>
-          <span class="upload-state" :class="item.state">{{ uploadStateText(item) }}</span>
+    <Transition name="upload-pop">
+      <div v-if="uploads.length" class="upload-panel">
+        <div class="upload-head">
+          <span>{{ uploadBusy ? '正在上传' : '上传完成' }}</span>
+          <button type="button" class="upload-close" title="关闭" @click="clearUploads">
+            <v-icon size="14">mdi-close</v-icon>
+          </button>
         </div>
-        <v-progress-linear
-          v-if="item.state === 'uploading'"
-          :model-value="item.percent"
-          height="3"
-          color="primary"
-        />
+        <div v-for="item in uploads" :key="item.id" class="upload-row">
+          <div class="upload-line">
+            <span class="upload-name" :title="item.error || item.name">{{ item.name }}</span>
+            <span class="upload-state" :class="item.state">{{ uploadStateText(item) }}</span>
+          </div>
+          <v-progress-linear
+            v-if="item.state === 'uploading'"
+            :model-value="item.percent"
+            height="3"
+            color="primary"
+          />
+        </div>
       </div>
-    </div>
+    </Transition>
 
     <FloatingDialog
       v-model="uploadAsk.on"
@@ -1927,6 +1929,17 @@ onBeforeUnmount(() => {
   outline-offset: -2px;
   border-radius: 4px;
   background: rgba(var(--v-theme-primary), 0.08);
+}
+/* 上传提示的进出跟全局动画方案走：无动画时时长 0，直接出现。 */
+.upload-pop-enter-active,
+.upload-pop-leave-active {
+  transition: opacity var(--bash-anim-dur-fast) var(--bash-anim-ease),
+    transform var(--bash-anim-dur-fast) var(--bash-anim-ease);
+}
+.upload-pop-enter-from,
+.upload-pop-leave-to {
+  opacity: 0;
+  transform: translateY(8px);
 }
 .upload-panel {
   position: absolute;
