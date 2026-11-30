@@ -30,7 +30,7 @@ const PALETTES = {
     gutterBg: '#f6f8fa',
     gutterFg: '#57606a',
     border: '#d0d7de',
-    selection: '#0969da33',
+    selection: '#0969da40',
     activeLine: '#f6f8fa',
     activeGutter: '#eaeef2',
     keyword: '#cf222e',
@@ -52,7 +52,7 @@ const PALETTES = {
     gutterBg: '#010409',
     gutterFg: '#8b949e',
     border: '#30363d',
-    selection: '#3392ff44',
+    selection: '#3392ff55',
     activeLine: '#161b22',
     activeGutter: '#161b22',
     keyword: '#ff7b72',
@@ -74,8 +74,8 @@ const PALETTES = {
     gutterBg: '#282c34',
     gutterFg: '#5c6370',
     border: '#3e4451',
-    selection: '#3e4451',
-    activeLine: '#2c313c',
+    selection: '#4a5263',
+    activeLine: 'rgba(44, 49, 60, 0.55)',
     activeGutter: '#2c313c',
     keyword: '#c678dd',
     string: '#98c379',
@@ -96,8 +96,8 @@ const PALETTES = {
     gutterBg: '#282a36',
     gutterFg: '#6272a4',
     border: '#44475a',
-    selection: '#44475a',
-    activeLine: '#44475a',
+    selection: '#51567a',
+    activeLine: 'rgba(68, 71, 90, 0.55)',
     activeGutter: '#44475a',
     keyword: '#ff79c6',
     string: '#f1fa8c',
@@ -169,7 +169,10 @@ function chrome(palette) {
       },
       '.cm-activeLine': { backgroundColor: palette.activeLine },
       '.cm-activeLineGutter': { backgroundColor: palette.activeGutter },
-      '&.cm-focused .cm-selectionBackground, .cm-selectionBackground, .cm-content ::selection': {
+      // 活动行底色画在选区层上面，会把刚选中的那行盖住；有选区时先让开。
+      '&:has(.cm-selectionBackground) .cm-activeLine': { backgroundColor: 'transparent' },
+      // 焦点态选择层的规则要压过 CodeMirror 自带的高特异度配色，否则选区会被画成深灰。
+      '&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-content ::selection': {
         backgroundColor: palette.selection,
       },
       '.cm-tooltip': {
@@ -177,7 +180,15 @@ function chrome(palette) {
         backgroundColor: palette.bg,
       },
       '.cm-panels': { backgroundColor: palette.gutterBg, color: palette.fg },
-      '.cm-searchMatch': { backgroundColor: palette.selection },
+      '.cm-searchMatch': {
+        backgroundColor: withAlpha(palette.link, 0.3),
+        outline: `1px solid ${withAlpha(palette.link, 0.55)}`,
+        borderRadius: '2px',
+      },
+      '.cm-searchMatch.cm-searchMatch-selected': {
+        backgroundColor: withAlpha(palette.link, 0.5),
+      },
+      '.cm-selectionMatch': { backgroundColor: withAlpha(palette.link, 0.18) },
       '.cm-button': {
         backgroundImage: 'none',
         backgroundColor: palette.gutterBg,
@@ -263,10 +274,11 @@ function autoTheme() {
         color: 'rgb(var(--v-theme-on-surface-variant))',
         borderRight: '1px solid rgba(var(--v-theme-on-surface), 0.08)',
       },
-      '.cm-activeLine': { backgroundColor: 'rgba(var(--v-theme-primary), 0.1)' },
+      '.cm-activeLine': { backgroundColor: 'rgba(var(--v-theme-primary), 0.06)' },
       '.cm-activeLineGutter': { backgroundColor: 'rgba(var(--v-theme-primary), 0.06)' },
-      '&.cm-focused .cm-selectionBackground, .cm-selectionBackground, .cm-content ::selection': {
-        backgroundColor: 'rgba(var(--v-theme-primary), 0.28)',
+      '&:has(.cm-selectionBackground) .cm-activeLine': { backgroundColor: 'transparent' },
+      '&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-content ::selection': {
+        backgroundColor: 'rgba(var(--v-theme-primary), 0.34)',
       },
       '.cm-tooltip': {
         border: '1px solid rgba(var(--v-theme-on-surface), 0.12)',
@@ -276,7 +288,15 @@ function autoTheme() {
         backgroundColor: 'rgb(var(--v-theme-surface-variant))',
         color: 'rgb(var(--v-theme-on-surface))',
       },
-      '.cm-searchMatch': { backgroundColor: 'rgba(var(--v-theme-primary), 0.28)' },
+      '.cm-searchMatch': {
+        backgroundColor: 'rgba(var(--v-theme-primary), 0.28)',
+        outline: '1px solid rgba(var(--v-theme-primary), 0.55)',
+        borderRadius: '2px',
+      },
+      '.cm-searchMatch.cm-searchMatch-selected': {
+        backgroundColor: 'rgba(var(--v-theme-primary), 0.46)',
+      },
+      '.cm-selectionMatch': { backgroundColor: 'rgba(var(--v-theme-primary), 0.16)' },
       '.cm-button': {
         backgroundImage: 'none',
         backgroundColor: 'rgb(var(--v-theme-surface))',
