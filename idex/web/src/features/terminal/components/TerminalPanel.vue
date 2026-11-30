@@ -18,13 +18,15 @@
       />
     </div>
     <div class="term-body">
-      <TerminalView
+      <!-- 每个终端常驻在自己的位置上，只切显隐；display 来回切会让 xterm 重排画布。 -->
+      <div
         v-for="item in items"
-        v-show="item.key === activeKey"
         :key="item.key"
-        :session="item"
-        :active="item.key === activeKey"
-      />
+        class="term-slot"
+        :class="{ active: item.key === activeKey }"
+      >
+        <TerminalView :session="item" :active="item.key === activeKey" />
+      </div>
       <EmptyState
         v-if="!items.length"
         icon="mdi-console"
@@ -188,9 +190,19 @@ async function closeTab(key) {
   border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.08);
 }
 .term-body {
+  position: relative;
   flex: 1 1 auto;
   min-height: 0;
   display: flex;
   overflow: hidden;
+}
+.term-slot {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  visibility: hidden;
+}
+.term-slot.active {
+  visibility: visible;
 }
 </style>

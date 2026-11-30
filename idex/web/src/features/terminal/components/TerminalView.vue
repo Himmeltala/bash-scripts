@@ -349,8 +349,13 @@ function closeFind() {
 
 function fit() {
   const el = wrap.value
-  if (!el || !props.session.fit || el.clientWidth < 40 || el.clientHeight < 30) return
-  props.session.fit.fit()
+  const addon = props.session.fit
+  const term = props.session.term
+  if (!el || !addon || el.clientWidth < 40 || el.clientHeight < 30) return
+  // 尺寸没变就别再 resize：切页签会重画一遍画布，看着像抖了一下。
+  const next = addon.proposeDimensions()
+  if (next && term && next.cols === term.cols && next.rows === term.rows) return
+  addon.fit()
 }
 
 function scheduleFit() {
