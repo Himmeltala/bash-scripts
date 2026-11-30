@@ -57,8 +57,8 @@ html .v-snackbar-transition-leave-active {
   transition-timing-function: var(--bash-anim-ease) !important;
 }
 
-/* 带前置图标的按钮，图标与文字都按中间线排；中文字形不会比图标低一两个像素。 */
-.v-btn:has(.v-btn__prepend) .v-btn__content {
+/* 按钮文字按中间线排：只有文字的和带前置图标的中文字形都不会偏低。 */
+.v-btn .v-btn__content {
   display: inline-flex;
   align-items: center;
   line-height: 1;
