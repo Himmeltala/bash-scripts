@@ -48,6 +48,18 @@ export function updateTab(tabs, path, patch) {
   return tabs.map((tab) => (tab.path === path ? { ...tab, ...patch } : tab))
 }
 
+// 拖动页签换位置：to 是换完之后的下标，越界夹到两端。
+export function moveTab(tabs, from, to) {
+  const index = tabs.findIndex((tab) => tab.path === from)
+  if (index < 0) return tabs
+  const next = tabs.slice()
+  const [item] = next.splice(index, 1)
+  const target = Math.max(0, Math.min(Number(to) || 0, next.length))
+  if (target === index) return tabs
+  next.splice(target, 0, item)
+  return next
+}
+
 // 改名之后页签跟着走：被动到的那几个会换键，编辑器重新挂载后要再读一次。
 export function renameTabs(tabs, from, to, name = '') {
   const moved = []

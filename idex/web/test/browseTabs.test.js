@@ -12,6 +12,7 @@ import assert from 'node:assert/strict'
 import {
   closeTab,
   followMoved,
+  moveTab,
   openTab,
   renameTabs,
   tabOf,
@@ -89,4 +90,20 @@ test('查页签与改字段都按路径来', () => {
   assert.equal(tabOf(tabs, 'nope'), null)
   assert.equal(updateTab(tabs, 'a.md', { dirty: true })[0].dirty, true)
   assert.equal(tabs[0].dirty, false)
+})
+
+test('拖动换位置按最终下标放，越界夹到两端', () => {
+  const tabs = [a, b, c]
+  assert.deepEqual(
+    moveTab(tabs, 'a.md', 2).map((tab) => tab.path),
+    ['dir/b.js', 'dir/c.js', 'a.md'],
+  )
+  assert.deepEqual(
+    moveTab(tabs, 'dir/c.js', 0).map((tab) => tab.path),
+    ['dir/c.js', 'a.md', 'dir/b.js'],
+  )
+  // 原位不动，返回原来的数组；路径不在表里也原样返回。
+  assert.equal(moveTab(tabs, 'a.md', 0), tabs)
+  assert.equal(moveTab(tabs, 'nope', 1), tabs)
+  assert.equal(moveTab(tabs, 'a.md', 99).at(-1).path, 'a.md')
 })

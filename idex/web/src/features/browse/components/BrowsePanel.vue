@@ -160,13 +160,20 @@
       <div class="main">
         <div v-if="tabs.length" ref="tabbarRef" class="tabbar">
           <div
-            v-for="tab in tabs"
+            v-for="(tab, index) in tabs"
             :key="tab.path"
             class="tab"
-            :class="{ active: tab.path === activePath }"
+            :class="{
+              active: tab.path === activePath,
+              dragging: tabDrag.active && tabDrag.path === tab.path,
+              'drop-before': tabDrag.active && tabDrag.drop === index,
+              'drop-after':
+                tabDrag.active && tabDrag.drop === tabs.length && index === tabs.length - 1,
+            }"
             :data-path="tab.path"
             :title="tab.path"
-            @click="activateTab(tab)"
+            @click="onTabClick(tab)"
+            @pointerdown="onTabPointerDown(tab, $event)"
             @mousedown.middle.prevent="closeTab(tab)"
             @contextmenu.prevent="openTabMenu(tab, $event)"
           >
@@ -820,6 +827,7 @@ const {
   show,
   activate,
   closeTab,
+  moveTab,
 } = useBrowseEditors({
   kept,
   refreshDiagnostics: (path) => refreshDiagnostics(path),
@@ -1114,7 +1122,10 @@ async function showHover(path) {
   }
 }
 
-onBeforeUnmount(() => clearTimeout(hoverTimer))
+onBeforeUnmount(() => {
+  clearTimeout(hoverTimer)
+  cancelTabDrag()
+})
 
 function tabIcon(tab) {
   return fileIcon(tab.name)
@@ -1560,10 +1571,11 @@ const {
 // 目录树右键：上传与属性留在本组件，其余动作照旧交给组合式函数。
 function onTreeAction(payload) {
   if (payload.action === 'refresh') {
-    // 目录重读自己这层，文件重读所在的那层：外部改动后手动刷一下，比等推送快。
+    // 目录连同下面展开过的层一起重读，文件只重读所在的那层。
     const node = payload.node
     if (!node) return
-    treeRef.value?.reloadDir(node.type === 'dir' ? node.path : dirName(node.path))
+    if (node.type === 'dir') treeRef.value?.reloadSubtree(node.path)
+    else treeRef.value?.reloadDir(dirName(node.path))
     return
   }
   if (payload.action === 'move') {
@@ -1736,6 +1748,88 @@ const diskSync = useBrowseDiskSync({
   treeRef,
 })
 const { activateTab } = diskSync
+
+// 页签按住后挪动超过 4px 就开始拖动，松开时按落点换位置；原地点仍是切换。
+const tabDrag = reactive({ active: false, path: '', drop: -1 })
+let tabPress = null
+let suppressTabClick = false
+
+function onTabClick(tab) {
+  if (suppressTabClick) {
+    suppressTabClick = false
+    return
+  }
+  activateTab(tab)
+}
+
+function onTabPointerDown(tab, event) {
+  if (event.button !== 0 || event.target.closest('.tab-close')) return
+  cancelTabDrag()
+  tabPress = { path: tab.path, x: event.clientX, y: event.clientY }
+  window.addEventListener('pointermove', onTabPointerMove)
+  window.addEventListener('pointerup', onTabPointerUp, { once: true })
+}
+
+function startTabDrag(x) {
+  if (!tabPress) return
+  tabDrag.active = true
+  tabDrag.path = tabPress.path
+  tabDrag.drop = tabs.value.findIndex((item) => item.path === tabPress.path)
+  document.body.classList.add('browse-tab-dragging')
+  updateTabDrop(x)
+}
+
+function onTabPointerMove(event) {
+  if (!tabPress) return
+  if (!tabDrag.active) {
+    // 挪出一点距离就直接进入拖动，不用等长按。
+    const moved = Math.abs(event.clientX - tabPress.x) + Math.abs(event.clientY - tabPress.y)
+    if (moved <= 4) return
+    startTabDrag(event.clientX)
+  }
+  event.preventDefault()
+  updateTabDrop(event.clientX)
+}
+
+function updateTabDrop(x) {
+  const nodes = tabbarRef.value ? [...tabbarRef.value.querySelectorAll('.tab')] : []
+  let drop = nodes.length
+  for (const [index, node] of nodes.entries()) {
+    const rect = node.getBoundingClientRect()
+    if (x < rect.left + rect.width / 2) {
+      drop = index
+      break
+    }
+  }
+  tabDrag.drop = drop
+}
+
+function onTabPointerUp() {
+  const active = tabDrag.active
+  const from = tabDrag.path
+  const drop = tabDrag.drop
+  cancelTabDrag()
+  if (!active) return
+  // 松开后浏览器还会补一个 click，别让它再切一次页签。
+  suppressTabClick = true
+  setTimeout(() => {
+    suppressTabClick = false
+  }, 0)
+  const index = tabs.value.findIndex((item) => item.path === from)
+  if (index < 0 || drop < 0) return
+  const target = drop > index ? drop - 1 : drop
+  if (target !== index) moveTab(from, target)
+}
+
+function cancelTabDrag() {
+  tabPress = null
+  tabDrag.active = false
+  tabDrag.path = ''
+  tabDrag.drop = -1
+  document.body.classList.remove('browse-tab-dragging')
+  window.removeEventListener('pointermove', onTabPointerMove)
+  window.removeEventListener('pointerup', onTabPointerUp)
+}
 
 // 上传：选文件或拖进来，逐个传，各自显示进度；同名文件逐个问要不要覆盖。
 const {
@@ -2250,6 +2344,7 @@ onBeforeUnmount(() => {
   height: 6px;
 }
 .tab {
+  position: relative;
   flex: 0 0 auto;
   max-width: 220px;
   display: flex;
@@ -2261,6 +2356,28 @@ onBeforeUnmount(() => {
   font-size: 0.78rem;
   cursor: pointer;
   user-select: none;
+}
+.tab.dragging {
+  opacity: 0.45;
+}
+.tab.drop-before::before,
+.tab.drop-after::after {
+  content: '';
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  width: 2px;
+  border-radius: 1px;
+  background: rgb(var(--v-theme-primary));
+}
+.tab.drop-before::before {
+  left: -1px;
+}
+.tab.drop-after::after {
+  right: -1px;
+}
+body.browse-tab-dragging .tab {
+  cursor: grabbing;
 }
 .tab:hover {
   background: rgba(var(--v-theme-on-surface), 0.06);

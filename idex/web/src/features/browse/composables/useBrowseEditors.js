@@ -7,7 +7,13 @@
  * @Description: 浏览页的页签、编辑器实例与未保存草稿，按工作区恢复。
  */
 import { computed, nextTick, ref } from 'vue'
-import { closeTab as closeTabIn, openTab as openTabIn, tabOf, updateTab } from '../lib/browseTabs.js'
+import {
+  closeTab as closeTabIn,
+  moveTab as moveTabIn,
+  openTab as openTabIn,
+  tabOf,
+  updateTab,
+} from '../lib/browseTabs.js'
 
 export function useBrowseEditors({ kept, refreshDiagnostics, onLoaded }) {
   // 打开过的文件各占一个页签，每个页签一个编辑器实例：草稿、视图与滚动都留在各自那份里。
@@ -102,6 +108,11 @@ export function useBrowseEditors({ kept, refreshDiagnostics, onLoaded }) {
     if (result.active !== before) activePath.value = result.active
   }
 
+  // 长按页签拖动后换位置，活动页签与编辑器实例都按路径跟，不受影响。
+  function moveTab(from, to) {
+    tabs.value = moveTabIn(tabs.value, from, to)
+  }
+
   return {
     tabs,
     activePath,
@@ -115,5 +126,6 @@ export function useBrowseEditors({ kept, refreshDiagnostics, onLoaded }) {
     show,
     activate,
     closeTab,
+    moveTab,
   }
 }
