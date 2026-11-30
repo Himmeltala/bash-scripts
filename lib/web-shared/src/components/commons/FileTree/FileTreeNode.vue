@@ -136,7 +136,13 @@ function onDragEnd() {
   emit('drag-end')
 }
 
+// 从系统里拖文件进来是上传，别当成树内移动把它拦在行上。
+function externalFiles(event) {
+  return [...(event.dataTransfer?.types || [])].includes('Files')
+}
+
 function onDragOver(event) {
+  if (externalFiles(event)) return
   if (!props.movable || !isDir.value) return
   event.preventDefault()
   event.dataTransfer.dropEffect = 'move'
@@ -148,6 +154,7 @@ function onDragLeave() {
 }
 
 function onDrop(event) {
+  if (externalFiles(event)) return
   if (!props.movable || !isDir.value) return
   event.preventDefault()
   event.stopPropagation()
