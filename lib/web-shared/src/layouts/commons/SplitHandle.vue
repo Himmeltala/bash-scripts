@@ -54,9 +54,8 @@ function dbl() {
 .handle.x::after {
   top: 0;
   bottom: 0;
-  left: 50%;
+  left: 0;
   width: 1px;
-  transform: translateX(-50%);
 }
 .handle.y {
   flex-basis: 9px;
@@ -65,9 +64,8 @@ function dbl() {
 .handle.y::after {
   left: 0;
   right: 0;
-  top: 50%;
+  top: 0;
   height: 1px;
-  transform: translateY(-50%);
 }
 .handle:hover:not(.disabled)::after,
 .handle.active::after {
