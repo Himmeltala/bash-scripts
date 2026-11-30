@@ -219,7 +219,7 @@ async function load() {
   renderVersion += 1
   if (doc) {
     try {
-      doc.destroy()
+      await doc.loadingTask.destroy()
     } catch (err) {
       // 旧的 PDF 已经销毁。
     }
@@ -293,7 +293,7 @@ onBeforeUnmount(() => {
       // 已结束。
     }
   }
-  if (doc) doc.destroy()
+  if (doc) doc.loadingTask.destroy().catch(() => {})
 })
 </script>
 
