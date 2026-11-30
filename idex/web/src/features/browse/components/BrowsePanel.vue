@@ -23,63 +23,57 @@
         @mouseleave="cancelHover"
       >
         <div class="tree-head">
-          <div class="tree-tools-row">
+          <div v-if="!searchOpen" class="tree-tools-row">
             <v-btn
-              :icon="searchOpen ? 'mdi-close' : 'mdi-magnify'"
+              icon="mdi-magnify"
               size="x-small"
               variant="text"
-              :title="searchOpen ? '关闭搜索（Esc）' : '搜索（Ctrl+Shift+E）'"
-              @click="searchOpen ? closeSearch() : openSearch()"
+              class="head-btn"
+              title="搜索（Ctrl+Shift+E）"
+              @click="openSearch()"
             />
             <v-spacer />
             <v-btn
               icon="mdi-collapse-all-outline"
               size="x-small"
               variant="text"
+              class="head-btn"
               title="全部收起已展开的目录"
               @click="collapseAll"
             />
           </div>
-          <template v-if="searchOpen">
-            <v-text-field
-              ref="searchRef"
-              :model-value="query"
-              density="compact"
-              variant="outlined"
-              hide-details
-              clearable
-              placeholder="搜索文件名或文件内容"
-              prepend-inner-icon="mdi-magnify"
-              class="search"
-              @update:model-value="query = $event ?? ''"
-              @keyup.enter="runSearch"
-              @keydown.esc="closeSearch"
-            />
-            <div class="tree-tools-row">
-              <v-btn-toggle
-                v-model="mode"
-                density="compact"
-                variant="text"
-                divided
-                mandatory
-                class="modes"
+          <v-text-field
+            v-else
+            ref="searchRef"
+            :model-value="query"
+            density="compact"
+            variant="solo-filled"
+            rounded="lg"
+            flat
+            hide-details
+            placeholder="搜索文件名或文件内容"
+            append-inner-icon="mdi-close"
+            class="search"
+            @click:append-inner="closeSearch()"
+            @update:model-value="query = $event ?? ''"
+            @keyup.enter="runSearch"
+            @keydown.esc="closeSearch"
+          >
+            <template #prepend-inner>
+              <span
+                class="mode-chip"
+                role="button"
+                :title="
+                  mode === 'name'
+                    ? '当前按文件名搜索，点击改为搜索文件内容'
+                    : '当前按文件内容搜索，点击改为按文件名'
+                "
+                @click.stop="toggleMode"
               >
-                <v-btn value="name" size="small" title="只看文件本身的名字，不看所在目录">文件名</v-btn>
-                <v-btn value="content" size="small">内容</v-btn>
-              </v-btn-toggle>
-              <v-spacer />
-              <v-btn
-                v-if="searching"
-                size="small"
-                variant="text"
-                prepend-icon="mdi-arrow-left"
-                title="退出搜索，回到目录树"
-                @click="closeSearch"
-              >
-                返回目录
-              </v-btn>
-            </div>
-          </template>
+                {{ mode === 'name' ? '文件名' : '内容' }}
+              </span>
+            </template>
+          </v-text-field>
           <input ref="uploadInput" type="file" multiple hidden @change="onUploadPicked" />
         </div>
         <template v-if="searching">
@@ -91,20 +85,20 @@
               <template v-if="search.truncated">，只列了前面一部分</template>
             </span>
           </div>
-          <EmptyState
-            v-if="!search.loading && !search.error && !search.matches.length"
-            icon="mdi-file-search-outline"
-            :icon-size="40"
-            title="没有找到匹配的文件"
-          />
+          <div v-if="!search.loading && !search.error && !search.matches.length" class="search-empty">
+            <v-icon size="16">mdi-file-search-outline</v-icon>
+            <span>没有找到匹配的文件</span>
+          </div>
           <div v-for="row in resultRows" :key="`${row.type}:${row.path}`" class="snode">
             <div
               class="srow"
               :class="{
                 dir: row.type === 'dir',
+                file: row.type === 'file',
                 active: row.type === 'file' && activePath === row.path,
               }"
-              :style="{ paddingLeft: `${10 + row.depth * 14}px` }"
+              :style="{ paddingLeft: `${6 + Math.min(row.depth, 4) * 12}px` }"
+              :title="row.path"
               @click="onResultRow(row)"
             >
               <v-icon v-if="row.type === 'dir'" size="16" class="sicon">
@@ -127,7 +121,7 @@
               v-for="hit in row.hits || []"
               :key="hit.line"
               class="shit"
-              :style="{ paddingLeft: `${10 + (row.depth + 1) * 14}px` }"
+              :style="{ paddingLeft: `${20 + Math.min(row.depth, 4) * 12}px` }"
               @click="openResultHit(row, hit)"
             >
               <span class="shit-line mono">{{ hit.line }}</span>
@@ -1358,6 +1352,16 @@ function openSearch() {
   })
 }
 
+// 搜索范围做成输入框里的一枚按钮，换模式后把焦点放回输入框，查询会按新范围重搜。
+function toggleMode() {
+  mode.value = mode.value === 'name' ? 'content' : 'name'
+  nextTick(() => {
+    const field = searchRef.value && searchRef.value.$el
+    const input = field && field.querySelector('input')
+    if (input) input.focus()
+  })
+}
+
 // 关闭搜索行：清掉查询、回到目录树；Ctrl+F 再打开。
 function closeSearch() {
   clearSearch()
@@ -2098,15 +2102,31 @@ onBeforeUnmount(() => {
 .search {
   width: 100%;
 }
-.modes {
-  flex: 0 0 auto;
+.mode-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  margin-inline-end: 2px;
+  padding: 0 8px;
+  border-radius: 11px;
+  background: rgba(var(--v-theme-primary), 0.12);
+  color: rgb(var(--v-theme-primary));
+  font-size: 0.7rem;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+}
+.mode-chip:hover {
+  background: rgba(var(--v-theme-primary), 0.18);
 }
 .result-head {
   position: sticky;
   top: 0;
   z-index: 1;
-  padding: 6px 10px;
-  border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.08);
+  padding: 8px 12px 6px;
+  border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.06);
   background: rgb(var(--v-theme-surface));
   font-size: 0.74rem;
   color: rgb(var(--v-theme-on-surface-variant));
@@ -2114,12 +2134,25 @@ onBeforeUnmount(() => {
 .result-head .bad {
   color: rgb(var(--v-theme-error));
 }
+.search-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 18px 10px;
+  font-size: 0.76rem;
+  color: rgb(var(--v-theme-on-surface-variant));
+}
+.snode {
+  padding: 0 4px;
+}
 .srow {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 3px 10px;
-  border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.07);
+  min-height: 26px;
+  padding: 3px 6px;
+  border-radius: 6px;
   font-size: 0.78rem;
   cursor: pointer;
 }
@@ -2130,7 +2163,15 @@ onBeforeUnmount(() => {
   background: rgba(var(--v-theme-primary), 0.14);
 }
 .srow.dir {
+  min-height: 23px;
+  padding-top: 1px;
+  padding-bottom: 1px;
+  font-size: 0.72rem;
   font-weight: 500;
+  color: rgb(var(--v-theme-on-surface-variant));
+}
+.srow.dir .sicon {
+  opacity: 0.75;
 }
 .sicon {
   flex: 0 0 auto;
@@ -2144,14 +2185,24 @@ onBeforeUnmount(() => {
 }
 .scount {
   flex: 0 0 auto;
-  font-size: 0.68rem;
+  min-width: 18px;
+  height: 16px;
+  padding: 0 5px;
+  border-radius: 8px;
+  background: rgba(var(--v-theme-on-surface), 0.08);
+  font-size: 0.64rem;
+  line-height: 16px;
+  text-align: center;
   color: rgb(var(--v-theme-on-surface-variant));
 }
 .shit {
   display: flex;
   align-items: baseline;
   gap: 8px;
-  padding: 1px 10px 3px;
+  margin: 1px 2px 1px 12px;
+  padding: 2px 8px 2px 6px;
+  border-left: 2px solid rgba(var(--v-theme-primary), 0.22);
+  border-radius: 0 6px 6px 0;
   font-size: 0.72rem;
   cursor: pointer;
 }
@@ -2160,9 +2211,10 @@ onBeforeUnmount(() => {
 }
 .shit-line {
   flex: 0 0 auto;
-  min-width: 2.4em;
+  min-width: 2.2em;
   text-align: right;
   color: rgb(var(--v-theme-on-surface-variant));
+  opacity: 0.8;
 }
 .shit-text {
   flex: 1 1 auto;
@@ -2170,6 +2222,7 @@ onBeforeUnmount(() => {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  color: rgb(var(--v-theme-on-surface));
 }
 .body {
   flex: 1 1 auto;
@@ -2301,9 +2354,9 @@ onBeforeUnmount(() => {
   z-index: 3;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 6px;
   margin: -2px -4px 6px;
-  padding: 4px;
+  padding: 6px 8px;
   background: rgb(var(--v-theme-surface));
   border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.08);
 }
@@ -2312,6 +2365,12 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 4px;
   min-width: 0;
+}
+.head-btn {
+  opacity: 0.86;
+}
+.head-btn:hover {
+  opacity: 1;
 }
 .hint {
   margin: 16px;
