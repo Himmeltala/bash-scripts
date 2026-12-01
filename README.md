@@ -95,7 +95,7 @@ After=network.target
 Type=simple
 Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
 WorkingDirectory=%h
-ExecStart=%h/.local/bin/idex web --host 0.0.0.0 -p 8100 --allow-write
+ExecStart=%h/.local/bin/idex web --host 0.0.0.0 --port 8100 --allow-write --json
 Restart=on-failure
 RestartSec=3
 
@@ -105,7 +105,7 @@ WantedBy=default.target
 
 几点说明：
 
-- `--json` 是给脚本起服务用的：`llmx web` 发现 stdout 不是终端会拒绝启动并报错；加 `--json` 后只把就绪地址打成一行 JSON，服务继续运行。手工在终端里跑不需要它。
+- 两个服务的参数保持一致：`--host 0.0.0.0 --port <端口> --allow-write --json`。`--json` 只把就绪地址打成一行 JSON，服务继续运行；`llmx web` 在 stdout 不是终端时没有它会拒绝启动，`idex` 不强制，但这里统一带上。手工在终端里跑不需要它。
 - `idex` 启动 Node / JVM 引擎靠服务进程的 `PATH`。`node`、`npm`、`mvn` 若不在 `/usr/bin`（nvm、fnm、sdkman 等装的），把对应 bin 目录加进 `Environment=PATH=...`，否则服务里会报找不到命令。
 - 两个服务都绑 `0.0.0.0` 并加 `--allow-write`，能连到端口的人就能改文件、发 git / svn 操作。只给本机用就换 `--host 127.0.0.1` 并去掉 `--allow-write`。
 
