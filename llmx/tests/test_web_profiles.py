@@ -153,6 +153,79 @@ class ProfileApiTest(Base):
         self.assertFalse((self.profile_dir / "工作.json").exists())
         self.assertTrue((self.claude_dir / "settings.json").is_file())
 
+    @property
+    def garbage_dir(self):
+        return self.home / "cache" / "llmx" / "garbage" / "claude-profiles"
+
+    def test_delete_moves_profile_to_garbage(self):
+        self.assertEqual(self.create("工作")[0], 200)
+        status, body = self.call("POST", "/profiles/claude/delete", {"name": "工作"})
+        self.assertEqual(status, 200, body)
+        self.assertFalse((self.profile_dir / "工作.json").exists())
+        garbage = Path(body["garbage"])
+        self.assertEqual(garbage, self.garbage_dir)
+        target = Path(body["to"])
+        batch = target.relative_to(garbage).parts[0]
+        self.assertRegex(batch, r"^\d{8}-\d{6}(-\d+)?$")
+        self.assertEqual(target.relative_to(garbage).as_posix().split("/", 1)[1], "工作.json")
+
+    def test_garbage_lists_and_restores_profile(self):
+        self.assertEqual(self.create("工作")[0], 200)
+        self.call("POST", "/profiles/claude/delete", {"name": "工作"})
+
+        status, body = self.call("GET", "/profiles/claude/garbage")
+        self.assertEqual(status, 200, body)
+        self.assertEqual(len(body["files"]), 1)
+        row = body["files"][0]
+        self.assertEqual(row["name"], "工作")
+        self.assertEqual(row["project"], "")
+        self.assertEqual(row["files"], 1)
+        self.assertTrue(row["restorable"])
+        self.assertRegex(row["moved"], r"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$")
+
+        status, data = self.call(
+            "POST", "/profiles/claude/restore", {"ids": [row["id"]]}
+        )
+        self.assertEqual(status, 200, data)
+        self.assertEqual(data["restored"], 1)
+        self.assertTrue((self.profile_dir / "工作.json").is_file())
+        _, body = self.call("GET", "/profiles/claude/garbage")
+        self.assertEqual(body["files"], [])
+
+    def test_restore_refuses_to_overwrite_profile(self):
+        self.assertEqual(self.create("工作")[0], 200)
+        self.call("POST", "/profiles/claude/delete", {"name": "工作"})
+        _, body = self.call("GET", "/profiles/claude/garbage")
+        key = body["files"][0]["id"]
+        self.assertEqual(self.create("工作")[0], 200)
+
+        status, _ = self.call("POST", "/profiles/claude/restore", {"ids": [key]})
+        self.assertEqual(status, 400)
+        self.assertTrue((self.profile_dir / "工作.json").is_file())
+        _, body = self.call("GET", "/profiles/claude/garbage")
+        self.assertEqual(len(body["files"]), 1)
+
+    def test_purge_removes_profile_for_good(self):
+        self.assertEqual(self.create("工作")[0], 200)
+        self.call("POST", "/profiles/claude/delete", {"name": "工作"})
+        _, body = self.call("GET", "/profiles/claude/garbage")
+        key = body["files"][0]["id"]
+
+        status, data = self.call(
+            "POST", "/profiles/claude/purge", {"ids": [key]}
+        )
+        self.assertEqual(status, 200, data)
+        self.assertEqual(data["removed"], 1)
+        self.assertFalse((self.profile_dir / "工作.json").exists())
+        _, body = self.call("GET", "/profiles/claude/garbage")
+        self.assertEqual(body["files"], [])
+
+    def test_garbage_rejects_empty_selection(self):
+        status, _ = self.call("POST", "/profiles/claude/restore", {"ids": []})
+        self.assertEqual(status, 400)
+        status, _ = self.call("POST", "/profiles/claude/purge", {"ids": []})
+        self.assertEqual(status, 400)
+
     def test_apply_backs_up_and_keeps_mode(self):
         self.claude_dir.mkdir(parents=True)
         target = self.claude_dir / "settings.json"

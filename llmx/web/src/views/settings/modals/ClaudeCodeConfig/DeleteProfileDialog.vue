@@ -10,16 +10,17 @@
     persistent
     @update:model-value="emit('update:modelValue', $event)"
   >
-    <template #title>删除配置档</template>
+    <template #title>移进回收目录</template>
 
-    <p>确定删除配置档 <strong>{{ name }}</strong>？</p>
+    <p>确定移走配置档 <strong>{{ name }}</strong>？</p>
     <p class="hint">
-      只删这份配置档文件，<code>settings.json</code> 不动；正在生效的配置删掉后只是不再标记。
+      只移动这份配置档文件，<code>settings.json</code> 不动；正在生效的配置移走后只是不再标记。
+      回收站里可以撤回。
     </p>
     <template #actions>
       <v-spacer />
       <v-btn variant="text" @click="close">取消</v-btn>
-      <v-btn color="error" variant="flat" :loading="busy" @click="submit">删除</v-btn>
+      <v-btn color="error" variant="flat" :loading="busy" @click="submit">移进回收目录</v-btn>
     </template>
   </FloatingDialog>
 </template>

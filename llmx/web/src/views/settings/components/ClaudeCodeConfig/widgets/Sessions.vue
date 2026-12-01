@@ -3,12 +3,11 @@
     <div class="bar">
       <v-select
         v-model="project"
-        :items="projects"
+        :items="projectOptions"
         label="项目"
         density="compact"
         variant="outlined"
         hide-details
-        clearable
         class="pick"
       />
       <v-text-field
@@ -140,6 +139,12 @@ const headers = [
 const projects = computed(() =>
   [...new Set(sessions.items.map((item) => item.project).filter(Boolean))].sort(),
 )
+
+// 空字符串表示不筛选；给它一个可见的选项，别让下拉框显示空白。
+const projectOptions = computed(() => [
+  { title: '全部项目', value: '' },
+  ...projects.value.map((name) => ({ title: name, value: name })),
+])
 
 const busy = ref(false)
 

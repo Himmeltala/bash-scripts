@@ -1,6 +1,6 @@
 <template>
-  <div class="memories">
-    <aside class="side">
+  <div ref="area" class="memories">
+    <aside class="side" :style="{ flexBasis: `${size}px` }">
       <v-select
         v-model="project"
         :items="projectItems"
@@ -10,6 +10,27 @@
         hide-details
         class="pick"
       />
+      <div class="bar">
+        <v-btn
+          size="small"
+          variant="text"
+          prepend-icon="mdi-trash-can-outline"
+          @click="garbageOpen = true"
+        >
+          回收站
+        </v-btn>
+        <v-spacer />
+        <v-btn
+          size="small"
+          color="error"
+          variant="tonal"
+          prepend-icon="mdi-delete-sweep-outline"
+          :disabled="!selected.length"
+          @click="deleteOpen = true"
+        >
+          移进回收目录
+        </v-btn>
+      </div>
       <div class="files">
         <v-list v-if="files.length" density="compact" nav class="list">
           <v-list-item
@@ -18,6 +39,13 @@
             :active="file.name === name"
             @click="open(file.name)"
           >
+            <template #prepend>
+              <v-checkbox-btn
+                :model-value="selected.includes(file.name)"
+                @click.stop
+                @update:model-value="toggle(file.name)"
+              />
+            </template>
             <v-list-item-title class="mono">{{ file.name }}</v-list-item-title>
             <v-list-item-subtitle>{{ formatBytes(file.size) }} · {{ file.updated }}</v-list-item-subtitle>
           </v-list-item>
@@ -25,6 +53,8 @@
         <p v-else class="hint">这个项目还没有记忆文件。</p>
       </div>
     </aside>
+
+    <SplitHandle axis="x" :active="resizing" @start="start" @reset="reset" />
 
     <div class="editor">
       <FileEditor
@@ -36,15 +66,34 @@
       />
       <p v-else class="hint pad">左边选一个记忆文件。</p>
     </div>
+
+    <GarbageDialog
+      v-model="garbageOpen"
+      what="记忆"
+      :load="loadGarbage"
+      :restore="restore"
+      :purge="purge"
+    />
+    <DeleteSessionsDialog
+      v-model="deleteOpen"
+      :rows="selectedRows"
+      :garbage="garbagePath"
+      what="记忆"
+      :note="note"
+      :submit="remove"
+    />
   </div>
 </template>
 
 <script setup>
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { toast } from '../../../../../composables/notice'
-import { FileEditor } from '@bash-scripts/web-shared'
+import { FileEditor, useSplitPane } from '@bash-scripts/web-shared'
+import { SplitHandle } from '@bash-scripts/web-shared/layouts'
 import { formatBytes } from '@bash-scripts/web-shared/format'
 import { get, post } from '../../../../../composables/useApi'
+import DeleteSessionsDialog from '../../../modals/ClaudeCodeConfig/DeleteSessionsDialog.vue'
+import GarbageDialog from '../../../modals/ClaudeCodeConfig/GarbageDialog.vue'
 
 const projects = ref([])
 const project = ref('')
@@ -53,17 +102,47 @@ const info = ref({ path: '', exists: false, text: '', size: 0 })
 const error = ref('')
 watch(error, (text) => text && toast(text, 'error'))
 const editorRef = ref(null)
+const selected = ref([])
+const garbageOpen = ref(false)
+const deleteOpen = ref(false)
+const garbagePath = ref('')
+
+// 左侧文件列表宽度可拖动，双击分隔条还原。
+const area = ref(null)
+const { size, resizing, start, reset } = useSplitPane({
+  area,
+  initial: 260,
+  min: 200,
+  max: 480,
+  rightMin: 420,
+  persist: 'llmx.memories-split',
+})
 
 const projectItems = computed(() => projects.value.map((item) => ({ title: item.id, value: item.id })))
 const current = computed(() => projects.value.find((item) => item.id === project.value) || null)
 const files = computed(() => (current.value ? current.value.files : []))
+const selectedRows = computed(() =>
+  files.value
+    .filter((file) => selected.value.includes(file.name))
+    .map((file) => ({ id: file.name, name: file.name, project: project.value, size: file.size }))
+)
+const note = computed(
+  () => `文件会移到 ${garbagePath.value}，编辑页里不再显示；要腾空间时自己清。`
+)
 
 async function refresh() {
   const data = await get('/claude/memories')
   projects.value = data.projects || []
+  garbagePath.value = data.garbage || ''
   if (!projects.value.some((item) => item.id === project.value)) {
     project.value = projects.value.length ? projects.value[0].id : ''
   }
+}
+
+function toggle(file) {
+  const index = selected.value.indexOf(file)
+  if (index >= 0) selected.value.splice(index, 1)
+  else selected.value.push(file)
 }
 
 async function open(file) {
@@ -92,8 +171,29 @@ async function saveFile(target, text) {
   return data
 }
 
-// 换项目就打开索引文件，没有索引再退到第一个。
+async function remove(names) {
+  const items = names.map((file) => ({ project: project.value, name: file }))
+  const data = await post('/claude/memories/delete', { items })
+  if (names.includes(name.value)) name.value = ''
+  selected.value = []
+  await refresh()
+  toast(`已移走 ${data.moved} 个记忆文件`, 'success')
+  return data
+}
+
+const loadGarbage = () => get('/claude/memories/garbage')
+
+async function restore(ids) {
+  const data = await post('/claude/memories/restore', { ids })
+  await refresh()
+  return data
+}
+
+const purge = (ids) => post('/claude/memories/purge', { ids })
+
+// 换项目就清空选择，并打开索引文件，没有索引再退到第一个。
 watch(project, () => {
+  selected.value = []
   const list = files.value
   if (!list.length) {
     name.value = ''
@@ -114,19 +214,30 @@ onMounted(async () => {
 <style scoped>
 .memories {
   display: flex;
-  gap: 1rem;
   height: 100%;
   min-height: 0;
 }
 .side {
-  flex: 0 0 260px;
+  flex: 0 0 auto;
   display: flex;
   flex-direction: column;
+  min-width: 0;
   min-height: 0;
 }
 .pick {
   flex: none;
   padding-bottom: 0.5rem;
+}
+.bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding-bottom: 0.5rem;
+}
+/* 小字号按钮里 MDI 图标的盒中心比中文字形视觉中心高，往下补 1px。 */
+.bar :deep(.v-btn__prepend) {
+  transform: translateY(1px);
 }
 .files {
   flex: 1 1 auto;

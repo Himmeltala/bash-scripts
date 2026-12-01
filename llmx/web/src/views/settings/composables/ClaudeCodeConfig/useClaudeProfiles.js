@@ -56,6 +56,21 @@ export function useClaudeProfiles() {
     return get(`/profiles/claude/diff${query(name)}`)
   }
 
+  // 回收目录：清单、撤回、彻底删除。
+  function garbageList() {
+    return get('/profiles/claude/garbage')
+  }
+
+  async function restore(ids) {
+    const data = await post('/profiles/claude/restore', { ids })
+    await refresh()
+    return data
+  }
+
+  function purge(ids) {
+    return post('/profiles/claude/purge', { ids })
+  }
+
   async function apply(name) {
     const data = await post('/profiles/claude/apply', { name })
     await refresh()
@@ -81,6 +96,9 @@ export function useClaudeProfiles() {
     rename,
     remove,
     diff,
+    garbageList,
+    restore,
+    purge,
     apply,
     settings,
   })

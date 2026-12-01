@@ -1,9 +1,16 @@
 <template>
-  <div class="profiles">
-    <aside class="list">
+  <div ref="area" class="profiles">
+    <aside class="list" :style="{ flexBasis: `${size}px` }">
       <div class="head">
-        <span class="head-title">配置档</span>
         <v-spacer />
+        <v-btn
+          size="small"
+          variant="text"
+          prepend-icon="mdi-trash-can-outline"
+          @click="garbageOpen = true"
+        >
+          回收站
+        </v-btn>
         <v-btn size="small" variant="text" icon="mdi-refresh" title="刷新" @click="refreshAll" />
         <v-btn
           size="small"
@@ -53,13 +60,15 @@
               <v-list density="compact">
                 <v-list-item title="重命名" @click="renameTarget = item" />
                 <v-list-item title="复制一份" @click="openNew(item)" />
-                <v-list-item title="删除" @click="deleteTarget = item" />
+                <v-list-item title="移进回收目录" @click="deleteTarget = item" />
               </v-list>
             </v-menu>
           </template>
         </v-list-item>
       </v-list>
     </aside>
+
+    <SplitHandle axis="x" :active="resizing" @start="start" @reset="reset" />
 
     <section class="pane">
       <div class="bar">
@@ -117,23 +126,44 @@
       :load="loadDiff"
       :submit="applySelected"
     />
+    <GarbageDialog
+      v-model="garbageOpen"
+      what="配置档"
+      :show-project="false"
+      :load="loadGarbage"
+      :restore="restoreGarbage"
+      :purge="purgeGarbage"
+    />
   </div>
 </template>
 
 <script setup>
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
-import { FileEditor } from '@bash-scripts/web-shared'
+import { FileEditor, useSplitPane } from '@bash-scripts/web-shared'
+import { SplitHandle } from '@bash-scripts/web-shared/layouts'
 import { toast } from '../../../../../composables/notice'
 import { useClaudeProfiles } from '../../../composables/ClaudeCodeConfig/useClaudeProfiles'
 import NewProfileDialog from '../../../modals/ClaudeCodeConfig/NewProfileDialog.vue'
 import RenameProfileDialog from '../../../modals/ClaudeCodeConfig/RenameProfileDialog.vue'
 import DeleteProfileDialog from '../../../modals/ClaudeCodeConfig/DeleteProfileDialog.vue'
 import ApplyProfileDialog from '../../../modals/ClaudeCodeConfig/ApplyProfileDialog.vue'
+import GarbageDialog from '../../../modals/ClaudeCodeConfig/GarbageDialog.vue'
 
 const profiles = useClaudeProfiles()
 const editorRef = ref(null)
 const selected = ref(null)
 const notice = ref('')
+
+// 左侧配置档列表宽度可拖动，双击分隔条还原。
+const area = ref(null)
+const { size, resizing, start, reset } = useSplitPane({
+  area,
+  initial: 260,
+  min: 200,
+  max: 480,
+  rightMin: 420,
+  persist: 'llmx.profiles-split',
+})
 
 watch(notice, (text) => {
   if (!text) return
@@ -152,6 +182,7 @@ const preset = ref(null)
 const renameTarget = ref(null)
 const deleteTarget = ref(null)
 const applyTarget = ref(null)
+const garbageOpen = ref(false)
 
 const renameOpen = computed({
   get: () => !!renameTarget.value,
@@ -272,6 +303,10 @@ async function removeProfile() {
   return data
 }
 
+const loadGarbage = () => profiles.garbageList()
+const restoreGarbage = (ids) => profiles.restore(ids)
+const purgeGarbage = (ids) => profiles.purge(ids)
+
 function startApply() {
   if (editorRef.value?.dirty) {
     notice.value = '这份配置档还有未保存的改动，先保存再应用'
@@ -306,16 +341,14 @@ onMounted(async () => {
   display: flex;
   height: 100%;
   min-height: 0;
-  gap: 0.75rem;
 }
 
 .list {
-  flex: 0 0 260px;
+  flex: 0 0 auto;
   display: flex;
   flex-direction: column;
+  min-width: 0;
   min-height: 0;
-  border-right: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
-  padding-right: 0.5rem;
   overflow: auto;
 }
 
@@ -323,10 +356,6 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   padding: 0.25rem 0.5rem 0.5rem;
-}
-
-.head-title {
-  font-weight: 600;
 }
 
 .items {

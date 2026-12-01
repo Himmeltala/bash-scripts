@@ -54,6 +54,10 @@ def backup_dir(paths: Paths) -> Path:
     return paths.backups / "claude"
 
 
+def profile_garbage_dir(paths: Paths) -> Path:
+    return paths.garbage / "claude-profiles"
+
+
 def _check_name(name: object) -> str:
     """名称就是文件名主干：允许中文，不许路径分隔符与首尾点空格。"""
     if not isinstance(name, str):
@@ -264,17 +268,149 @@ def rename_profile(paths: Paths, old: object, new: object) -> dict:
 
 
 def delete_profile(paths: Paths, name: object) -> dict:
+    """移进回收目录；正在生效的配置档移走后只是不再标记。"""
     path = _profile_file(paths, name)
     if not path.is_file():
         raise ProfileError(f"没有配置档 {name}")
     was_active = active_name(paths) == name
+    root = profile_garbage_dir(paths)
     try:
-        path.unlink()
+        root.mkdir(parents=True, exist_ok=True)
+        os.chmod(root, 0o700)
+        stamp = _stamp()
+        batch = root / stamp
+        index = 1
+        while batch.exists():
+            batch = root / f"{stamp}-{index}"
+            index += 1
+        target = batch / path.name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        path.rename(target)
     except OSError as exc:
-        raise ProfileError(f"删不掉 {path}: {exc}") from exc
+        raise ProfileError(f"移动 {path} 失败：{exc}") from exc
     if was_active:
         _clear_active(paths)
-    return {"name": name}
+    return {"name": name, "garbage": str(root), "to": str(target)}
+
+
+def _profile_garbage_files(paths: Paths) -> list[dict]:
+    root = profile_garbage_dir(paths)
+    found = []
+    try:
+        paths_list = list(root.rglob("*.json")) if root.is_dir() else []
+    except OSError:
+        return found
+    for path in paths_list:
+        try:
+            stat = path.stat()
+            rel = path.relative_to(root)
+        except (OSError, ValueError):
+            continue
+        parts = rel.parts
+        found.append(
+            {
+                "id": rel.as_posix(),
+                "path": path,
+                "parts": parts,
+                "size": stat.st_size,
+                "updated": stat.st_mtime,
+                # 新布局是 <批次>/<文件名>.json；路径残缺的只读不撤回。
+                "restorable": len(parts) == 2,
+            }
+        )
+    return found
+
+
+def profile_garbage_list(paths: Paths) -> dict:
+    root = profile_garbage_dir(paths)
+    rows = []
+    for item in _profile_garbage_files(paths):
+        parts = item["parts"]
+        rows.append(
+            {
+                "id": item["id"],
+                "name": Path(parts[-1]).stem,
+                "project": "",
+                "files": 1,
+                "size": item["size"],
+                "moved": time.strftime(
+                    "%Y-%m-%d %H:%M", time.localtime(item["updated"])
+                ),
+                "restorable": item["restorable"],
+            }
+        )
+    rows.sort(key=lambda row: (row["moved"], row["id"]), reverse=True)
+    return {"dir": str(root), "files": rows}
+
+
+def _wanted_ids(ids: object) -> list[str]:
+    if not isinstance(ids, list) or not ids:
+        raise ProfileError("没有选配置档")
+    return [item for item in ids if isinstance(item, str) and item]
+
+
+def profile_garbage_restore(paths: Paths, ids: object) -> dict:
+    """撤回回收目录里的配置档；原位置已有同名文件就整批不动，绝不覆盖。"""
+    wanted = _wanted_ids(ids)
+    files = {item["id"]: item for item in _profile_garbage_files(paths)}
+    root = profile_dir(paths)
+    plan = []
+    for key in wanted:
+        item = files.get(key)
+        if item is None:
+            continue
+        if not item["restorable"]:
+            raise ProfileError(f"「{item['id']}」的原路径不完整，不能撤回")
+        target = root / item["parts"][1]
+        try:
+            target.resolve().relative_to(root.resolve())
+        except ValueError as exc:
+            raise ProfileError(f"拒绝还原到配置目录之外 {target}") from exc
+        if target.exists():
+            raise ProfileError(f"原位置已有文件 {target}，没撤回；先处理同名文件再试")
+        plan.append((item["path"], target))
+    if not plan:
+        return {"restored": 0, "garbage": str(profile_garbage_dir(paths))}
+    for path, target in plan:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            path.rename(target)
+        except OSError as exc:
+            raise ProfileError(f"撤回 {path} 失败：{exc}") from exc
+    _prune_profile_garbage(paths)
+    return {"restored": len(plan), "garbage": str(profile_garbage_dir(paths))}
+
+
+def profile_garbage_purge(paths: Paths, ids: object) -> dict:
+    """彻底删除回收目录里的配置档，删掉就找不回来。"""
+    wanted = _wanted_ids(ids)
+    files = {item["id"]: item for item in _profile_garbage_files(paths)}
+    removed = 0
+    for key in wanted:
+        item = files.get(key)
+        if item is None:
+            continue
+        try:
+            item["path"].unlink()
+        except FileNotFoundError:
+            continue
+        except OSError as exc:
+            raise ProfileError(f"删除 {item['path']} 失败：{exc}") from exc
+        removed += 1
+    _prune_profile_garbage(paths)
+    return {"removed": removed, "garbage": str(profile_garbage_dir(paths))}
+
+
+def _prune_profile_garbage(paths: Paths) -> None:
+    root = profile_garbage_dir(paths)
+    if not root.is_dir():
+        return
+    for path in sorted(root.rglob("*"), key=lambda item: len(item.parts), reverse=True):
+        if path.is_dir():
+            try:
+                path.rmdir()
+            except OSError:
+                continue
 
 
 def current_settings(paths: Paths) -> dict:

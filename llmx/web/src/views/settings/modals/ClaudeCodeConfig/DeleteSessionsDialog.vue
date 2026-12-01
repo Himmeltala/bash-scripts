@@ -13,13 +13,14 @@
     <template #title>移进回收目录</template>
 
     <p>
-      将移走 <strong>{{ rows.length }}</strong> 个会话、共
+      将移走 <strong>{{ rows.length }}</strong> 个{{ what }}、共
       <strong>{{ formatBytes(size) }}</strong>：
     </p>
     <v-chip-group column>
       <v-chip v-for="name in projects" :key="name" size="small" variant="tonal">{{ name }}</v-chip>
     </v-chip-group>
-    <p class="hint">
+    <p v-if="note" class="hint">{{ note }}</p>
+    <p v-else class="hint">
       文件会移到 <code>{{ garbage }}</code>，账本里的用量记录不动，历史统计不会变小。
       回收目录要腾空间时自己清。
     </p>
@@ -42,6 +43,9 @@ const props = defineProps({
   rows: { type: Array, default: () => [] },
   garbage: { type: String, default: '' },
   submit: { type: Function, required: true },
+  // 移走的是哪种文件；note 会替换默认的账本说明。
+  what: { type: String, default: '会话' },
+  note: { type: String, default: '' },
 })
 const emit = defineEmits(['update:modelValue'])
 

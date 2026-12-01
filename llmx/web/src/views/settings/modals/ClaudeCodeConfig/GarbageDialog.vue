@@ -66,7 +66,7 @@
       <v-card>
         <v-card-title>彻底删除</v-card-title>
         <v-card-text>
-          将永久删除选中的 {{ selected.length }} 个会话文件，删掉后无法恢复。
+          将永久删除选中的 {{ selected.length }} 个{{ what }}文件，删掉后无法恢复。
         </v-card-text>
         <v-card-actions>
           <v-spacer />
@@ -84,17 +84,21 @@
 </template>
 
 <script setup>
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { toast } from '../../../../composables/notice'
 import { FloatingDialog } from '@bash-scripts/web-shared/feedbacks'
 import { formatBytes } from '@bash-scripts/web-shared/format'
 
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
-  // 读回收目录清单、撤回与彻底删除，由会话页传进来。
+  // 读回收目录清单、撤回与彻底删除，由调用页传进来。
   load: { type: Function, required: true },
   restore: { type: Function, required: true },
   purge: { type: Function, required: true },
+  // 回收的是哪种文件，表头与提示里用。
+  what: { type: String, default: '会话' },
+  // 配置档没有项目层级，那一列不必显示。
+  showProject: { type: Boolean, default: true },
 })
 const emit = defineEmits(['update:modelValue'])
 
@@ -105,14 +109,14 @@ const confirmOpen = ref(false)
 const error = ref('')
 watch(error, (text) => text && toast(text, 'error'))
 
-const headers = [
-  { title: '会话', key: 'name' },
-  { title: '项目', key: 'project' },
+const headers = computed(() => [
+  { title: props.what, key: 'name' },
+  ...(props.showProject ? [{ title: '项目', key: 'project' }] : []),
   { title: '文件', key: 'files', width: 100 },
   { title: '大小', key: 'size', width: 150 },
   { title: '移入时间', key: 'moved', width: 150 },
   { title: '', key: 'restorable', width: 110 },
-]
+])
 
 async function reload() {
   busy.value = true
@@ -133,7 +137,7 @@ async function restoreSelected() {
   error.value = ''
   try {
     const data = await props.restore([...selected.value])
-    toast(`已撤回 ${data.restored} 个会话文件`, 'success')
+    toast(`已撤回 ${data.restored} 个${props.what}文件`, 'success')
     await reload()
   } catch (err) {
     error.value = err.message
@@ -147,7 +151,7 @@ async function purgeSelected() {
   error.value = ''
   try {
     const data = await props.purge([...selected.value])
-    toast(`已彻底删除 ${data.removed} 个会话文件`, 'success')
+    toast(`已彻底删除 ${data.removed} 个${props.what}文件`, 'success')
     confirmOpen.value = false
     await reload()
   } catch (err) {

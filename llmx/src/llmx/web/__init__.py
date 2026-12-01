@@ -337,7 +337,7 @@ def _make_handler(config: Config, allow_write: bool = False) -> type[BaseHTTPReq
             if parts[:2] == ["claude", "memory"]:
                 return self._memory(method, body)
             if parts[:2] == ["claude", "memories"]:
-                return self._memories(method, query, body)
+                return self._memories(method, parts[2:], query, body)
             if parts[:2] == ["claude", "sessions"]:
                 return self._sessions(method, parts[2:], query, body)
             raise ApiError(HTTPStatus.NOT_FOUND, f"没有 /api/{route}")
@@ -357,6 +357,9 @@ def _make_handler(config: Config, allow_write: bool = False) -> type[BaseHTTPReq
                 if action == "diff":
                     return _manage(lambda: profiles.settings_diff(config.paths, name))
                 return _manage(lambda: profiles.read_profile(config.paths, name))
+            if action == "garbage" and method == "GET":
+                self._require_local("读回收目录")
+                return _manage(lambda: profiles.profile_garbage_list(config.paths))
             if method != "POST":
                 raise ApiError(HTTPStatus.METHOD_NOT_ALLOWED, f"配置档操作 {action} 只支持 POST")
             self._require_local("写操作")
@@ -378,6 +381,10 @@ def _make_handler(config: Config, allow_write: bool = False) -> type[BaseHTTPReq
                 return _manage(lambda: profiles.delete_profile(paths, body.get("name")))
             if action == "apply":
                 return _manage(lambda: profiles.apply_profile(paths, body.get("name")))
+            if action == "restore":
+                return _manage(lambda: profiles.profile_garbage_restore(paths, body.get("ids")))
+            if action == "purge":
+                return _manage(lambda: profiles.profile_garbage_purge(paths, body.get("ids")))
             raise ApiError(HTTPStatus.NOT_FOUND, f"没有 /api/profiles/claude/{action}")
 
         def _memory(self, method, body):
@@ -389,8 +396,18 @@ def _make_handler(config: Config, allow_write: bool = False) -> type[BaseHTTPReq
             data["writable"] = self._is_local()
             return data
 
-        def _memories(self, method, query, body):
+        def _memories(self, method, rest, query, body):
             self._require_local("读写项目记忆")
+            if rest:
+                if rest[0] == "garbage" and method == "GET":
+                    return _manage(lambda: memories.garbage_list(config))
+                if rest[0] == "restore" and method == "POST":
+                    return _manage(lambda: memories.garbage_restore(config, body.get("ids")))
+                if rest[0] == "purge" and method == "POST":
+                    return _manage(lambda: memories.garbage_purge(config, body.get("ids")))
+                if rest[0] == "delete" and method == "POST":
+                    return _manage(lambda: memories.trash(config, body.get("items")))
+                raise ApiError(HTTPStatus.NOT_FOUND, f"没有 /api/claude/memories/{rest[0]}")
             if method == "POST":
                 project = body.get("project")
                 name = body.get("name")
