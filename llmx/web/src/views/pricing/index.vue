@@ -1,12 +1,14 @@
 <template>
   <v-container fluid class="pa-2 page">
     <div v-if="loaded && !loadError" class="editor">
-      <FileEditor
-        ref="editorRef"
-        root-name="llmx"
-        :loader="loadFile"
-        :saver="saveFile"
-      />
+      <v-card variant="flat" class="editor-card">
+        <FileEditor
+          ref="editorRef"
+          root-name="llmx"
+          :loader="loadFile"
+          :saver="saveFile"
+        />
+      </v-card>
     </div>
   </v-container>
 </template>
@@ -71,7 +73,15 @@ onMounted(async () => {
   display: flex;
 }
 
-.editor > * {
+.editor-card {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 0.5rem;
+}
+
+.editor-card > * {
   flex: 1 1 auto;
   min-width: 0;
 }

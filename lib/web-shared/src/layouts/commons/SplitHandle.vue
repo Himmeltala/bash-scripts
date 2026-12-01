@@ -9,7 +9,7 @@
 <template>
   <div
     class="handle"
-    :class="[axis, { active: !disabled && active, disabled }]"
+    :class="[axis, { active: !disabled && active, disabled, 'no-line': !line }]"
     :title="disabled ? '' : title"
     @pointerdown="down"
     @dblclick="dbl"
@@ -21,6 +21,8 @@ const props = defineProps({
   axis: { type: String, default: 'x' },
   active: { type: Boolean, default: false },
   disabled: { type: Boolean, default: false },
+  // 只隐藏竖线，拖动与双击还原照旧。
+  line: { type: Boolean, default: true },
   title: { type: String, default: '拖动调整大小，双击还原' },
 })
 const emit = defineEmits(['start', 'reset'])
@@ -70,6 +72,9 @@ function dbl() {
 .handle:hover:not(.disabled)::after,
 .handle.active::after {
   background: rgb(var(--v-theme-primary));
+}
+.handle.no-line::after {
+  display: none;
 }
 .handle.disabled {
   cursor: default;

@@ -1,6 +1,7 @@
 <template>
   <div class="sessions">
-    <div class="bar">
+    <v-card variant="flat" class="panel">
+      <div class="bar">
       <v-select
         v-model="project"
         :items="projectOptions"
@@ -41,8 +42,8 @@
       </v-btn>
     </div>
 
-    <div class="table">
-      <v-data-table
+      <div class="table">
+        <v-data-table
         v-model="selected"
         :headers="headers"
         :items="rows"
@@ -71,8 +72,9 @@
         <template #[`item.actions`]="{ item }">
           <v-btn size="small" variant="text" @click="detailId = item.id">详情</v-btn>
         </template>
-      </v-data-table>
-    </div>
+        </v-data-table>
+      </div>
+    </v-card>
 
     <GarbageDialog
       v-model="garbageOpen"
@@ -229,6 +231,14 @@ onMounted(refresh)
   display: flex;
   flex-direction: column;
   overflow: hidden;
+}
+
+.panel {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 0.5rem;
 }
 
 .table :deep(.v-data-table) {

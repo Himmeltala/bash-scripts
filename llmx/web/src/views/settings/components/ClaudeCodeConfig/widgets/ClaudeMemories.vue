@@ -1,6 +1,7 @@
 <template>
   <div ref="area" class="memories">
-    <aside class="side" :style="{ flexBasis: `${size}px` }">
+    <v-card variant="flat" class="side-card" :style="{ flexBasis: `${size}px` }">
+      <aside class="side">
       <v-select
         v-model="project"
         :items="projectItems"
@@ -32,7 +33,7 @@
         </v-btn>
       </div>
       <div class="files">
-        <v-list v-if="files.length" density="compact" nav class="list">
+        <v-list v-if="files.length" density="compact" nav color="primary" class="list">
           <v-list-item
             v-for="file in files"
             :key="file.name"
@@ -52,19 +53,22 @@
         </v-list>
         <p v-else class="hint">这个项目还没有记忆文件。</p>
       </div>
-    </aside>
+      </aside>
+    </v-card>
 
     <SplitHandle axis="x" :active="resizing" @start="start" @reset="reset" />
 
     <div class="editor">
-      <FileEditor
-        v-if="name"
-        ref="editorRef"
-        root-name="Claude Code"
-        :loader="loadFile"
-        :saver="saveFile"
-      />
-      <p v-else class="hint pad">左边选一个记忆文件。</p>
+      <v-card variant="flat" class="editor-card">
+        <FileEditor
+          v-if="name"
+          ref="editorRef"
+          root-name="Claude Code"
+          :loader="loadFile"
+          :saver="saveFile"
+        />
+        <p v-else class="hint pad">左边选一个记忆文件。</p>
+      </v-card>
     </div>
 
     <GarbageDialog
@@ -217,8 +221,15 @@ onMounted(async () => {
   height: 100%;
   min-height: 0;
 }
-.side {
+.side-card {
   flex: 0 0 auto;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  padding: 0.5rem;
+}
+.side {
+  flex: 1 1 auto;
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -252,7 +263,14 @@ onMounted(async () => {
   min-width: 0;
   display: flex;
 }
-.editor > * {
+.editor-card {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 0.5rem;
+}
+.editor-card > * {
   flex: 1 1 auto;
   min-width: 0;
 }

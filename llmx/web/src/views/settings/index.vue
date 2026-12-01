@@ -1,6 +1,6 @@
 <template>
   <v-container fluid class="pa-2 page">
-    <div class="tabs">
+    <v-card variant="flat" class="head">
       <v-tabs v-model="tab" density="compact" show-arrows>
         <v-tab
           v-for="item in tabs"
@@ -13,30 +13,32 @@
           <v-chip v-if="!item.enabled" size="x-small" variant="tonal" class="ml-2">未接入</v-chip>
         </v-tab>
       </v-tabs>
-      <v-divider />
-    </div>
+      <div v-if="sections.length" class="section-nav">
+        <SectionNav v-model="section" :items="sections" />
+      </div>
+    </v-card>
 
     <div class="body">
-      <component :is="active" v-if="active" />
+      <template v-if="active">
+        <keep-alive>
+          <component :is="active" :key="section" />
+        </keep-alive>
+      </template>
       <p v-else class="hint">这个页签还没接入。</p>
     </div>
   </v-container>
 </template>
 
 <script setup>
-import { computed, defineAsyncComponent } from 'vue'
+import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import BrandIcon from '../../components/BrandIcon.vue'
+import SectionNav from '../../components/SectionNav.vue'
+import { SECTIONS } from './components/ClaudeCodeConfig/sections.js'
 
 // 加一个工具就是加一项；未接入的先留禁用占位。
 const TABS = [
-  {
-    key: 'claude',
-    title: 'Claude Code',
-    brand: 'claude',
-    enabled: true,
-    component: defineAsyncComponent(() => import('./components/ClaudeCodeConfig/index.vue')),
-  },
+  { key: 'claude', title: 'Claude Code', brand: 'claude', enabled: true },
   { key: 'dsh', title: 'DeepSeek Harness', brand: 'dsh', enabled: false },
   { key: 'opencode', title: 'opencode', brand: 'opencode', enabled: false },
 ]
@@ -51,8 +53,16 @@ const tab = computed({
   set: (value) =>
     router.replace({ query: { ...route.query, tab: value, section: undefined } }),
 })
+
+const sections = computed(() => (tab.value === 'claude' ? SECTIONS : []))
+
+const section = computed({
+  get: () => sections.value.find((item) => item.key === route.query.section)?.key || 'profiles',
+  set: (value) => router.replace({ query: { ...route.query, section: value } }),
+})
+
 const active = computed(
-  () => TABS.find((item) => item.key === tab.value && item.enabled)?.component || null,
+  () => sections.value.find((item) => item.key === section.value)?.component || null,
 )
 </script>
 
@@ -70,8 +80,13 @@ const active = computed(
   overflow: hidden;
 }
 
-.tabs {
+.head {
   flex: none;
+  padding: 0;
+}
+
+.section-nav {
+  border-top: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
 }
 
 .body {

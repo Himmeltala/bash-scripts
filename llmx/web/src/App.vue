@@ -39,17 +39,23 @@
             />
           </v-list>
         </div>
-        <SplitHandle
-          axis="x"
-          :active="resizing"
-          @start="startSplit"
-          @reset="resetSplit"
-        />
       </div>
     </v-navigation-drawer>
 
     <v-main>
-      <router-view />
+      <div class="main">
+        <SplitHandle
+          v-show="drawer"
+          axis="x"
+          :line="false"
+          :active="resizing"
+          @start="startSplit"
+          @reset="resetSplit"
+        />
+        <div class="main-body">
+          <router-view />
+        </div>
+      </div>
     </v-main>
 
     <ToastHost v-model="snack.on" :text="snack.text" :color="snack.color" />
@@ -134,5 +140,15 @@ const { dark, toggle: flipTheme } = useThemeToggle({
   flex: 1 1 auto;
   min-width: 0;
   overflow-y: auto;
+}
+.main {
+  display: flex;
+  align-items: stretch;
+  min-height: 0;
+}
+.main-body {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
 }
 </style>

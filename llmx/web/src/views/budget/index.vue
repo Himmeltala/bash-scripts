@@ -115,8 +115,6 @@ function tone(spent, limit) {
 
 <template>
   <v-container fluid class="pa-2 page">
-    <p class="hint">预算存在服务端，所有设备共用；花费按本月日报聚合。0 表示不设上限。</p>
-
     <div v-if="alerts.length" class="alerts">
       <v-alert
         v-for="item in alerts"

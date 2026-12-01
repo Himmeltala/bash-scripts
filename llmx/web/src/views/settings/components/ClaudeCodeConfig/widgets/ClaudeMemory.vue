@@ -1,18 +1,20 @@
 <template>
   <div class="memory">
-    <div class="bar">
-      <v-chip v-if="loaded && !info.writable" size="x-small" variant="tonal">只读</v-chip>
-      <v-spacer />
-      <span v-if="!info.exists" class="hint">文件还不存在，保存时新建。</span>
-    </div>
-    <div class="editor">
-      <FileEditor
-        ref="editorRef"
-        root-name="Claude Code"
-        :loader="loadFile"
-        :saver="saveFile"
-      />
-    </div>
+    <v-card variant="flat" class="panel">
+      <div class="bar">
+        <v-chip v-if="loaded && !info.writable" size="x-small" variant="tonal">只读</v-chip>
+        <v-spacer />
+        <span v-if="!info.exists" class="hint">文件还不存在，保存时新建。</span>
+      </div>
+      <div class="editor">
+        <FileEditor
+          ref="editorRef"
+          root-name="Claude Code"
+          :loader="loadFile"
+          :saver="saveFile"
+        />
+      </div>
+    </v-card>
   </div>
 </template>
 
@@ -72,9 +74,12 @@ onMounted(async () => {
   display: flex;
 }
 
-.editor > * {
+.panel {
   flex: 1 1 auto;
-  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 0.5rem;
 }
 
 .hint {

@@ -3,6 +3,8 @@ import { computed, onMounted, ref } from 'vue'
 import { formatBytes, formatDateTime, formatNumber, formatTimestamp } from '@bash-scripts/web-shared/format'
 import { get, post } from '../../composables/useApi'
 import { toast } from '../../composables/notice'
+import BrandIcon from '../../components/BrandIcon.vue'
+import { SOURCE_LIST } from '../usage/lib/format'
 
 const status = ref(null)
 const loading = ref(false)
@@ -10,6 +12,9 @@ const busy = ref('')
 
 const gcOn = ref(false)
 const keepDays = ref(180)
+
+const sourceOf = (key) => SOURCE_LIST.find((item) => item.key === key)
+const sourceName = (key) => sourceOf(key)?.name || key
 
 async function load() {
   loading.value = true
@@ -63,7 +68,6 @@ const warnings = computed(() => {
 <template>
   <v-container fluid class="pa-2 page">
     <div class="head">
-      <span class="title">账本</span>
       <v-btn variant="text" prepend-icon="mdi-refresh" :loading="loading" @click="load">刷新</v-btn>
       <v-btn
         variant="text"
@@ -124,7 +128,14 @@ const warnings = computed(() => {
           </thead>
           <tbody>
             <tr v-for="item in status.sources || []" :key="item.source">
-              <td>{{ item.source }}</td>
+              <td>
+                <span class="source">
+                  <span class="mark" :title="sourceName(item.source)">
+                    <BrandIcon :name="item.source" :size="13" />
+                  </span>
+                  {{ sourceName(item.source) }}
+                </span>
+              </td>
               <td class="num">{{ formatNumber(item.requests) }}</td>
               <td class="num">{{ formatNumber(item.sessions) }}</td>
               <td>{{ formatTimestamp(item.seen_at, { fallback: '还没有采集记录' }) }}</td>
@@ -171,10 +182,21 @@ const warnings = computed(() => {
   gap: 8px;
   margin-bottom: 8px;
 }
-.title {
-  font-size: 1rem;
-  font-weight: 600;
-  margin-right: 8px;
+.source {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+.mark {
+  display: inline-grid;
+  place-items: center;
+  width: 1.15rem;
+  height: 1.15rem;
+  border-radius: 0.3rem;
+  background: rgb(var(--v-theme-surface-variant));
+  color: rgb(var(--v-theme-on-surface-variant));
+  font-size: 0.68rem;
+  font-weight: 700;
 }
 .block {
   margin-bottom: 10px;

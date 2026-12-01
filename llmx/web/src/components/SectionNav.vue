@@ -1,22 +1,19 @@
 <template>
-  <v-btn-toggle
+  <v-tabs
     :model-value="modelValue"
-    mandatory
-    divided
     density="compact"
-    variant="text"
+    color="primary"
     @update:model-value="emit('update:modelValue', $event)"
   >
-    <v-btn
+    <v-tab
       v-for="item in items"
       :key="item.key"
       :value="item.key"
       :prepend-icon="item.icon"
-      size="small"
     >
       {{ item.title }}
-    </v-btn>
-  </v-btn-toggle>
+    </v-tab>
+  </v-tabs>
 </template>
 
 <script setup>

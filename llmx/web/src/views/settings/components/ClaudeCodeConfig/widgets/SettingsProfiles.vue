@@ -1,6 +1,7 @@
 <template>
   <div ref="area" class="profiles">
-    <aside class="list" :style="{ flexBasis: `${size}px` }">
+    <v-card variant="flat" class="list-card" :style="{ flexBasis: `${size}px` }">
+      <aside class="list">
       <div class="head">
         <v-spacer />
         <v-btn
@@ -28,7 +29,7 @@
       <div v-else-if="!profiles.items.length" class="hint">
         还没有配置档。新建一份，或从当前 settings.json 复制。
       </div>
-      <v-list v-else nav density="compact" class="items">
+      <v-list v-else nav density="compact" color="primary" class="items">
         <v-list-item
           v-for="item in profiles.items"
           :key="item.name"
@@ -65,12 +66,14 @@
             </v-menu>
           </template>
         </v-list-item>
-      </v-list>
-    </aside>
+        </v-list>
+      </aside>
+    </v-card>
 
     <SplitHandle axis="x" :active="resizing" @start="start" @reset="reset" />
 
-    <section class="pane">
+    <v-card variant="flat" class="pane-card">
+      <section class="pane">
       <div class="bar">
         <span class="name">{{ selected ? selected.name : '未选择配置档' }}</span>
         <v-chip v-if="selected?.applied" size="x-small" color="primary" variant="tonal">
@@ -92,16 +95,17 @@
           应用
         </v-btn>
       </div>
-      <div class="editor">
-        <FileEditor
-          ref="editorRef"
-          root-name="Claude Code"
-          :loader="loadFile"
-          :saver="saveFile"
-          @saved="onSaved"
-        />
-      </div>
-    </section>
+        <div class="editor">
+          <FileEditor
+            ref="editorRef"
+            root-name="Claude Code"
+            :loader="loadFile"
+            :saver="saveFile"
+            @saved="onSaved"
+          />
+        </div>
+      </section>
+    </v-card>
 
     <NewProfileDialog
       v-model="newOpen"
@@ -343,8 +347,16 @@ onMounted(async () => {
   min-height: 0;
 }
 
-.list {
+.list-card {
   flex: 0 0 auto;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  padding: 0.5rem;
+}
+
+.list {
+  flex: 1 1 auto;
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -361,6 +373,15 @@ onMounted(async () => {
 .items {
   flex: 1 1 auto;
   overflow: auto;
+}
+
+.pane-card {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 0.5rem;
 }
 
 .pane {
@@ -387,11 +408,6 @@ onMounted(async () => {
   flex: 1 1 auto;
   min-height: 0;
   display: flex;
-}
-
-.editor > * {
-  flex: 1 1 auto;
-  min-width: 0;
 }
 
 .hint {
