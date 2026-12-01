@@ -61,6 +61,83 @@ DEV_HOST=0.0.0.0 ./dev.sh idex       # 同一网络可访问
 
 默认端口：`idex` 5173/8771，`llmx` 5174/8770，`netx` 5175/8400。`DEV_HOST` 同时决定前后端绑定地址（默认 `127.0.0.1`）；`DEV_VITE_PORT`、`DEV_BACKEND_PORT` 可换端口。
 
+## 开机自启（生产环境）
+
+用 systemd 用户单元跑安装副本 `~/.local/bin` 里的命令，重跑 `install.sh` 不受影响。需要 systemd；用户服务在大多数发行版默认可用。
+
+单元放 `~/.config/systemd/user/`，`%h` 由 systemd 展开成家目录。先写 `llmx-web.service`：
+
+```ini
+[Unit]
+Description=llmx web dashboard
+After=network.target
+
+[Service]
+Type=simple
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+WorkingDirectory=%h
+ExecStart=%h/.local/bin/llmx web --host 0.0.0.0 --port 8000 --allow-write --json
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target
+```
+
+再写 `idex-web.service`：
+
+```ini
+[Unit]
+Description=idex web IDE
+After=network.target
+
+[Service]
+Type=simple
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+WorkingDirectory=%h
+ExecStart=%h/.local/bin/idex web --host 0.0.0.0 -p 8100 --allow-write
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target
+```
+
+几点说明：
+
+- `--json` 是给脚本起服务用的：`llmx web` 发现 stdout 不是终端会拒绝启动并报错；加 `--json` 后只把就绪地址打成一行 JSON，服务继续运行。手工在终端里跑不需要它。
+- `idex` 启动 Node / JVM 引擎靠服务进程的 `PATH`。`node`、`npm`、`mvn` 若不在 `/usr/bin`（nvm、fnm、sdkman 等装的），把对应 bin 目录加进 `Environment=PATH=...`，否则服务里会报找不到命令。
+- 两个服务都绑 `0.0.0.0` 并加 `--allow-write`，能连到端口的人就能改文件、发 git / svn 操作。只给本机用就换 `--host 127.0.0.1` 并去掉 `--allow-write`。
+
+启用：
+
+```bash
+systemctl --user daemon-reload
+systemctl --user enable --now llmx-web.service idex-web.service
+sudo loginctl enable-linger "$USER"    # 开机即拉起用户服务，不等登录会话
+```
+
+`enable-linger` 需要 root 或 polkit 授权；不开的话，用户单元要等登录会话才启动。
+
+日常操作：
+
+```bash
+systemctl --user status llmx-web.service idex-web.service
+systemctl --user restart idex-web.service
+journalctl --user -u llmx-web.service -f     # llmx 输出
+journalctl --user -u idex-web.service -f     # idex 启动器输出
+# idex 的 Python 详细输出在 ~/.cache/idex/web/runner.log
+```
+
+卸载：
+
+```bash
+systemctl --user disable --now llmx-web.service idex-web.service
+rm ~/.config/systemd/user/llmx-web.service ~/.config/systemd/user/idex-web.service
+systemctl --user daemon-reload
+sudo loginctl disable-linger "$USER"         # 不再需要开机拉起用户服务时
+```
+
 ## 外部依赖
 
 `mvnx` 需要 Maven 或 `./mvnw`；`gradlex` 需要 Gradle 或 `gradlew`；`idex` 需要 `svn` 或 `git`，Node 引擎需要 `node` 与 `npm`，JVM 引擎需要 `mvnx` 或 `gradlex`，Office 预览需要 `libreoffice`（writer/calc/impress）；`llmx` 读 DeepSeek Harness 日志需要 `zstd`；`netx` 采集需要 `bpftrace` 与 root；`zipx` 需要 `zip` 与 `unzip`；`portx` 需要 `ss` 或 `lsof`。
