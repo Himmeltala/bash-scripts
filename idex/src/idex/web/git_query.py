@@ -427,7 +427,7 @@ def git_remote_sync(root, fetch=True):
         return meta
     meta["upstream"] = upstream
     if fetch:
-        remote = upstream.split("/", 1)[0]
+        remote = git_upstream_remote(root)
         if remote:
             try:
                 rc, _, err = git(
@@ -523,6 +523,24 @@ def git_upstream(root):
     )
     name = out.decode("utf-8", "replace").strip()
     return name if rc == 0 and name else ""
+
+
+def git_upstream_remote(root):
+    """当前分支上游所属的远端名，给 fetch 用。
+
+    本地分支自己就叫 origin/xxx 时，上游全名会被 git 补成 remotes/origin/xxx，
+    不能按第一个 / 切分取远端名；这里直接问 git 远端叫啥。
+    分支名也要用 symbolic-ref 取：名字与远端跟踪引用撞车时，--abbrev-ref 会带上 heads/ 前缀。
+    """
+    rc, out, _ = git(["symbolic-ref", "--quiet", "--short", "HEAD"], cwd=root)
+    branch = out.decode("utf-8", "replace").strip()
+    if rc != 0 or not branch:
+        return ""
+    rc, out, _ = git(
+        ["for-each-ref", "--format=%(upstream:remotename)", "refs/heads/" + branch], cwd=root
+    )
+    name = out.decode("utf-8", "replace").strip()
+    return name if rc == 0 and name and name != "." else ""
 
 
 def parse_git_log(text):
