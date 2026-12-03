@@ -35,14 +35,16 @@ import { useRoute, useRouter } from 'vue-router'
 import BrandIcon from '../../components/BrandIcon.vue'
 import SectionNav from '../../components/SectionNav.vue'
 import { SECTIONS } from './components/ClaudeCodeConfig/sections.js'
+import { DSH_SECTIONS } from './components/DshConfig/sections.js'
 
 // 加一个工具就是加一项；未接入的先留禁用占位。
 const TABS = [
   { key: 'claude', title: 'Claude Code', brand: 'claude', enabled: true },
-  { key: 'dsh', title: 'DeepSeek Harness', brand: 'dsh', enabled: false },
+  { key: 'dsh', title: 'DeepSeek Harness', brand: 'dsh', enabled: true },
   { key: 'opencode', title: 'opencode', brand: 'opencode', enabled: false },
 ]
 const tabs = TABS
+const SECTIONS_BY_TAB = { claude: SECTIONS, dsh: DSH_SECTIONS }
 
 const route = useRoute()
 const router = useRouter()
@@ -54,10 +56,13 @@ const tab = computed({
     router.replace({ query: { ...route.query, tab: value, section: undefined } }),
 })
 
-const sections = computed(() => (tab.value === 'claude' ? SECTIONS : []))
+const sections = computed(() => SECTIONS_BY_TAB[tab.value] ?? [])
 
 const section = computed({
-  get: () => sections.value.find((item) => item.key === route.query.section)?.key || 'profiles',
+  get: () =>
+    sections.value.find((item) => item.key === route.query.section)?.key ||
+    sections.value[0]?.key ||
+    'profiles',
   set: (value) => router.replace({ query: { ...route.query, section: value } }),
 })
 

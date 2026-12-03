@@ -33,7 +33,7 @@ from runtime import serve as serve_web
 from sse import MetricsStream, SSE_INTERVAL, SSE_PING_SECONDS, SSEMixin, sse_data
 from web import ApiError, WebHandler
 
-from .. import budget, cli, memories, profiles, sessions
+from .. import budget, cli, dsh, memories, profiles, sessions
 from ..config import Config, ConfigError, config_path, load, render, validate_text
 from ..sources import SOURCE_ORDER
 
@@ -249,6 +249,14 @@ def _manage(build):
         raise ApiError(HTTPStatus.BAD_REQUEST, str(exc))
 
 
+def _dsh_manage(build):
+    """DSH 读写失败翻成 400，消息原样给页面。"""
+    try:
+        return build()
+    except dsh.DshError as exc:
+        raise ApiError(HTTPStatus.BAD_REQUEST, str(exc))
+
+
 def _budget(build):
     """预算校验失败翻成 400，消息原样给页面。"""
     try:
@@ -329,6 +337,10 @@ def _make_handler(config: Config, allow_write: bool = False) -> type[BaseHTTPReq
             if route == "prices":
                 return _guarded(lambda: cli._price_data(_current(config).book))
             parts = [part for part in route.split("/") if part]
+            if parts[:2] == ["dsh", "instructions"]:
+                return self._dsh_instructions(method, body)
+            if parts[:2] == ["dsh", "sessions"]:
+                return self._dsh_sessions(method, parts[2:], body)
             if parts[:2] == ["profiles", "claude"]:
                 return self._profiles(method, parts[2:], query, body)
             if parts[:2] == ["claude", "settings"]:
@@ -443,6 +455,35 @@ def _make_handler(config: Config, allow_write: bool = False) -> type[BaseHTTPReq
                 return _manage(lambda: sessions.trash(current, body.get("ids")))
             raise ApiError(HTTPStatus.NOT_FOUND, f"没有 /api/claude/sessions/{rest[0]}")
 
+
+        def _dsh_instructions(self, method, body):
+            self._require_local("读写 DSH 指令")
+            if method == "POST":
+                return _dsh_manage(lambda: dsh.write_instructions(config, body.get("text")))
+            data = _dsh_manage(lambda: dsh.read_instructions(config))
+            data["writable"] = self._is_local()
+            return data
+
+        def _dsh_sessions(self, method, rest, body):
+            self._require_local("维护 DSH 会话")
+            if not rest:
+                if method != "GET":
+                    raise ApiError(HTTPStatus.METHOD_NOT_ALLOWED, "DSH 会话清单只支持 GET")
+                data = _dsh_manage(lambda: dsh.list_sessions(config))
+                data["writable"] = self._is_local()
+                return data
+            action = rest[0]
+            if action == "garbage" and method == "GET":
+                return _dsh_manage(lambda: dsh.garbage_list(config))
+            if method != "POST":
+                raise ApiError(HTTPStatus.METHOD_NOT_ALLOWED, f"DSH 会话操作 {action} 只支持 POST")
+            if action == "delete":
+                return _dsh_manage(lambda: dsh.trash(config, body.get("ids")))
+            if action == "restore":
+                return _dsh_manage(lambda: dsh.garbage_restore(config, body.get("ids")))
+            if action == "purge":
+                return _dsh_manage(lambda: dsh.garbage_purge(config, body.get("ids")))
+            raise ApiError(HTTPStatus.NOT_FOUND, f"没有 /api/dsh/sessions/{action}")
 
         def _config_path(self):
             """显式 --config 给的那份，或者默认缓存目录里的那一份。"""

@@ -38,6 +38,8 @@ class Paths:
     claude: Path
     opencode: Path
     opencode_config: Path
+    dsh_home: Path
+    dsh_agents: Path
     dsh_sessions: Path
     state: Path
     profiles: Path
@@ -286,6 +288,7 @@ def load(explicit: str | None = None) -> Config:
     config_home = Path(os.environ.get("XDG_CONFIG_HOME", home / ".config")).expanduser()
     data_home = Path(os.environ.get("XDG_DATA_HOME", home / ".local" / "share")).expanduser()
     state = _state_dir(home)
+    dsh_home = Path(os.environ.get("DSH_HOME", home / ".dsh")).expanduser()
     paths = Paths(
         claude=Path(
             os.environ.get("LLMX_CLAUDE_DIR")
@@ -298,8 +301,12 @@ def load(explicit: str | None = None) -> Config:
         opencode_config=Path(
             os.environ.get("LLMX_OPENCODE_CONFIG", config_home / "opencode")
         ).expanduser(),
+        dsh_home=dsh_home,
+        dsh_agents=Path(
+            os.environ.get("LLMX_DSH_AGENTS", dsh_home / "AGENTS.md")
+        ).expanduser(),
         dsh_sessions=Path(
-            os.environ.get("LLMX_DSH_SESSIONS", home / ".dsh" / "sessions")
+            os.environ.get("LLMX_DSH_SESSIONS", dsh_home / "sessions")
         ).expanduser(),
         state=state,
         profiles=state / "profiles",
@@ -307,7 +314,7 @@ def load(explicit: str | None = None) -> Config:
         garbage=state / "garbage",
     )
     dsh_profiles = Path(
-        os.environ.get("LLMX_DSH_PROFILES", paths.dsh_sessions.parent / "profiles")
+        os.environ.get("LLMX_DSH_PROFILES", dsh_home / "profiles")
     ).expanduser()
 
     api = ApiBook.load(
