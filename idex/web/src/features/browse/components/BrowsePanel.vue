@@ -566,51 +566,6 @@
       </template>
     </FloatingDialog>
 
-    <FloatingDialog
-      v-model="quickAsk.on"
-      storage-key="idex-quick-open"
-      :initial-width="560"
-      :initial-height="480"
-      :min-width="380"
-      :min-height="300"
-    >
-      <template #title>快速打开</template>
-      <v-text-field
-        v-model="quickAsk.filter"
-        density="compact"
-        variant="outlined"
-        hide-details
-        autofocus
-        placeholder="输入文件名"
-        prepend-inner-icon="mdi-magnify"
-        class="dialog-filter"
-        @keyup.enter="pickQuick(quickRows[0])"
-      />
-      <LoadingState v-if="quickAsk.loading" hint="正在列文件…" />
-      <p v-else-if="quickAsk.error" class="ask-error">{{ quickAsk.error }}</p>
-      <EmptyState
-        v-else-if="!quickRows.length"
-        icon="mdi-file-search-outline"
-        :icon-size="40"
-        :hint="quickAsk.filter.trim() ? '没有匹配的文件。' : '这个工作副本里没有可打开的文件。'"
-      />
-      <div v-else class="def-list">
-        <button
-          v-for="path in quickRows"
-          :key="path"
-          type="button"
-          class="def-item"
-          @click="pickQuick(path)"
-        >
-          <v-icon size="16">mdi-file-outline</v-icon>
-          <span class="mono def-path">{{ path }}</span>
-        </button>
-      </div>
-      <template #actions>
-        <v-spacer />
-        <v-btn variant="text" @click="quickAsk.on = false">关闭</v-btn>
-      </template>
-    </FloatingDialog>
 
     <!-- 悬浮 1.5 秒给的基础信息；位置跟着鼠标指针走，不挡操作。 -->
     <div v-if="hoverInfo.on" class="hover-card" :style="{ left: `${hoverInfo.x}px`, top: `${hoverInfo.y}px` }">
@@ -813,8 +768,7 @@ import { useBrowseEditors } from '../composables/useBrowseEditors'
 import { useBrowseFiles } from '../composables/useBrowseFiles'
 import { tabOf, updateTab } from '../lib/browseTabs'
 import { saveSession, sessionOf } from '../lib/browseSessions'
-import { filterPrepared, preparePaths } from '../lib/fuzzyMatch'
-import { recentPaths, rememberPath } from '../lib/browseRecent'
+import { rememberPath } from '../lib/browseRecent'
 import { toast } from '../../../utils/notice'
 import { dirName } from '../../../utils/format'
 import { diffMarks, hunkOriginal, parseDiffHunks } from '../../editor/core/diffLines'
@@ -1043,17 +997,6 @@ watch(
   }
 )
 
-const quickAsk = reactive({
-  on: false,
-  loading: false,
-  error: '',
-  prepared: [],
-  filter: '',
-  loaded: false,
-  loadedAt: 0,
-})
-// 最近打开的文件排在空查询前面；面板这边只读一次，换文件时更新。
-const quickRecent = ref(recentPaths(props.ws.id))
 const lineAsk = reactive({ on: false, value: '', error: '' })
 // 诊断：当前文件的错误与警告，行号前的圆点与问题列表都用这份。
 const {
@@ -1078,15 +1021,10 @@ const {
   },
 })
 
-const quickRows = computed(() =>
-  filterPrepared(quickAsk.prepared, quickAsk.filter, 100, quickRecent.value),
-)
 
-// 打开过的文件记进本机的最近清单，下次空查询先列它们。
+// 打开过的文件记进本机的最近清单，快速打开空查询时先列它们。
 watch(activePath, (path) => {
-  if (!path) return
-  rememberPath(props.ws.id, path)
-  quickRecent.value = recentPaths(props.ws.id)
+  if (path) rememberPath(props.ws.id, path)
 })
 
 // 右键菜单的位置、词与来源文件行列。
@@ -1560,7 +1498,6 @@ function onCaret(position) {
 // 快捷键 ID 到处理函数的对应；绑定本身在设置里改。
 const SHORTCUT_RUN = {
   save,
-  quickOpen: openQuickOpen,
   gotoLine: openGotoLine,
   outline: openOutline,
   problems: () => {
@@ -1624,36 +1561,30 @@ watch(
   { immediate: true },
 )
 
-// 清单缓存半分钟：新加的文件重新打开面板能刷出来，连续打开不重复请求。
-const QUICK_FILES_TTL = 30000
+// 快速打开里的 @、#、: 前缀：面板已挂载就当时处理；还没挂载就等这页起来再消费。
+watch(
+  () => preferences.pendingQuick,
+  (request) => {
+    if (!request) return
+    preferences.pendingQuick = null
+    const text = String(request.text || '')
+    if (request.mode === '#') {
+      openSearch()
+      if (text) query.value = text
+      return
+    }
+    if (request.mode === '@') {
+      openOutline(text)
+      return
+    }
+    if (request.mode === ':') openGotoLine(text)
+  },
+  { immediate: true },
+)
 
-async function openQuickOpen() {
-  Object.assign(quickAsk, { on: true, filter: '', error: '' })
-  quickRecent.value = recentPaths(props.ws.id)
-  if (quickAsk.loaded && Date.now() - quickAsk.loadedAt < QUICK_FILES_TTL) return
-  // 已有旧清单时后台刷新，面板先按旧清单出结果。
-  quickAsk.loading = !quickAsk.loaded
-  try {
-    const data = await api.files(props.ws.id)
-    quickAsk.prepared = preparePaths(data.files || [])
-    quickAsk.loaded = true
-    quickAsk.loadedAt = Date.now()
-  } catch (err) {
-    if (!quickAsk.loaded) quickAsk.error = err.message
-  } finally {
-    quickAsk.loading = false
-  }
-}
-
-async function pickQuick(path) {
-  if (!path) return
-  quickAsk.on = false
-  await show({ path, name: path.split('/').pop(), type: 'file' })
-}
-
-function openGotoLine() {
+function openGotoLine(preset = '') {
   if (!activePath.value) return
-  Object.assign(lineAsk, { on: true, value: String(caret.line || 1), error: '' })
+  Object.assign(lineAsk, { on: true, value: preset || String(caret.line || 1), error: '' })
 }
 
 async function submitGotoLine() {
@@ -2350,8 +2281,9 @@ onBeforeUnmount(() => {
   text-align: left;
   cursor: pointer;
 }
-.def-item:hover {
-  background: rgba(var(--v-theme-on-surface), 0.06);
+.def-item:hover,
+.def-item.active {
+  background: rgba(var(--v-theme-primary), 0.12);
 }
 .def-path {
   flex: 1 1 auto;
@@ -2805,4 +2737,5 @@ body.browse-tab-dragging .tab {
   font-size: 0.82rem;
   color: rgb(var(--v-theme-error));
 }
+
 </style>

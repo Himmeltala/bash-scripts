@@ -288,7 +288,7 @@ export function useCodeIndex({
     }
   }
 
-  async function openOutline() {
+  async function openOutline(initialFilter = '') {
     const tab = activeTab.value
     const editor = tab ? editorOf(tab.path) : null
     if (!tab || !editor || !editor.path) {
@@ -304,7 +304,7 @@ export function useCodeIndex({
       loading: true,
       error: '',
       items: [],
-      filter: '',
+      filter: String(initialFilter || ''),
       path: tab.path,
     })
     try {

@@ -51,6 +51,7 @@
     <ToastHost v-model="snack.on" :text="snack.text" :color="snack.color" />
     <SettingsDialog v-model="settingsOpen" />
     <CommandPalette v-model="commandOpen" :ws-id="currentId || ''" />
+    <QuickOpen v-model="quickOpen" :ws-id="currentId || ''" />
 
     <v-main class="fill-height">
       <div ref="shellRef" class="shell">
@@ -148,6 +149,7 @@ import { useExtensionsStore } from './stores/extensions'
 import { extensionCommands, extensionHost } from './features/extensions/index.js'
 import { setExtensionWorkspace } from './features/extensions/lib/scope.js'
 import CommandPalette from './features/extensions/components/CommandPalette.vue'
+import QuickOpen from './features/browse/components/QuickOpen.vue'
 import { rememberTheme } from './plugins/vuetify'
 
 const VIEW_KEY = 'idex-ws'
@@ -191,6 +193,8 @@ const terminals = useTerminalsStore()
 const dock = useDockStore()
 const extensions = useExtensionsStore()
 const commandOpen = ref(false)
+// 快速打开是全局的：任何页签下按 Ctrl+P 都能打开，选完文件再切到资源管理器。
+const quickOpen = ref(false)
 // 扩展启用即启动，卸载即清理。
 watch(
   () => extensions.installed,
@@ -267,6 +271,11 @@ function onGlobalKey(event) {
     return
   }
   const keys = shortcuts.value
+  if (matchesBinding(keys.quickOpen, event)) {
+    event.preventDefault()
+    quickOpen.value = !quickOpen.value
+    return
+  }
   if (matchesBinding(keys.terminalToggle, event)) {
     if (!currentId.value) return
     event.preventDefault()

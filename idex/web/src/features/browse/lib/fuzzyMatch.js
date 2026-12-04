@@ -7,21 +7,41 @@
  * @Description: 快速打开的模糊匹配：按子序列命中，命中越靠前越靠前。
  */
 
-function scoreLower(needle, hay) {
+const BOUNDARY = '/._- '
+
+// 从 100 起算，边界、驼峰与连续命中减分，命中越靠后加分；未命中返回 -1。
+// 减分不会把有效分数压到 0 以下，和未命中的 -1 分得开。
+function scoreLower(needle, hay, original) {
   let index = 0
+  let previous = -2
+  let streak = 0
+  let score = 100
   for (const char of needle) {
     const hit = hay.indexOf(char, index)
     if (hit < 0) return -1
+    score += hit
+    const before = original[hit - 1]
+    if (hit === 0 || BOUNDARY.includes(before)) score -= 8
+    else if (original[hit] >= 'A' && original[hit] <= 'Z') score -= 4
+    if (hit === previous + 1) {
+      streak += 1
+      score -= Math.min(streak, 6) * 2
+    } else {
+      streak = 0
+    }
+    previous = hit
     index = hit + 1
   }
-  return index
+  // 浅层、短路径优先，封顶免得长路径被 20 个字符的长度差压死。
+  return score + Math.min(20, Math.floor(original.length / 8))
 }
 
-// 查询里的字符按顺序出现在文本里就算命中；返回最后一个命中位置加一，越小越靠前，没命中返回 -1。
+// 查询里的字符按顺序出现在文本里就算命中；分数越小越靠前，没命中返回 -1。
 export function fuzzyScore(query, text) {
   const needle = String(query || '').toLowerCase()
   if (!needle) return 0
-  return scoreLower(needle, String(text || '').toLowerCase())
+  const original = String(text || '')
+  return scoreLower(needle, original.toLowerCase(), original)
 }
 
 // 路径转小写一次留给后续每次输入复用；两万条路径不必每个按键都重转一遍。
@@ -59,7 +79,7 @@ export function filterPrepared(items, query, limit = 100, recent = null) {
   }
   const best = []
   for (const item of source) {
-    const score = scoreLower(needle, item.lower)
+    const score = scoreLower(needle, item.lower, item.path)
     if (score < 0) continue
     const row = { path: item.path, score }
     if (best.length >= limit && !better(row, best[best.length - 1])) continue
