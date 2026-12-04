@@ -2,7 +2,7 @@
 # @Date: 2026-11-28 20:10:00
 # @LastEditors: Himmeltala
 # @LastEditTime: 2026-11-28 20:10:00
-# @FilePath: \idex\src\idex\web\office_preview.py
+# @FilePath: \lib\exts\idex\office-ext\backend\office_converter.py
 # @Description: Office 三件套预览：用 LibreOffice 无头转 PDF，按文件指纹缓存。
 
 """只做只读转换，字体缺失会改变排版；缓存放 state 目录的 previews 下，源文件指纹变化自动重转。"""

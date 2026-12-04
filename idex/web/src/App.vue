@@ -201,6 +201,12 @@ watch(
   },
   { deep: true, immediate: true },
 )
+// 语言插件的“启用服务器”开关同步给后端。
+watch(
+  () => settings.disabledLanguageServers,
+  (ids) => api.setDisabledLspServers(ids).catch(() => {}),
+  { deep: true, immediate: true },
+)
 // 工作区作用域的扩展设置跟随当前工作区。
 watch(currentId, (id) => setExtensionWorkspace(id), { immediate: true })
 const shortcuts = useShortcutBindings()

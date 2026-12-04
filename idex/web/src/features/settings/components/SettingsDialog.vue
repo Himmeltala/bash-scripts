@@ -32,19 +32,6 @@
           <span class="nav-text">{{ group.title }}</span>
           <span v-if="group.dirty" class="dot" title="这一类有未保存的修改" />
         </button>
-        <template v-if="!searching">
-          <button
-            v-for="item in DIAGNOSTIC_SECTIONS"
-            :key="item.id"
-            type="button"
-            class="nav-item"
-            :class="{ active: activeGroup === item.id }"
-            @click="activeGroup = item.id"
-          >
-            <v-icon size="16">{{ item.icon }}</v-icon>
-            <span class="nav-text">{{ item.title }}</span>
-          </button>
-        </template>
         <!-- 扩展设置排在系统设置之后，用一条分隔线隔开。 -->
         <template v-if="!searching && extensionNavGroups.length">
           <div class="nav-divider" role="separator">
@@ -88,30 +75,24 @@
         </div>
 
         <div class="list">
-          <div v-if="showDiagnostics" class="diagnostics">
-            <component :is="diagnosticsView" />
+          <EmptyState
+            v-if="!visibleGroups.length"
+            icon="mdi-magnify"
+            :icon-size="28"
+            hint="没有匹配的设置。"
+          />
+          <div v-for="group in visibleGroups" :key="group.title" class="group">
+            <p v-if="searching || visibleGroups.length > 1" class="group-title">{{ group.title }}</p>
+            <template v-for="(item, index) in group.items" :key="item.key">
+              <p
+                v-if="item.section && (index === 0 || group.items[index - 1].section !== item.section)"
+                class="section-title"
+              >
+                {{ item.section }}
+              </p>
+              <SettingsRow :item="item" />
+            </template>
           </div>
-
-          <template v-else>
-            <EmptyState
-              v-if="!visibleGroups.length"
-              icon="mdi-magnify"
-              :icon-size="28"
-              hint="没有匹配的设置。"
-            />
-            <div v-for="group in visibleGroups" :key="group.title" class="group">
-              <p v-if="searching || visibleGroups.length > 1" class="group-title">{{ group.title }}</p>
-              <template v-for="(item, index) in group.items" :key="item.key">
-                <p
-                  v-if="item.section && (index === 0 || group.items[index - 1].section !== item.section)"
-                  class="section-title"
-                >
-                  {{ item.section }}
-                </p>
-                <SettingsRow :item="item" />
-              </template>
-            </div>
-          </template>
         </div>
       </section>
     </div>
@@ -139,11 +120,11 @@
 </template>
 
 <script setup>
-import { computed, defineAsyncComponent, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { FloatingDialog } from '@bash-scripts/web-shared/feedbacks'
 import { toast } from '../../../utils/notice'
 import { useSettingsStore } from '../../../stores/settings'
-import { DIAGNOSTIC_SECTIONS, groupIcon } from '../lib/sections'
+import { groupIcon } from '../lib/sections'
 import { filterSettings, groupModified, groupSettings } from '../lib/settingsView'
 import { EmptyState } from '@bash-scripts/web-shared/layouts'
 import SettingsRow from './SettingsRow.vue'
@@ -156,15 +137,15 @@ const query = ref('')
 const onlyModified = ref(false)
 const activeGroup = ref('')
 
-const diagnostics = DIAGNOSTIC_SECTIONS.map((item) => ({
-  ...item,
-  view: defineAsyncComponent(item.load),
-}))
-const diagnosticsView = computed(() => diagnostics[0]?.view)
 
 const open = computed({
   get: () => props.modelValue,
   set: (value) => emit('update:modelValue', value),
+})
+
+// 打开时重新取一次：扩展的配色与语言服务器名单可能刚变过。
+watch(open, (on) => {
+  if (on) settings.load(true).catch(() => {})
 })
 
 const dirtySet = computed(() => new Set(settings.dirtyKeys))
@@ -186,18 +167,11 @@ const allNavGroups = computed(() =>
 const navGroups = computed(() => allNavGroups.value.filter((group) => !group.extension))
 const extensionNavGroups = computed(() => allNavGroups.value.filter((group) => group.extension))
 
-// 只读诊断分类不在设置登记表里，切换其中的开关会让 navGroups 重算，别把当前分类顶回第一项。
-const diagnosticIds = new Set(DIAGNOSTIC_SECTIONS.map((item) => item.id))
-
 watch(
   allNavGroups,
   (groups) => {
     if (!activeGroup.value && groups.length) activeGroup.value = groups[0].title
-    if (
-      activeGroup.value &&
-      !diagnosticIds.has(activeGroup.value) &&
-      !groups.some((g) => g.title === activeGroup.value)
-    ) {
+    if (activeGroup.value && !groups.some((g) => g.title === activeGroup.value)) {
       activeGroup.value = groups[0]?.title || ''
     }
   },
@@ -215,7 +189,6 @@ const visibleGroups = computed(() => {
   return groupSettings(one)
 })
 
-const showDiagnostics = computed(() => !searching.value && activeGroup.value === 'lsp')
 
 function pickGroup(title) {
   activeGroup.value = title
@@ -252,7 +225,7 @@ async function save() {
   display: flex;
 }
 .nav {
-  flex: 0 0 150px;
+  flex: 0 0 228px;
   display: flex;
   flex-direction: column;
   gap: 2px;

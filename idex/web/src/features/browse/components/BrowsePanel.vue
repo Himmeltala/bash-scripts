@@ -972,15 +972,20 @@ const {
   openLocation: (loc, origin) => openLocation(loc, origin),
   reloadDir: (path) => treeRef.value?.reloadDir(dirName(path)),
   flash: (text) => flash(text),
-  disabledServers: () => new Set(settings.get('lsp.disabled') || []),
+  disabledServers: () => lspDisabledServers(),
   hoverProvider: ({ path, text, line, character }) =>
     editorHost.hover({ path, text, line, character }, extensions.installed),
 })
 
+// 关掉的语言插件对应的服务器：设置项在各自的扩展分类里。
+function lspDisabledServers() {
+  return new Set(settings.disabledLanguageServers)
+}
+
 // 代码编辑器的补全与格式化适配器：拿当前工作区、当前草稿全文去问服务端。
 function capabilitiesOf(path) {
   const id = handlerOf(path).server
-  if (id && (settings.get('lsp.disabled') || []).includes(id)) return {}
+  if (id && lspDisabledServers().has(id)) return {}
   const info = id ? servers.value.find((item) => item.id === id) : null
   return (info && info.capabilities) || {}
 }
@@ -1058,7 +1063,7 @@ const {
     editorHost.diagnostics({ path, text }, extensions.installed),
   serverDisabled: (path) => {
     const id = handlerOf(path).server
-    return !!(id && (settings.get('lsp.disabled') || []).includes(id))
+    return !!(id && lspDisabledServers().has(id))
   },
 })
 

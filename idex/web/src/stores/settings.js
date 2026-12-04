@@ -11,7 +11,7 @@ import { defineStore } from 'pinia'
 import { computed, reactive, ref } from 'vue'
 import { useLocalStorage } from '@vueuse/core'
 import { api } from '../utils/api'
-import { extensionHost, extensionState } from '../features/extensions/index.js'
+import { extensionState } from '../features/extensions/index.js'
 import {
   normalizeSettingValue,
   extensionSettingRows,
@@ -34,23 +34,16 @@ export const useSettingsStore = defineStore('settings', () => {
   const extensionValues = useLocalStorage('idex.extensions.settings', {})
 
   const extensionRows = computed(() => extensionSettingRows(extensionState.catalog, extensions.installed))
+  // 语言插件自己的“启用服务器”开关；后端按这份清单停掉对应服务器。
+  const disabledLanguageServers = computed(() =>
+    extensionRows.value
+      .filter((row) => row.extensionKey === 'enabled' && row.type === 'bool')
+      .filter((row) => get(row.key) === false)
+      .map((row) => row.extensionId),
+  )
 
   // schema 是登记表元数据，values 是服务端已生效值，draft 是未保存修改。
-  // 扩展提供的配色追加到「代码配色」的下拉里，其余登记表原样。
-  const schema = computed(() => {
-    const rows = [...serverSchema.value, ...extensionRows.value]
-    if (!extensionState.catalog.length) return rows
-    const themes = extensionHost.point('editor.themes')
-    if (!themes.length) return rows
-    return rows.map((item) => {
-      if (item.key !== 'editor.theme') return item
-      const known = new Set((item.choices || []).map((choice) => choice.value))
-      const extra = themes
-        .filter((theme) => !known.has(theme.id))
-        .map((theme) => ({ title: theme.title || theme.id, value: theme.id }))
-      return extra.length ? { ...item, choices: [...(item.choices || []), ...extra] } : item
-    })
-  })
+  const schema = computed(() => [...serverSchema.value, ...extensionRows.value])
   const values = ref({})
   const draft = reactive({})
   const loaded = ref(false)
@@ -161,6 +154,7 @@ export const useSettingsStore = defineStore('settings', () => {
 
   return {
     schema,
+    disabledLanguageServers,
     values,
     draft,
     loaded,

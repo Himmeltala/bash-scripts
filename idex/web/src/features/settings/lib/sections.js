@@ -21,12 +21,3 @@ export function groupIcon(title) {
   return GROUP_ICONS[title] || 'mdi-cog-outline'
 }
 
-// 诊断只读：语言服务器的可用性不是设置，不进入保存流程。
-export const DIAGNOSTIC_SECTIONS = [
-  {
-    id: 'lsp',
-    title: '语言服务器',
-    icon: 'mdi-server-network',
-    load: () => import('../components/sections/LspSettings.vue'),
-  },
-]

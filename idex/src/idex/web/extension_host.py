@@ -28,6 +28,9 @@ class BackendHost:
         self.errors = []
         self.read_routes = {}
         self.write_routes = {}
+        self.converters = {}
+        self.settings_choices = {}
+        self.disabled_servers = set()
         self.enabled = None
         self._records = []
         self._disposers = {}
@@ -99,6 +102,8 @@ class BackendHost:
         SERVERS.clear()
         self.read_routes.clear()
         self.write_routes.clear()
+        self.converters.clear()
+        self.settings_choices.clear()
         for record in self._records:
             extension_id = record["id"]
             active = self._is_enabled(extension_id)
@@ -108,9 +113,14 @@ class BackendHost:
             contributes = record["contributes"]
             servers = contributes.get("lsp.servers")
             if isinstance(servers, dict):
-                register_servers(servers)
+                register_servers({
+                    key: value for key, value in servers.items()
+                    if key not in self.disabled_servers
+                })
             self._register_routes(extension_id, self.read_routes, contributes.get("routes.read"))
             self._register_routes(extension_id, self.write_routes, contributes.get("routes.write"))
+            self._register_converters(extension_id, contributes.get("preview.converters"))
+            self._register_choices(extension_id, contributes.get("settings.choices"))
             self._activate(record)
 
     def _register_routes(self, extension_id, target, routes):
@@ -123,6 +133,39 @@ class BackendHost:
                 _log("扩展 %s 的路由 %s 重复，已跳过" % (extension_id, route))
                 continue
             target[route] = handler
+
+    def _register_converters(self, extension_id, converters):
+        if not isinstance(converters, dict):
+            return
+        for ext, handler in converters.items():
+            if not isinstance(ext, str) or not ext or not callable(handler):
+                continue
+            key = ext.lower().lstrip(".")
+            if key in self.converters:
+                _log("扩展 %s 的预览转换 %s 重复，已跳过" % (extension_id, key))
+                continue
+            self.converters[key] = handler
+
+    def _register_choices(self, extension_id, choices):
+        if not isinstance(choices, dict):
+            return
+        for key, values in choices.items():
+            if not isinstance(key, str) or not key or not isinstance(values, (list, tuple)):
+                continue
+            target = self.settings_choices.setdefault(key, [])
+            for pair in values:
+                if not isinstance(pair, (list, tuple)) or len(pair) != 2:
+                    continue
+                value, title = pair
+                if isinstance(value, str) and isinstance(title, str) and value:
+                    target.append((value, title))
+
+    def choices_for(self, key):
+        return list(self.settings_choices.get(key) or [])
+
+    def converter_for(self, rel):
+        ext = Path(str(rel or "")).suffix.lower().lstrip(".")
+        return self.converters.get(ext)
 
     def _activate(self, record):
         extension_id = record["id"]
@@ -140,6 +183,12 @@ class BackendHost:
         if callable(dispose):
             dispose()
 
+    def set_disabled_servers(self, ids):
+        """语言插件自己的“启用服务器”开关：停掉的服务器不登记。"""
+        self.disabled_servers = {item for item in (ids or []) if isinstance(item, str)}
+        self._apply()
+        return self.status()
+
     def set_enabled(self, ids):
         """前端把安装清单同步过来；None 表示不限制。"""
         self.enabled = None if ids is None else {item for item in ids if isinstance(item, str)}
@@ -153,3 +202,7 @@ class BackendHost:
             "extensions": self.extensions,
             "errors": self.errors,
         }
+
+
+# 进程只加载一份；路由与页面都从这里取。
+EXTENSION_HOST = BackendHost().load()

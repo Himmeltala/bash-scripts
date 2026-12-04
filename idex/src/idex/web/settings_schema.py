@@ -12,16 +12,6 @@ SEARCH_IGNORE_DEFAULTS = [".git", ".svn", ".hg", "node_modules", "__pycache__", 
 SEARCH_IGNORE_MAX = 50
 SEARCH_IGNORE_LEN = 80
 
-# 编辑器配色与代码地图。
-EDITOR_THEME_LABELS = (
-    ("auto", "跟随界面"),
-    ("github-light", "GitHub Light"),
-    ("github-dark", "GitHub Dark"),
-    ("one-dark", "One Dark"),
-    ("dracula", "Dracula"),
-)
-EDITOR_THEMES = tuple(value for value, _ in EDITOR_THEME_LABELS)
-
 # 快捷键：空串表示停用。
 SHORTCUT_DEFAULTS = {
     "save": "Ctrl+S",
@@ -104,18 +94,19 @@ HEADER_METRIC_LABELS = {
 }
 HEADER_RUN_LABELS = {"start": "启动", "package": "打包", "install": "安装"}
 
-# 语言服务器：关掉的不启动；新增的服务器默认开启，所以存的是关闭名单。
-LSP_SERVER_LABELS = (
-    ("shell", "Shell"),
-    ("python", "Python"),
-    ("typescript", "JS / TS"),
-    ("vue", "Vue"),
-    ("java", "Java"),
-)
-LSP_SERVER_KEYS = tuple(key for key, _ in LSP_SERVER_LABELS)
-
 WEIGHT_LABELS = (("normal", "常规"), ("500", "中等"), ("bold", "加粗"))
 CURSOR_LABELS = (("block", "方块"), ("bar", "竖线"), ("underline", "下划线"))
+
+
+def theme_choices():
+    """自动跟随界面由核心提供，其余配色由扩展贡献。"""
+    try:
+        from extension_host import EXTENSION_HOST
+
+        extra = EXTENSION_HOST.choices_for("editor.theme")
+    except Exception:
+        extra = []
+    return (("auto", "跟随界面"), *extra)
 
 
 class Setting:
@@ -191,8 +182,9 @@ class Setting:
             value = getattr(self, name)
             if value:
                 out[name] = value
-        if self.choices:
-            out["choices"] = [{"value": value, "title": title} for value, title in self.choices]
+        choices = self.choices() if callable(self.choices) else self.choices
+        if choices:
+            out["choices"] = [{"value": value, "title": title} for value, title in choices]
         if self.tags:
             out["tags"] = list(self.tags)
         if self.renderer:
@@ -217,16 +209,6 @@ def _clean_search_ignore(value):
     return names
 
 
-def _clean_lsp_disabled(value):
-    """只收登记过的服务器名，去重；存的都是关掉的。"""
-    out = []
-    for item in value if isinstance(value, (list, tuple)) else []:
-        key = str(item)
-        if key in LSP_SERVER_KEYS and key not in out:
-            out.append(key)
-    return out
-
-
 def _clean_shortcuts(value):
     """快捷键按登记表收：未知项丢掉，写坏的值退回默认，空串表示停用。"""
     out = dict(SHORTCUT_DEFAULTS)
@@ -242,10 +224,12 @@ def _clean_shortcuts(value):
 
 
 def _clean_theme(value):
-    """配色 id 允许插件新增，只挡类型与长度；前端认不出时回落到跟随界面。"""
+    """配色 id 只收核心与扩展当前登记过的，认不出回落到跟随界面。"""
     if not isinstance(value, str):
         return "auto"
-    return value.strip()[:64] or "auto"
+    text = value.strip()[:64]
+    allowed = {item[0] for item in theme_choices()}
+    return text if text in allowed else "auto"
 
 
 def _setting(key, type_, default, label, **kwargs):
@@ -275,7 +259,7 @@ SETTINGS = (
              minimum=-2, maximum=5, decimals=2, step=0.5),
     _setting("editor.theme", "enum", "auto", "代码配色",
              description="选中即预览，保存后下次打开仍沿用。",
-             group="编辑器", section="外观", order=30, choices=EDITOR_THEME_LABELS,
+             group="编辑器", section="外观", order=30, choices=theme_choices,
              clean=_clean_theme),
     _setting("editor.minimap", "bool", False, "代码地图",
              description="在编辑器右侧显示当前文件的缩略图，点击可快速跳转。",
@@ -350,11 +334,6 @@ SETTINGS = (
     _setting("header.theme", "bool", True, "深浅色切换",
              description="顶栏右侧的明暗主题按钮。",
              group="顶栏", section="入口", order=102),
-    # 语言服务器：勾掉的不启动。
-    _setting("lsp.disabled", "multi_enum", [], "关闭的语言服务器",
-             description="关掉的不会启动，切到对应文件时不拉进程；改动保存后生效。",
-             group="语言服务器", order=105, choices=LSP_SERVER_LABELS, clean=_clean_lsp_disabled,
-             hidden=True),
     # 快捷键：整组一个控件，保存时整份校验。
     _setting("shortcuts", "json", dict(SHORTCUT_DEFAULTS), "快捷键",
              description="点一下再按新组合；Esc 取消，Backspace 清除。",

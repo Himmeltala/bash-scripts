@@ -9,22 +9,13 @@
 import { extensionOf } from './extension.js'
 
 const LABELS = {
-  js: 'JavaScript', jsx: 'JavaScript', mjs: 'JavaScript', cjs: 'JavaScript',
-  ts: 'TypeScript', tsx: 'TypeScript', vue: 'Vue', py: 'Python', pyi: 'Python',
-  sh: 'Shell', bash: 'Shell', zsh: 'Shell', java: 'Java', json: 'JSON',
+  json: 'JSON',
   md: 'Markdown', css: 'CSS', scss: 'SCSS', html: 'HTML', xml: 'XML',
   yml: 'YAML', yaml: 'YAML', sql: 'SQL', go: 'Go', rs: 'Rust', c: 'C',
   h: 'C', cpp: 'C++', hpp: 'C++', cs: 'C#', rb: 'Ruby', php: 'PHP', kt: 'Kotlin',
 }
 
 const CM_LANGUAGES = {
-  js: 'javascript',
-  mjs: 'javascript',
-  cjs: 'javascript',
-  jsx: 'jsx',
-  ts: 'typescript',
-  tsx: 'tsx',
-  vue: 'vue',
   html: 'html',
   htm: 'html',
   xml: 'xml',
@@ -33,12 +24,6 @@ const CM_LANGUAGES = {
   css: 'css',
   scss: 'scss',
   less: 'less',
-  java: 'java',
-  py: 'python',
-  pyi: 'python',
-  sh: 'shell',
-  bash: 'shell',
-  zsh: 'shell',
   sql: 'sql',
   yml: 'yaml',
   yaml: 'yaml',

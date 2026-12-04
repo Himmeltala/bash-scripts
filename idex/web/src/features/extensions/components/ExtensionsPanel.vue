@@ -38,7 +38,8 @@
         hint="没有匹配的扩展。"
       />
     </template>
-    <div v-for="item in visible" :key="item.id" class="ext-row">
+    <div class="ext-grid">
+      <div v-for="item in visible" :key="item.id" class="ext-row">
       <v-icon size="22" color="primary">mdi-puzzle-outline</v-icon>
       <div class="ext-main">
         <div class="ext-title">
@@ -104,6 +105,7 @@
       >
         安装
       </v-btn>
+      </div>
     </div>
 
     <!-- 安装前把扩展声明的权限摊开，确认了才启用。 -->
@@ -213,6 +215,8 @@ const visible = computed(() => {
 
 <style scoped>
 .ext-panel {
+  flex: 1 1 auto;
+  min-width: 0;
   height: 100%;
   overflow: auto;
   padding: 10px 12px 16px;
@@ -246,7 +250,20 @@ const visible = computed(() => {
   opacity: 0.8;
   word-break: break-all;
 }
+.ext-grid {
+  display: grid;
+  /* 卡片等宽铺满整行；Dock 再宽也最多两列。 */
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: 100%;
+  gap: 8px;
+}
+@media (max-width: 860px) {
+  .ext-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 .ext-row {
+  height: 100%;
   display: flex;
   align-items: flex-start;
   gap: 10px;

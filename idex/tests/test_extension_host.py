@@ -66,6 +66,12 @@ class ExtensionHostTest(unittest.TestCase):
             host.set_enabled(["demo"])
             self.assertIn("demo", SERVERS)
 
+            # 语言插件自己的“启用服务器”开关停掉时，服务器不登记。
+            host.set_disabled_servers(["demo"])
+            self.assertNotIn("demo", SERVERS)
+            host.set_disabled_servers([])
+            self.assertIn("demo", SERVERS)
+
     def test_bad_extension_reports_error(self):
         with tempfile.TemporaryDirectory() as tmp:
             write_extension(tmp, "broken", "raise RuntimeError('boom')\n")

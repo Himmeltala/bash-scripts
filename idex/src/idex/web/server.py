@@ -48,19 +48,22 @@ from routes_jobs import JobRoutes
 from routes_workspaces import WorkspacesRoutes, _add_workspace, _forget_workspace, _rescan_tools, _save_groups, _save_settings, _set_alias
 from server_stores import Settings, Workspaces
 from event_hub import StateStream
-from extension_host import BackendHost
+from extension_host import EXTENSION_HOST
 
 # 页面头部的性能指标只采一份给所有页面。
 METRICS = Metrics()
-
-# 扩展的后端宿主先加载：语言服务器与扩展路由要在页面起来前就位。
-EXTENSION_HOST = BackendHost().load()
 
 
 def _set_extensions_enabled(handler, body):
     handler._check_write()
     ids = body.get("ids") if isinstance(body, dict) else None
     return EXTENSION_HOST.set_enabled(ids if isinstance(ids, list) else None)
+
+
+def _set_disabled_servers(handler, body):
+    handler._check_write()
+    ids = body.get("ids") if isinstance(body, dict) else None
+    return EXTENSION_HOST.set_disabled_servers(ids if isinstance(ids, list) else [])
 
 
 
@@ -330,6 +333,7 @@ READ_ROUTES = {
 
 WRITE_ROUTES = {
     "extensions/enabled": lambda h, m, q, b: _set_extensions_enabled(h, b),
+    "extensions/servers": lambda h, m, q, b: _set_disabled_servers(h, b),
     "workspaces": lambda h, m, q, b: _add_workspace(h, b),
     "forget": lambda h, m, q, b: _forget_workspace(h, b),
     "alias": lambda h, m, q, b: _set_alias(h, b),
@@ -620,7 +624,7 @@ def _make_handler(args, static):
     Handler.groups = LayoutStore(Path(args.state).parent / "groups.json")
     Handler.settings = Settings(Path(args.state).parent / "settings.json")
     Handler.office_cache = Path(args.state).parent / "previews"
-    Handler.lsp = LspManager(settings=Handler.settings)
+    Handler.lsp = LspManager()
     Handler.api_prefix = args.api
     Handler.allow_write = args.allow_write
     Handler.state_stream = StateStream(

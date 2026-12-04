@@ -28,7 +28,7 @@ from browse_fs import (
     rename_entry,
     save_file,
 )
-from office_preview import preview_pdf
+from extension_host import EXTENSION_HOST
 from server_common import inside
 from stores import LayoutStore  # noqa: F401  只为了让类型提示与依赖关系看得出来
 
@@ -365,13 +365,16 @@ class BrowseRoutes:
         return {"workspace": ws, "path": rel, **browse_file_info(ws["root"], rel)}
 
     def _preview(self, query, head=False):
-        """Office 文件转成 PDF 内联下发；转换与缓存都在 office_preview 里。"""
+        """Office 文件转成 PDF 内联下发；转换由扩展的 preview.converters 提供。"""
         ws = self._ws(query)
         rel = (query.get("path") or [""])[0]
         cache = getattr(self, "office_cache", None)
         if cache is None:
             raise ApiError(503, "预览缓存目录没有配置")
-        path = preview_pdf(ws["root"], rel, cache)
+        converter = EXTENSION_HOST.converter_for(rel)
+        if converter is None:
+            raise ApiError(400, "没有扩展能转换这个文件：%s" % rel)
+        path = converter(ws["root"], rel, cache)
         self.send_response(200)
         self.send_header("Content-Type", "application/pdf")
         self.send_header("Content-Length", str(path.stat().st_size))

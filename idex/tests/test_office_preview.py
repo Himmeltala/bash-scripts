@@ -20,7 +20,14 @@ sys.path[:0] = [
     str(WEB),
 ]
 from web import ApiError
-import office_preview
+import importlib.util
+
+# 转换实现已属于 office-ext 扩展，按路径加载它。
+CONVERTER = REPO / "lib" / "exts" / "idex" / "office-ext" / "backend" / "office_converter.py"
+_spec = importlib.util.spec_from_file_location("office_converter", CONVERTER)
+office_preview = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(office_preview)
+sys.modules["office_preview"] = office_preview
 
 
 class OfficePreviewTest(unittest.TestCase):

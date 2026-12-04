@@ -59,12 +59,15 @@ extension = {
         "lsp.servers": {"typescript": {...}},          # 语言服务器定义
         "routes.read": {"demo/status": handler},       # GET 路由
         "routes.write": {"demo/action": handler},      # POST 路由
+        "preview.converters": {"docx": convert},       # 文件预览转换
+        "settings.choices": {"editor.theme": [("x", "X")]},  # 设置下拉的选项
     },
     "activate": activate,                              # 可选，返回清理函数
 }
 ```
 
 - 路由处理函数签名 `(handler, method, query, body)`，返回 `_NOT_HANDLED` 交回宿主。
+- 预览转换函数签名 `(root, rel, cache_dir)`，返回转换后的文件路径。
 - 后端与前端用同一个扩展 id；前端安装状态会同步给后端，未安装的扩展后端也不注册。
 - 后端加载失败会出现在前端扩展面板。
 

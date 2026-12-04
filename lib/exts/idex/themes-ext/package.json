@@ -6,7 +6,8 @@
   "description": "编辑器配色预设：GitHub Light、GitHub Dark、One Dark、Dracula。",
   "main": "./src/index.js",
   "files": [
-    "src"
+    "src",
+    "backend"
   ],
   "scripts": {
     "build": "node -e \"\""
