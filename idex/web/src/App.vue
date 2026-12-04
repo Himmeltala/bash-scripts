@@ -145,6 +145,7 @@ import {
 import { applyEditorFont } from './features/editor/core/fonts'
 import { useTerminalsStore } from './stores/terminals'
 import { useDockStore } from './stores/dock'
+import { useCommandsStore } from './stores/commands'
 import { useExtensionsStore } from './stores/extensions'
 import { extensionCommands, extensionHost } from './features/extensions/index.js'
 import { setExtensionWorkspace } from './features/extensions/lib/scope.js'
@@ -195,6 +196,40 @@ const extensions = useExtensionsStore()
 const commandOpen = ref(false)
 // 快速打开是全局的：任何页签下按 Ctrl+P 都能打开，选完文件再切到资源管理器。
 const quickOpen = ref(false)
+// 内置命令：快速打开的 > 模式先列这一批，再接扩展提供的命令。
+const commands = useCommandsStore()
+commands.register([
+  {
+    id: 'idex.theme.toggle',
+    label: '切换深浅色',
+    description: '在浅色与深色之间切换',
+    run: () => toggleTheme(),
+  },
+  {
+    id: 'idex.settings.open',
+    label: '打开设置',
+    description: '编辑器、终端与快捷键设置',
+    run: () => {
+      settingsOpen.value = true
+    },
+  },
+  {
+    id: 'idex.palette.open',
+    label: '打开命令面板',
+    description: '列出扩展提供的命令',
+    run: () => {
+      commandOpen.value = true
+    },
+  },
+  {
+    id: 'idex.terminal.toggle',
+    label: '显示/收起终端',
+    description: 'Dock 里的终端面板',
+    run: () => {
+      if (currentId.value) dock.toggle('terminal')
+    },
+  },
+])
 // 扩展启用即启动，卸载即清理。
 watch(
   () => extensions.installed,

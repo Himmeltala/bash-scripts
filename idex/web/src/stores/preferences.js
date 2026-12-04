@@ -28,7 +28,5 @@ export const usePreferencesStore = defineStore('preferences', () => {
   const pendingOpen = ref(null)
   // 全局搜索快捷键带来的请求：{ mode, seq }，资源管理器消费后清空。
   const pendingSearch = ref(null)
-  // 快速打开里的 @、#、: 前缀：{ mode, text, seq }，资源管理器挂载后消费。
-  const pendingQuick = ref(null)
-  return { changesMode, diffScope, changesDiffInline, searchMode, activeTab, logFilesMode, logDiffScope, logDiffInline, markdownMode, pendingOpen, pendingSearch, pendingQuick }
+  return { changesMode, diffScope, changesDiffInline, searchMode, activeTab, logFilesMode, logDiffScope, logDiffInline, markdownMode, pendingOpen, pendingSearch }
 })

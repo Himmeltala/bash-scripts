@@ -19,7 +19,7 @@
             class="quick-input"
             type="text"
             spellcheck="false"
-            :placeholder="mode === 'command' ? '输入命令名' : '输入文件名'"
+            :placeholder="mode === 'command' ? '输入命令名' : '输入文件名；前缀 > 查命令'"
             @keydown.down.prevent="move(1)"
             @keydown.up.prevent="move(-1)"
             @keydown.enter.prevent="pick(active)"
@@ -64,9 +64,7 @@
           <span><b>↑↓</b> 选择</span>
           <span><b>Enter</b> 打开</span>
           <span><b>Esc</b> 关闭</span>
-          <span class="quick-prefixes">
-            <code>&gt;</code> 命令 <code>@</code> 符号 <code>#</code> 搜索 <code>:</code> 行号
-          </span>
+          <span class="quick-prefixes"><code>&gt;</code> 命令</span>
         </div>
       </div>
       </div>
@@ -79,6 +77,7 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { EmptyState, LoadingState } from '@bash-scripts/web-shared/layouts'
 import { api } from '../../../utils/api'
 import { toast } from '../../../utils/notice'
+import { useCommandsStore } from '../../../stores/commands'
 import { useExtensionsStore } from '../../../stores/extensions'
 import { usePreferencesStore } from '../../../stores/preferences'
 import { extensionCommands } from '../../extensions/index.js'
@@ -93,6 +92,7 @@ const emit = defineEmits(['update:modelValue'])
 
 const extensions = useExtensionsStore()
 const preferences = usePreferencesStore()
+const commands = useCommandsStore()
 const filter = ref('')
 const active = ref(0)
 const inputRef = ref(null)
@@ -124,8 +124,11 @@ const fileRows = computed(() =>
 
 const commandRows = computed(() => {
   const query = filter.value.trimStart().slice(1).trim().toLowerCase()
-  return extensionCommands
-    .list(extensions.installed)
+  const all = [
+    ...commands.items.map((item) => ({ ...item, extensionId: '' })),
+    ...extensionCommands.list(extensions.installed),
+  ]
+  return all
     .filter((item) => {
       if (!query) return true
       return [item.label, item.id, item.description || ''].join(' ').toLowerCase().includes(query)
@@ -135,7 +138,7 @@ const commandRows = computed(() => {
       name: item.label,
       dir: '',
       hint: item.description || '',
-      ext: item.extensionId || '',
+      ext: item.extensionId || 'idex',
       icon: 'mdi-console-line',
       run: item.run,
     }))
@@ -175,16 +178,6 @@ async function loadFiles() {
   } finally {
     loading.value = false
   }
-}
-
-// @、#、: 交给资源管理器里已有的符号、搜索与跳行面板。
-function handoff(head) {
-  if (head !== '@' && head !== '#' && head !== ':') return false
-  const text = filter.value.trimStart().slice(1).trim()
-  preferences.activeTab = 'browse'
-  preferences.pendingQuick = { mode: head, text, seq: Date.now() }
-  close()
-  return true
 }
 
 function pick(index) {
@@ -235,8 +228,7 @@ watch(
   },
 )
 
-watch(filter, (value) => {
-  if (handoff(String(value).trimStart().charAt(0))) return
+watch(filter, () => {
   active.value = 0
 })
 

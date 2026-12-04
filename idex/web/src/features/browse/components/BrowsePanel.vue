@@ -1561,30 +1561,9 @@ watch(
   { immediate: true },
 )
 
-// 快速打开里的 @、#、: 前缀：面板已挂载就当时处理；还没挂载就等这页起来再消费。
-watch(
-  () => preferences.pendingQuick,
-  (request) => {
-    if (!request) return
-    preferences.pendingQuick = null
-    const text = String(request.text || '')
-    if (request.mode === '#') {
-      openSearch()
-      if (text) query.value = text
-      return
-    }
-    if (request.mode === '@') {
-      openOutline(text)
-      return
-    }
-    if (request.mode === ':') openGotoLine(text)
-  },
-  { immediate: true },
-)
-
-function openGotoLine(preset = '') {
+function openGotoLine() {
   if (!activePath.value) return
-  Object.assign(lineAsk, { on: true, value: preset || String(caret.line || 1), error: '' })
+  Object.assign(lineAsk, { on: true, value: String(caret.line || 1), error: '' })
 }
 
 async function submitGotoLine() {
