@@ -10,7 +10,7 @@ export const SECTIONS = [
   },
   {
     key: 'memory',
-    title: 'CLAUDE.md',
+    title: '指令',
     icon: 'mdi-note-text-outline',
     component: defineAsyncComponent(() => import('./widgets/ClaudeMemory.vue')),
   },
