@@ -8,7 +8,7 @@
  */
 import { EditorState } from '@codemirror/state'
 import { EditorView, ViewPlugin } from '@codemirror/view'
-import { syntaxTree } from '@codemirror/language'
+import { ensureSyntaxTree, syntaxTree } from '@codemirror/language'
 import { setDiagnostics } from '@codemirror/lint'
 import { highlightTree } from '@lezer/highlight'
 import { offsetAt } from './positions.js'
@@ -218,7 +218,10 @@ class MinimapView {
 
   // 按语法树给每段文字上对应主题色；不支持的语言树为空，就保持单色。
   drawSyntax(ctx, doc, rowHeight, colWidth) {
-    const tree = syntaxTree(this.view.state)
+    // 语法树是懒解析的：只取当前位置已解析的片段，后面的行就丢了颜色。
+    // 先按整份文档催一次解析，解析不完再退回已有的部分。
+    const state = this.view.state
+    const tree = ensureSyntaxTree(state, state.doc.length, 50) || syntaxTree(state)
     if (!tree || !tree.length) return
     ctx.globalAlpha = this.textAlpha
     highlightTree(
