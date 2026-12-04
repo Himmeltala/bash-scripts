@@ -1022,6 +1022,17 @@ class GitIndexOps(unittest.TestCase):
         self.assertEqual([i["path"] for i in data["status"]["staged"]], ["sub/new.txt"])
         self.assertEqual(data["conflicts"], [])
 
+    def test_untracked_diff_reads_from_workspace_root(self):
+        # 工作区是仓库子目录时，未跟踪文件的路径相对工作区根，读内容也得从工作区根拼。
+        code, data = self.call("/workspaces", {"root": str(self.repo / "sub")})
+        self.assertEqual(code, 200, data)
+        wid = data["workspace"]["id"]
+        code, data = self.call(
+            "/diff?ws=%s&path=new.txt&item=unversioned&scope=worktree" % wid
+        )
+        self.assertEqual(code, 200, data)
+        self.assertEqual(data["text"], "new\n")
+
     def test_unstage_rename_restores_both_ends(self):
         run(["git", "mv", "tracked.txt", "moved.txt"], cwd=self.repo)
         code, _ = self.call("/unstage", {"ws": self.ws, "paths": ["moved.txt"]})

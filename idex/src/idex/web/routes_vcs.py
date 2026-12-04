@@ -38,10 +38,7 @@ from vcs_query import (
     svn_unadd_args,
     svn_unadd_paths,
 )
-from vcs_summary import (
-    workspace_paths,
-    changes_payload,
-)
+from vcs_summary import changes_payload
 from vcs_hunks import find_hunk, reverse_patch
 
 
@@ -56,8 +53,9 @@ class VcsRoutes:
         scope = (query.get("scope") or [""])[0]
         full = (query.get("full") or ["0"])[0] == "1"
         # 未纳入版本控制的文件没有差异，读整份内容按新增显示；暂存区那段没有它。
+        # rel 相对工作区根，读文件也从工作区根拼；Git 工作区可能是仓库的子目录。
         if not rev and item == "unversioned" and scope != "staged":
-            text, truncated = clip(read_unversioned(workspace_paths(ws), rel))
+            text, truncated = clip(read_unversioned(ws["root"], rel))
             return {"kind": "file", "path": rel, "text": text, "truncated": truncated}
         if ws.get("vcs") == "git":
             # 冲突文件只有对 HEAD 的差异能看，合并在工作区里的 --cc 格式不好读。

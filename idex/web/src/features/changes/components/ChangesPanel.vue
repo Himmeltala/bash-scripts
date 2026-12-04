@@ -139,6 +139,14 @@
           action-icon="mdi-eye-outline"
           @action="showDeferred"
         />
+        <EmptyState
+          v-else-if="selected && diffError"
+          icon="mdi-file-alert-outline"
+          :icon-size="28"
+          :path="selected.path"
+          title="这个文件看不了"
+          :hint="diffError"
+        />
         <div v-else-if="selected" class="rich-diff">
           <div class="rich-actions">
             <v-chip v-if="!canEdit" size="x-small" variant="flat">只读</v-chip>
@@ -187,6 +195,10 @@
             :collapse="diffScope === 'hunks'"
             :theme="editorSettings.theme"
             :minimap="editorSettings.minimap"
+            :minimap-width="editorSettings.minimapWidth"
+            :minimap-text-opacity="editorSettings.minimapTextOpacity"
+            :minimap-row="editorSettings.minimapRow"
+            :minimap-syntax="editorSettings.minimapSyntax"
             :markers="markers"
             :complete="complete"
             :format="formatText"
