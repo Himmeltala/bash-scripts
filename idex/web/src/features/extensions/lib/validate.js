@@ -1,0 +1,80 @@
+/*
+ * @Author: Himmeltala
+ * @Date: 2026-12-04 19:40:00
+ * @LastEditors: Himmeltala
+ * @LastEditTime: 2026-12-04 19:40:00
+ * @FilePath: \idex\web\src\features\extensions\lib\validate.js
+ * @Description: 扩展声明的校验：贡献点内容与设置项的坏条目在登记前就剔掉。
+ */
+import { validSettingRow } from './pluginSchema.js'
+
+function validMenu(item) {
+  return !!item && typeof item.id === 'string' && !!item.id
+    && typeof item.label === 'string' && !!item.label
+    && typeof item.run === 'function'
+}
+
+function validFormatter(item) {
+  if (!item || typeof item.format !== 'function') return false
+  return typeof item.test === 'function'
+    || (Array.isArray(item.extensions) && item.extensions.length > 0)
+}
+
+function validDockView(item) {
+  return !!item && typeof item.id === 'string' && !!item.id
+    && typeof item.title === 'string' && !!item.title
+    && typeof item.load === 'function'
+}
+
+function validStatusItem(item) {
+  return !!item && typeof item.id === 'string' && !!item.id
+    && typeof item.run === 'function'
+    && (typeof item.text === 'string' || typeof item.title === 'string')
+}
+
+// 认识的贡献点按各自形状校验；以后新增的点先原样放行，由使用方自己兜底。
+const CHECKS = {
+  'editor.menus': validMenu,
+  'editor.formatters': validFormatter,
+  'dock.views': validDockView,
+  'statusbar.items': validStatusItem,
+}
+
+function filterPoint(point, value, warnings) {
+  // 不认识的贡献点原样保留，形状由认领它的功能自己兜。
+  const check = CHECKS[point]
+  if (!check) return value
+  const values = Array.isArray(value) ? value : [value]
+  return values.filter((item, index) => {
+    if (check(item)) return true
+    warnings.push(`贡献点 ${point} 的第 ${index + 1} 项不合法，已忽略`)
+    return false
+  })
+}
+
+// 返回清理过的扩展与告警；扩展本体不改，复制一份。
+export function sanitizeExtension(extension) {
+  const warnings = []
+  const clean = { ...extension }
+
+  if (extension.contributes && typeof extension.contributes === 'object') {
+    const contributes = {}
+    for (const [point, value] of Object.entries(extension.contributes)) {
+      const kept = filterPoint(point, value, warnings)
+      const present = Array.isArray(kept) ? kept.length > 0 : kept !== undefined && kept !== null
+      if (present) contributes[point] = kept
+    }
+    clean.contributes = contributes
+  }
+
+  if (extension.settings && Array.isArray(extension.settings.schema)) {
+    const rows = extension.settings.schema.filter((row) => {
+      if (validSettingRow(row)) return true
+      warnings.push(`设置项 ${row && row.key} 不合法，已忽略`)
+      return false
+    })
+    clean.settings = { ...extension.settings, schema: rows }
+  }
+
+  return { extension: clean, warnings }
+}

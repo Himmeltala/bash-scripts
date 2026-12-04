@@ -143,6 +143,8 @@ import {
 import { applyEditorFont } from './features/editor/core/fonts'
 import { useTerminalsStore } from './stores/terminals'
 import { useDockStore } from './stores/dock'
+import { usePluginsStore } from './stores/plugins'
+import { extensionHost } from './features/extensions/index.js'
 import { rememberTheme } from './plugins/vuetify'
 
 const VIEW_KEY = 'idex-ws'
@@ -184,6 +186,13 @@ const preferences = usePreferencesStore()
 const settings = useSettingsStore()
 const terminals = useTerminalsStore()
 const dock = useDockStore()
+const plugins = usePluginsStore()
+// 扩展生命周期跟着安装状态走：启用的启动，卸载的立即清理。
+watch(
+  () => plugins.installed,
+  (ids) => extensionHost.setEnabled(ids),
+  { deep: true, immediate: true },
+)
 const shortcuts = useShortcutBindings()
 const header = useHeaderSettings()
 const editorSettings = useEditorSettings()

@@ -291,6 +291,17 @@
       </button>
       <span class="cell">{{ languageLabel }}</span>
       <span class="cell" :class="{ muted: !serverReady }" :title="serverTitle">{{ serverLabel }}</span>
+      <!-- 扩展往状态栏放的小条目。 -->
+      <button
+        v-for="item in statusbarItems"
+        :key="item.id"
+        type="button"
+        class="cell link"
+        :title="item.title || item.text || ''"
+        @click="runStatusbarItem(item)"
+      >
+        <v-icon v-if="item.icon" size="14" class="mr-1">{{ item.icon }}</v-icon>{{ item.text || item.title }}
+      </button>
       <v-spacer />
       <span class="cell">UTF-8</span>
     </div>
@@ -739,8 +750,8 @@
       v-model="symMenu.on"
       :x="symMenu.x"
       :y="symMenu.y"
-      :items="SYMBOL_MENU"
-      @select="runSymbol"
+      :items="symMenu.items"
+      @select="runEditorMenu"
     />
 
     <div
@@ -783,6 +794,13 @@ import { extractablePath } from '../lib/browseArchive'
 import { sharesParent, togglePath } from '../lib/browseSelection'
 import { SOURCE_LABELS, previewKindOf } from '../../editor/core/previews/previewTypes'
 import { SYMBOL_MENU, TAB_MENU } from '../lib/browseMenus'
+import { editorHost, extensionHost } from '../../extensions/index.js'
+import {
+  clearExtensionServices,
+  extensionServices,
+  setExtensionServices,
+} from '../../extensions/lib/services.js'
+import { runEditorCommand } from '../../editor/core/commandBridge.js'
 import { matchesBinding } from '../../settings/lib/shortcuts'
 import { PROBLEM_LEVELS, SEVERITY_ICONS } from '../../editor/core/diagnostics'
 import { useDiagnostics } from '../../editor/composables/useDiagnostics'
@@ -802,6 +820,7 @@ import { dirName } from '../../../utils/format'
 import { diffMarks, hunkOriginal, parseDiffHunks } from '../../editor/core/diffLines'
 import { usePreferencesStore } from '../../../stores/preferences'
 import { useSettingsStore } from '../../../stores/settings'
+import { usePluginsStore } from '../../../stores/plugins'
 import { useEditorSettings, useShortcutBindings } from '../../settings/composables/useSettings'
 import { useSplitPane } from '@bash-scripts/web-shared'
 
@@ -952,7 +971,19 @@ function capabilitiesOf(path) {
 const editorViewProps = computed(() => ({
   complete: ({ path, text, line, character, trigger }) =>
     api.completion(props.ws.id, path, text, line, character, trigger),
-  format: ({ path, text }) => {
+  // 先问扩展（Prettier 有配置才接），不接再交给语言服务器。
+  format: async ({ path, text }) => {
+    const formatted = await editorHost.format({
+      wsId: props.ws.id,
+      path,
+      text,
+      readFile: loadFile,
+      enabled: plugins.installed,
+    })
+    if (typeof formatted === 'string') return { text: formatted }
+    if (!capabilitiesOf(path).formatting) {
+      throw new Error('没有可用的格式化工具：未找到 Prettier 配置，语言服务器也不支持格式化')
+    }
     const options = handlerOf(path).formatOptions?.(path) || {}
     return api.format(
       props.ws.id,
@@ -1008,7 +1039,21 @@ const {
 const quickRows = computed(() => filterPaths(quickAsk.files, quickAsk.filter))
 
 // 右键标识符弹出的代码菜单：位置、词，以及来源文件与行列。
-const symMenu = reactive({ on: false, x: 0, y: 0, path: '', line: 0, character: 0, word: '' })
+const symMenu = reactive({ on: false, x: 0, y: 0, path: '', line: 0, character: 0, word: '', items: [] })
+// 扩展贡献的菜单动作：点中时按 action 找回扩展给的执行函数。
+const menuRuns = new Map()
+// 编辑区固定动作，命令经编辑器命令通道执行。
+const EDIT_MENU = [
+  { action: 'undo', label: '撤销', icon: 'mdi-undo' },
+  { action: 'redo', label: '重做', icon: 'mdi-redo' },
+  { sep: true },
+  { action: 'cut', label: '剪切', icon: 'mdi-content-cut' },
+  { action: 'copy', label: '复制', icon: 'mdi-content-copy' },
+  { action: 'paste', label: '粘贴', icon: 'mdi-content-paste' },
+  { action: 'selectAll', label: '全选', icon: 'mdi-select-all' },
+  { sep: true },
+]
+const EDIT_ACTIONS = new Set(EDIT_MENU.filter((item) => item.action).map((item) => item.action))
 // 标签页右键菜单。
 const tabMenu = reactive({ on: false, x: 0, y: 0, path: '' })
 // 编辑器行级改动的菜单：显示这一块原文，可以还原。
@@ -1081,6 +1126,7 @@ const { size: treeWidth, resizing, start: startSplit, reset: resetSplit } = useS
 // 搜索：query 非空时左侧换成结果列表，模式在文件名与内容之间切换。
 const preferences = usePreferencesStore()
 const settings = useSettingsStore()
+const plugins = usePluginsStore()
 const editorSettings = useEditorSettings()
 const shortcuts = useShortcutBindings()
 const { searchMode: mode } = storeToRefs(preferences)
@@ -1309,15 +1355,61 @@ async function toggleSource(path) {
   refreshDiagnostics(path)
 }
 
-// 右键标识符：在鼠标位置摆出代码菜单，点别处或按 Esc 收起。
+// 右键编辑器任意位置：符号动作（有词时）、编辑动作、格式化与扩展项合成一张菜单。
 function openSymbolMenu(payload) {
-  symMenu.x = Math.max(0, Math.min(payload.x, window.innerWidth - 208))
-  symMenu.y = Math.max(0, Math.min(payload.y, window.innerHeight - 220))
-  symMenu.path = payload.path
-  symMenu.line = payload.line
-  symMenu.character = payload.character
-  symMenu.word = payload.word
+  const ctx = {
+    wsId: props.ws.id,
+    path: payload.path,
+    word: payload.word,
+    line: payload.line + 1,
+    column: payload.character + 1,
+    text: editorOf(payload.path)?.text || '',
+  }
+  Object.assign(symMenu, {
+    x: Math.max(0, Math.min(payload.x, window.innerWidth - 208)),
+    y: Math.max(0, Math.min(payload.y, window.innerHeight - 220)),
+    path: payload.path,
+    line: payload.line,
+    character: payload.character,
+    word: payload.word,
+  })
+  const items = []
+  if (payload.word) items.push(...SYMBOL_MENU, { sep: true })
+  const canFormat =
+    !!capabilitiesOf(payload.path).formatting ||
+    editorHost.formattersFor(payload.path, plugins.installed).length > 0
+  items.push(...EDIT_MENU, {
+    action: 'format',
+    label: '格式化文档',
+    icon: 'mdi-format-align-left',
+    disabled: !canFormat,
+  })
+  menuRuns.clear()
+  const contributed = editorHost.menuItems(ctx, plugins.installed)
+  if (contributed.length) {
+    items.push({ sep: true })
+    for (const item of contributed) {
+      menuRuns.set(item.action, item.run)
+      items.push({ action: item.action, label: item.label, icon: item.icon, disabled: item.disabled })
+    }
+  }
+  symMenu.items = items
   symMenu.on = true
+}
+
+// 菜单动作分派：扩展项走扩展给的函数，编辑命令走编辑器命令通道，其余是符号动作。
+function runEditorMenu(action) {
+  closeSymbolMenu()
+  const extRun = menuRuns.get(action)
+  if (extRun) {
+    extRun()
+    return
+  }
+  if (EDIT_ACTIONS.has(action) || action === 'format') {
+    runEditorCommand(symMenu.path, action)
+    return
+  }
+  runSymbol(action)
 }
 
 function closeSymbolMenu() {
@@ -1357,7 +1449,7 @@ async function runSymbol(action) {
     word: symMenu.word,
   }
   closeSymbolMenu()
-  if (action === 'copy') {
+  if (action === 'copyWord') {
     try {
       await copyText(item.word)
       flash(`已复制「${item.word}」`)
@@ -1922,7 +2014,30 @@ const {
 })
 
 // 回来时把树摊回原来的层次，读出停着的那一个页签，草稿跟着放回去；其余页签等点开再读。
+// 浏览页给扩展的常用能力：发提示、按行打开文件。
+const PANEL_SERVICES = ['notify', 'openFile']
+
+// 扩展放状态栏的小条目；点一下执行它自己的命令。
+const statusbarItems = computed(() =>
+  extensionHost
+    .point('statusbar.items', plugins.installed)
+    .filter((item) => item && item.id && (item.text || item.title)),
+)
+
+function runStatusbarItem(item) {
+  try {
+    item.run({ wsId: props.ws.id, path: activePath.value, services: extensionServices() })
+  } catch (err) {
+    toast(err && err.message ? err.message : '扩展命令出错', 'error')
+  }
+}
+
 onMounted(async () => {
+  setExtensionServices({
+    notify: (text, color = 'info') => toast(String(text ?? ''), color),
+    openFile: (path, line = 0) =>
+      show({ path, name: String(path).split('/').pop(), type: 'file' }, Number(line) || 0),
+  })
   window.addEventListener('keydown', onPanelKey)
   window.addEventListener('mousedown', onNavMouse, true)
   window.addEventListener('mouseup', onNavMouse, true)
@@ -1939,6 +2054,7 @@ onMounted(async () => {
 
 // 换走之前把页签、草稿与树的展开层次收进这个工作区的 session，下次回来接着用。
 onBeforeUnmount(() => {
+  clearExtensionServices(PANEL_SERVICES)
   window.removeEventListener('keydown', onPanelKey)
   window.removeEventListener('mousedown', onNavMouse, true)
   window.removeEventListener('mouseup', onNavMouse, true)

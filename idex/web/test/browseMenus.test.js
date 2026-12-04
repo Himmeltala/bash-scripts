@@ -21,7 +21,7 @@ test('标签页菜单的动作不重复，且都被处理函数接住', () => {
 })
 
 test('代码菜单的动作不重复，且都归在本地动作或服务端动作里', () => {
-  const local = ['copy', 'rename', 'hover']
+  const local = ['copyWord', 'rename', 'hover']
   const server = ['definition', 'typeDefinition', 'implementation', 'references']
   const list = actions(SYMBOL_MENU)
   assert.deepEqual(new Set(list).size, list.length)

@@ -84,9 +84,12 @@
 </template>
 
 <script setup>
-import { computed, defineAsyncComponent, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, provide, ref, watch } from 'vue'
 import { SplitHandle } from '@bash-scripts/web-shared/layouts'
 import { DEFAULT_DOCK_HEIGHT, DEFAULT_DOCK_WIDTH, useDockStore } from '../../../stores/dock'
+import { usePluginsStore } from '../../../stores/plugins'
+import { extensionHost } from '../../extensions/index.js'
+import { EXTENSION_SERVICES_KEY, extensionServices } from '../../extensions/lib/services.js'
 import { DOCK_VIEWS } from '../lib/views'
 import DockItem from './DockItem.vue'
 
@@ -97,21 +100,38 @@ const props = defineProps({
 })
 
 const dock = useDockStore()
+const plugins = usePluginsStore()
+// 扩展也能往 Dock 里放视图，形状与 DOCK_VIEWS 一样。
+const contributed = computed(() =>
+  extensionHost
+    .point('dock.views', plugins.installed)
+    // 贡献点内容在登记时已校验过，这里再挡一次手写的坏条目。
+    .filter((item) => item && item.id && item.title && typeof item.load === 'function'),
+)
+// 扩展视图里用 inject(EXTENSION_SERVICES_KEY) 拿到 idex 能力。
+provide(EXTENSION_SERVICES_KEY, extensionServices)
+const allViews = computed(() => [...DOCK_VIEWS, ...contributed.value])
 const views = computed(() =>
-  DOCK_VIEWS.filter((item) => (typeof item.available === 'function' ? item.available(props.ws) : true)),
+  allViews.value.filter((item) => (typeof item.available === 'function' ? item.available(props.ws) : true)),
 )
-const components = new Map(
-  DOCK_VIEWS.map((item) => [item.id, defineAsyncComponent(item.load)]),
-)
-const entries = new Map(
-  DOCK_VIEWS.filter((item) => item.entry).map((item) => [item.id, defineAsyncComponent(item.entry)]),
-)
+// 异步组件按 id 缓存，重进面板不重新创建。
+const asyncViews = new Map()
+const asyncEntries = new Map()
+function asyncOf(cache, id, load) {
+  if (!cache.has(id)) cache.set(id, defineAsyncComponent(load))
+  return cache.get(id)
+}
 
 function entryOf(item) {
-  return entries.get(item.id)
+  if (!item.entry) return null
+  return asyncOf(asyncEntries, item.id, item.entry)
 }
 const activeView = computed(() => views.value.find((item) => item.id === dock.view) || null)
-const currentView = computed(() => (activeView.value ? components.get(activeView.value.id) : null))
+const currentView = computed(() =>
+  activeView.value && activeView.value.load
+    ? asyncOf(asyncViews, activeView.value.id, activeView.value.load)
+    : null,
+)
 // 面板在动画期间仍然占位，Dock 等它滑出去再出现。
 const showing = ref(dock.open)
 // Dock 平时藏在屏幕下方，鼠标碰到最底边才浮出；离开后自动收起。

@@ -24,5 +24,5 @@ export const SYMBOL_MENU = [
   { action: 'references', label: '查找引用', icon: 'mdi-magnify' },
   { action: 'rename', label: '重命名符号', icon: 'mdi-form-textbox' },
   { sep: true },
-  { action: 'copy', label: '复制标识符', icon: 'mdi-content-copy' },
+  { action: 'copyWord', label: '复制标识符', icon: 'mdi-content-copy' },
 ]

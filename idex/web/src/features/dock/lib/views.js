@@ -26,4 +26,12 @@ export const DOCK_VIEWS = [
     entry: () => import('../../log/components/LogCenter.vue'),
     load: () => import('../../log/components/AppLogPanel.vue'),
   },
+  {
+    // 插件随构建打进来，这里只控制本机装不装；没有工作区也能打开。
+    id: 'extensions',
+    title: '扩展',
+    icon: 'mdi-puzzle-outline',
+    placement: 'bottom',
+    load: () => import('../../extensions/components/ExtensionsPanel.vue'),
+  },
 ]

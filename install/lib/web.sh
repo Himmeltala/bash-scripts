@@ -9,12 +9,20 @@
 # npm 自己写的 .package-lock.json 会省掉根条目，不能直接拿来比。
 ensure_deps() {
   local dir=$1
-  if [[ -d "$dir/node_modules" ]] && cmp -s "$dir/package-lock.json" "$dir/node_modules/.idex-lock.json"; then
+  # 第三方扩展可能没带锁文件，那种情况退回 npm install。
+  local have_lock=0
+  [[ -f "$dir/package-lock.json" ]] && have_lock=1
+  if [[ $have_lock -eq 1 && -d "$dir/node_modules" ]] \
+    && cmp -s "$dir/package-lock.json" "$dir/node_modules/.idex-lock.json"; then
     return 0
   fi
   info "安装 $dir 的前端依赖"
-  ( cd "$dir" && npm ci --no-audit --no-fund ) || die "安装 $dir 的前端依赖失败"
-  cp "$dir/package-lock.json" "$dir/node_modules/.idex-lock.json"
+  if [[ $have_lock -eq 1 ]]; then
+    ( cd "$dir" && npm ci --no-audit --no-fund ) || die "安装 $dir 的前端依赖失败"
+    cp "$dir/package-lock.json" "$dir/node_modules/.idex-lock.json"
+  else
+    ( cd "$dir" && npm install --no-audit --no-fund ) || die "安装 $dir 的前端依赖失败"
+  fi
 }
 
 # 前端产物不入库，安装时按当前源码重建：文件名不带哈希，重新打包只改同名文件；
@@ -23,9 +31,19 @@ build_web() {
   local dir
   need_cmd node
   need_cmd npm
-  for dir in lib/web-shared llmx/web idex/web netx/web; do
+  # 插件各自带依赖，装在 lib/exts/idex/*-ext；有新的插件目录不用改这里。
+  local dirs=(lib/web-shared llmx/web idex/web netx/web)
+  local ext
+  for ext in "$SRC_DIR"/lib/exts/idex/*-ext; do
+    [[ -d "$ext" ]] && dirs+=("${ext#"$SRC_DIR"/}")
+  done
+  # 先把所有目录的依赖装齐再构建：插件是 idex 的构建期依赖，缺 node_modules 会解析不到。
+  for dir in "${dirs[@]}"; do
     [[ -d "$SRC_DIR/$dir" ]] || continue
     ensure_deps "$SRC_DIR/$dir"
+  done
+  for dir in "${dirs[@]}"; do
+    [[ -d "$SRC_DIR/$dir" ]] || continue
     info "构建 $dir"
     ( cd "$SRC_DIR/$dir" && npm run build ) || die "构建 $dir 失败"
   done

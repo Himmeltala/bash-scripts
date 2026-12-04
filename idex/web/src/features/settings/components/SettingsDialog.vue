@@ -28,7 +28,7 @@
           :class="{ active: !searching && activeGroup === group.title }"
           @click="pickGroup(group.title)"
         >
-          <v-icon size="16">{{ groupIcon(group.title) }}</v-icon>
+          <v-icon size="16">{{ group.icon }}</v-icon>
           <span class="nav-text">{{ group.title }}</span>
           <span v-if="group.dirty" class="dot" title="这一类有未保存的修改" />
         </button>
@@ -43,6 +43,24 @@
           >
             <v-icon size="16">{{ item.icon }}</v-icon>
             <span class="nav-text">{{ item.title }}</span>
+          </button>
+        </template>
+        <!-- 插件设置排在系统设置之后，用一条分隔线隔开。 -->
+        <template v-if="!searching && pluginNavGroups.length">
+          <div class="nav-divider" role="separator">
+            <span>插件</span>
+          </div>
+          <button
+            v-for="group in pluginNavGroups"
+            :key="group.title"
+            type="button"
+            class="nav-item"
+            :class="{ active: activeGroup === group.title }"
+            @click="pickGroup(group.title)"
+          >
+            <v-icon size="16">{{ group.icon }}</v-icon>
+            <span class="nav-text">{{ group.title }}</span>
+            <span v-if="group.dirty" class="dot" title="这一类有未保存的修改" />
           </button>
         </template>
       </nav>
@@ -149,18 +167,24 @@ const searching = computed(() => !!query.value.trim() || onlyModified.value)
 const visibleSchema = computed(() => settings.schema.filter((item) => !item.hidden))
 
 // 导航分类来自登记表；每类带一个「有修改」的小点。
-const navGroups = computed(() =>
+// 一个插件一个分类，统一排在系统内置分类后面。
+const allNavGroups = computed(() =>
   groupSettings(visibleSchema.value).map((group) => ({
     title: group.title,
+    // 插件可以给自己的分类带图标；其余沿用登记表里的分类图标。
+    icon: group.items[0]?.icon || groupIcon(group.title),
+    plugin: !!group.items[0]?.plugin,
     dirty: groupModified(group, dirtySet.value),
   })),
 )
+const navGroups = computed(() => allNavGroups.value.filter((group) => !group.plugin))
+const pluginNavGroups = computed(() => allNavGroups.value.filter((group) => group.plugin))
 
 // 只读诊断分类不在设置登记表里，切换其中的开关会让 navGroups 重算，别把当前分类顶回第一项。
 const diagnosticIds = new Set(DIAGNOSTIC_SECTIONS.map((item) => item.id))
 
 watch(
-  navGroups,
+  allNavGroups,
   (groups) => {
     if (!activeGroup.value && groups.length) activeGroup.value = groups[0].title
     if (
@@ -241,6 +265,22 @@ async function save() {
   font-size: 0.82rem;
   text-align: left;
   cursor: pointer;
+}
+.nav-divider {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 10px 2px;
+  color: rgba(var(--v-theme-on-surface), 0.45);
+  font-size: 0.7rem;
+  letter-spacing: 0.04em;
+}
+.nav-divider::before,
+.nav-divider::after {
+  content: '';
+  flex: 1 1 auto;
+  height: 1px;
+  background: rgba(var(--v-theme-on-surface), 0.12);
 }
 .nav-item:hover {
   background: rgba(var(--v-theme-on-surface), 0.06);

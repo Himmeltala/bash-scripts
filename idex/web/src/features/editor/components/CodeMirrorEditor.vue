@@ -19,13 +19,14 @@ import { editorSetup } from '../core/setup.js'
 import { foldEffect, unfoldEffect } from '@codemirror/language'
 import { Compartment, EditorState, Prec, StateEffect } from '@codemirror/state'
 import { EditorView, GutterMarker, gutter, keymap } from '@codemirror/view'
-import { indentWithTab } from '@codemirror/commands'
+import { indentWithTab, redo, selectAll, undo } from '@codemirror/commands'
 import { indentUnit } from '@codemirror/language'
 import { autocompletion, startCompletion } from '@codemirror/autocomplete'
 import { lintGutter, setDiagnostics } from '@codemirror/lint'
 import { search } from '@codemirror/search'
 import { symbolAt } from '@bash-scripts/web-shared'
 import { handlerOf } from '../core/handlers/registry.js'
+import { registerEditorCommands } from '../core/commandBridge.js'
 import { languageExtension } from '../core/languageExtension.js'
 import { jumpHintExtension } from '../core/jumpHint.js'
 import { editorThemeExtensions, minimapHighlight } from '../core/themes.js'
@@ -169,11 +170,18 @@ const domEvents = EditorView.domEventHandlers({
     return true
   },
   contextmenu(event, editor) {
+    // 编辑器里任意位置都出菜单；命中的符号一并带上，菜单据此加符号动作。
+    event.preventDefault()
     const pos = editor.posAtCoords({ x: event.clientX, y: event.clientY })
     const symbol = pos == null ? null : symbolAtOffset(pos)
-    if (!symbol) return false
-    event.preventDefault()
-    emit('menu', { ...symbol, x: event.clientX, y: event.clientY })
+    emit('menu', {
+      path: props.path,
+      word: symbol ? symbol.word : '',
+      line: symbol ? symbol.line : 0,
+      character: symbol ? symbol.character : 0,
+      x: event.clientX,
+      y: event.clientY,
+    })
     return true
   },
   mousemove: hoverAt,
@@ -231,11 +239,10 @@ function notify(text) {
 
 async function formatDocument() {
   if (!view) return
-  if (!capabilitiesOf().formatting) {
-    notify('当前语言服务器不支持格式化')
+  if (!props.format) {
+    notify('当前文件没有可用的格式化工具')
     return
   }
-  if (!props.format) return
   const text = currentText()
   let data = null
   try {
@@ -245,13 +252,68 @@ async function formatDocument() {
     return
   }
   if (!snapshotMatches(view.state.doc.toString(), text)) return
-  if (!data || !Array.isArray(data.edits) || !data.edits.length) return
+  if (!data) return
+  // 扩展（Prettier）直接给整篇文本；语言服务器给区间改动。
+  if (typeof data.text === 'string') {
+    if (data.text !== view.state.doc.toString()) {
+      view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: data.text } })
+    }
+    return
+  }
+  if (!Array.isArray(data.edits) || !data.edits.length) return
   const changes = formatChanges(text, data.edits)
   try {
     view.dispatch({ changes })
   } catch (err) {
     // 服务器给的改动区间重叠时不落盘，保持原文。
   }
+}
+
+async function writeClipboard(text) {
+  try {
+    await navigator.clipboard.writeText(text)
+    return true
+  } catch (err) {
+    notify('浏览器不允许写剪贴板')
+    return false
+  }
+}
+
+// 右键菜单发来的命令：撤销、重做、剪切、复制、粘贴、全选与格式化。
+async function runCommand(id) {
+  if (!view) return false
+  const { from, to } = view.state.selection.main
+  if (id === 'undo') return undo(view)
+  if (id === 'redo') return redo(view)
+  if (id === 'selectAll') return selectAll(view)
+  if (id === 'copy') {
+    const text = view.state.sliceDoc(from, to)
+    if (!text) return true
+    return writeClipboard(text)
+  }
+  if (id === 'cut') {
+    const text = view.state.sliceDoc(from, to)
+    if (!text) return true
+    if (!(await writeClipboard(text))) return false
+    view.dispatch({ changes: { from, to, insert: '' } })
+    return true
+  }
+  if (id === 'paste') {
+    let text = ''
+    try {
+      text = await navigator.clipboard.readText()
+    } catch (err) {
+      notify('浏览器不允许读取剪贴板')
+      return false
+    }
+    if (text) view.dispatch(view.state.replaceSelection(text))
+    return true
+  }
+  if (id === 'format') {
+    await formatDocument()
+    return true
+  }
+  return false
 }
 
 // 编辑器查找：设置里的组合与 Esc 优先于 CodeMirror 自带的查找面板。
@@ -417,6 +479,8 @@ function buildExtensions() {
   ]
 }
 
+let stopCommands = () => {}
+
 onMounted(() => {
   view = new EditorView({
     parent: host.value,
@@ -424,9 +488,12 @@ onMounted(() => {
   })
   pushMarkers(view, props.markers)
   setCollapsedRanges(props.collapsedRanges)
+  // 右键菜单按文件路径找执行器，菜单在面板那边渲染。
+  stopCommands = registerEditorCommands(props.path, runCommand)
 })
 
 onBeforeUnmount(() => {
+  stopCommands()
   clearTimeout(debounceTimer)
   clearTimeout(hoverTimer)
   requests.cancel()
