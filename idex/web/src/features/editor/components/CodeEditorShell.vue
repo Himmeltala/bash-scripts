@@ -23,6 +23,10 @@
       :notice="notice"
       :theme="theme"
       :minimap="minimap"
+      :minimap-width="minimapWidth"
+      :minimap-text-opacity="minimapTextOpacity"
+      :minimap-row="minimapRow"
+      :minimap-syntax="minimapSyntax"
       :collapsed-ranges="collapsedRanges"
       :diff="diff"
       @update:model-value="$emit('update:modelValue', $event)"
@@ -46,6 +50,10 @@ const props = defineProps({
   notice: { type: Function, default: null },
   theme: { type: String, default: 'auto' },
   minimap: { type: Boolean, default: false },
+  minimapWidth: { type: Number, default: 72 },
+  minimapTextOpacity: { type: Number, default: 100 },
+  minimapRow: { type: Number, default: 3 },
+  minimapSyntax: { type: Boolean, default: true },
   collapsedRanges: { type: Array, default: () => [] },
   diff: { type: Object, default: () => ({}) },
   // FileEditor 给的注册回调：内部编辑器就绪后交 locate/resetScroll，卸载时交 null。

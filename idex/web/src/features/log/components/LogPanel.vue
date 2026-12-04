@@ -321,6 +321,10 @@
                   :collapse="logDiffScope === 'hunks'"
                   :theme="editorSettings.theme"
                   :minimap="editorSettings.minimap"
+                  :minimap-width="editorSettings.minimapWidth"
+                  :minimap-text-opacity="editorSettings.minimapTextOpacity"
+                  :minimap-row="editorSettings.minimapRow"
+                  :minimap-syntax="editorSettings.minimapSyntax"
                   :lsp="false"
                 />
               </template>

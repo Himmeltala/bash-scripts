@@ -27,7 +27,7 @@ import { search } from '@codemirror/search'
 import { symbolAt } from '@bash-scripts/web-shared'
 import { handlerOf } from '../core/handlers/registry.js'
 import { languageExtension } from '../core/languageExtension.js'
-import { editorThemeExtensions } from '../core/themes.js'
+import { editorThemeExtensions, minimapHighlight } from '../core/themes.js'
 import {
   completionAnchor,
   completionOptions,
@@ -43,7 +43,6 @@ import {
   pushDiagnostics as pushMarkers,
   resetViewScroll,
 } from '../core/editorBase.js'
-import { showMinimap } from '@replit/codemirror-minimap'
 import { useShortcutBindings } from '../../settings/composables/useSettings'
 import { toCmKey } from '../../settings/lib/shortcuts'
 import { useEditorFind } from '../composables/useEditorFind.js'
@@ -60,6 +59,12 @@ const props = defineProps({
   theme: { type: String, default: 'auto' },
   // 右侧代码地图；设置里开关，切换时重配置。
   minimap: { type: Boolean, default: false },
+  // 代码地图占的宽度，像素；设置里可调。
+  minimapWidth: { type: Number, default: 72 },
+  // 代码地图文字透明度，百分比；行高与语法着色同样来自设置。
+  minimapTextOpacity: { type: Number, default: 100 },
+  minimapRow: { type: Number, default: 3 },
+  minimapSyntax: { type: Boolean, default: true },
   // 需要折叠的行区间（1 起、含两端），用来只显示差异附近。
   collapsedRanges: { type: Array, default: () => [] },
   // 各文件的 Git 行级标记：{ 路径: { marks: { 行号: { kind, hunk } }, hunks: [] } }。
@@ -343,6 +348,17 @@ function minimapMarks() {
   return (entry && entry.marks) || {}
 }
 
+function minimapOptions() {
+  return {
+    marks: minimapMarks(),
+    highlight: minimapHighlight(props.theme),
+    width: props.minimapWidth,
+    textOpacity: props.minimapTextOpacity,
+    row: props.minimapRow,
+    syntax: props.minimapSyntax,
+  }
+}
+
 function diffGutter() {
   return gutter({
     class: 'cm-diff-gutter',
@@ -378,7 +394,7 @@ function buildExtensions() {
     editorSetup,
     search(),
     appearance.of(editorThemeExtensions(props.theme)),
-    minimapConf.of(minimapExtension(props.minimap, minimapMarks())),
+    minimapConf.of(minimapExtension(props.minimap, minimapOptions())),
     indentUnit.of('    '),
     keymapConf.of([Prec.high(keymap.of(findKeys())), keymap.of(editorKeys())]),
     lintGutter(),
@@ -423,7 +439,12 @@ watch(
   () => props.theme,
   () => {
     if (!view) return
-    view.dispatch({ effects: appearance.reconfigure(editorThemeExtensions(props.theme)) })
+    view.dispatch({
+      effects: [
+        appearance.reconfigure(editorThemeExtensions(props.theme)),
+        minimapConf.reconfigure(minimapExtension(props.minimap, minimapOptions())),
+      ],
+    })
   }
 )
 
@@ -445,11 +466,11 @@ watch(
 )
 
 watch(
-  () => props.minimap,
+  () => [props.minimap, props.minimapWidth, props.minimapTextOpacity, props.minimapRow, props.minimapSyntax],
   () => {
     if (!view) return
     view.dispatch({
-      effects: minimapConf.reconfigure(minimapExtension(props.minimap, minimapMarks())),
+      effects: minimapConf.reconfigure(minimapExtension(props.minimap, minimapOptions())),
     })
   }
 )
@@ -461,7 +482,7 @@ watch(
     view.dispatch({
       effects: [
         language.reconfigure(languageExtension(handlerOf(props.path).cmLanguage(props.path))),
-        minimapConf.reconfigure(minimapExtension(props.minimap, minimapMarks())),
+        minimapConf.reconfigure(minimapExtension(props.minimap, minimapOptions())),
       ],
     })
   }
@@ -478,7 +499,7 @@ watch(
     view.dispatch({
       effects: [
         refreshDiff.of(null),
-        minimapConf.reconfigure(minimapExtension(props.minimap, minimapMarks())),
+        minimapConf.reconfigure(minimapExtension(props.minimap, minimapOptions())),
       ],
     })
   }
@@ -515,10 +536,6 @@ defineExpose({ locate, resetScroll, setCollapsedRanges })
 </script>
 
 <style scoped>
-:deep(.cm-minimap-box) {
-  width: 72px;
-  height: 100%;
-}
 .cm-shell {
   position: relative;
   flex: 1 1 auto;

@@ -9,7 +9,7 @@
 // 编辑器主题预设：每套同时给出编辑器底色与语法高亮，避免只换背景。
 
 import { EditorView } from '@codemirror/view'
-import { HighlightStyle, syntaxHighlighting } from '@codemirror/language'
+import { HighlightStyle, defaultHighlightStyle, syntaxHighlighting } from '@codemirror/language'
 import { tags } from '@lezer/highlight'
 import { EDITOR_THEME_OPTIONS } from './themeOptions.js'
 
@@ -158,7 +158,7 @@ function chrome(palette) {
       '&': { height: '100%', color: palette.fg, backgroundColor: palette.bg },
       '.cm-scroller': SCROLLER_FONT,
       // 代码地图底色跟 gutter 一致，透明度由编辑器设置写根节点变量。
-      '.cm-gutters.cm-minimap-box': {
+      '.cm-lite-minimap': {
         backgroundColor: withAlpha(palette.gutterBg, 'var(--idex-minimap-alpha, 1)'),
       },
       '.cm-content': { caretColor: palette.fg },
@@ -202,9 +202,8 @@ function chrome(palette) {
   )
 }
 
-function highlight(palette) {
-  return syntaxHighlighting(
-    HighlightStyle.define([
+function highlightStyle(palette) {
+  return HighlightStyle.define([
       { tag: tags.keyword, color: palette.keyword },
       {
         tag: [tags.name, tags.deleted, tags.character, tags.propertyName, tags.macroName],
@@ -247,8 +246,11 @@ function highlight(palette) {
       { tag: [tags.atom, tags.bool, tags.special(tags.variableName)], color: palette.number },
       { tag: [tags.processingInstruction, tags.string, tags.inserted], color: palette.string },
       { tag: tags.invalid, color: palette.invalid },
-    ]),
-  )
+  ])
+}
+
+function highlight(palette) {
+  return syntaxHighlighting(highlightStyle(palette))
 }
 
 function paletteTheme(name) {
@@ -265,7 +267,7 @@ function autoTheme() {
         backgroundColor: 'rgb(var(--v-theme-surface))',
       },
       '.cm-scroller': SCROLLER_FONT,
-      '.cm-gutters.cm-minimap-box': {
+      '.cm-lite-minimap': {
         backgroundColor: 'rgba(var(--v-theme-surface), var(--idex-minimap-alpha, 1))',
       },
       '.cm-content': { caretColor: 'rgb(var(--v-theme-on-surface))' },
@@ -328,4 +330,11 @@ export function editorThemeOf(id) {
 
 export function editorThemeExtensions(id) {
   return editorThemeOf(id).build()
+}
+
+// 代码地图直接用编辑器正在套用的 HighlightStyle，按它的规则取色，避免两套映射对不上。
+export function minimapHighlight(id) {
+  const palette = PALETTES[id]
+  if (!palette) return defaultHighlightStyle
+  return highlightStyle(palette)
 }

@@ -57,6 +57,10 @@ export function useEditorSettings() {
     theme: valueOf(settings, 'editor.theme', 'auto'),
     minimap: boolOf(settings, 'editor.minimap', false),
     minimapOpacity: valueOf(settings, 'editor.minimap_opacity', 0),
+    minimapWidth: valueOf(settings, 'editor.minimap_width', 72),
+    minimapTextOpacity: valueOf(settings, 'editor.minimap_text_opacity', 100),
+    minimapRow: valueOf(settings, 'editor.minimap_row', 3),
+    minimapSyntax: boolOf(settings, 'editor.minimap_syntax', true),
   }))
 }
 

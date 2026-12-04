@@ -31,7 +31,7 @@ import { toCmKey } from '../../settings/lib/shortcuts'
 import { useEditorFind } from '../composables/useEditorFind.js'
 import EditorFindBar from './EditorFindBar.vue'
 import { languageExtension } from '../core/languageExtension.js'
-import { editorThemeExtensions } from '../core/themes.js'
+import { editorThemeExtensions, minimapHighlight } from '../core/themes.js'
 import { mergeViewOptions, unifiedOptions } from '../core/mergeDiff.js'
 import {
   completionAnchor,
@@ -58,6 +58,11 @@ const props = defineProps({
   collapse: { type: Boolean, default: false },
   theme: { type: String, default: 'auto' },
   minimap: { type: Boolean, default: false },
+  // 代码地图占的宽度，像素；设置里可调。
+  minimapWidth: { type: Number, default: 72 },
+  minimapTextOpacity: { type: Number, default: 100 },
+  minimapRow: { type: Number, default: 3 },
+  minimapSyntax: { type: Boolean, default: true },
   // 只看历史版本时不需要补全、格式化与定义跳转。
   lsp: { type: Boolean, default: true },
   markers: { type: Object, default: () => ({}) },
@@ -288,12 +293,24 @@ function minimapOn() {
   return props.minimap && props.inline
 }
 
+function minimapOptions() {
+  return {
+    highlight: minimapHighlight(props.theme),
+    width: props.minimapWidth,
+    textOpacity: props.minimapTextOpacity,
+    row: props.minimapRow,
+    syntax: props.minimapSyntax,
+  }
+}
+
 function editorExtensions(readonly) {
   const extensions = [
     editorSetup,
     search(),
     appearance.of(editorThemeExtensions(props.theme)),
-    minimapConf.of(minimapOn() ? minimapExtension(true) : []),
+    minimapConf.of(
+      minimapOn() ? minimapExtension(true, minimapOptions()) : []
+    ),
     indentUnit.of('    '),
     keymapConf.of([Prec.high(keymap.of(findKeys())), keymap.of(editorKeys())]),
     lintGutter(),
@@ -430,7 +447,17 @@ function reconfigure(compartment, extension) {
 
 watch(
   () => props.theme,
-  () => reconfigure(appearance, editorThemeExtensions(props.theme)),
+  () => {
+    reconfigure(appearance, editorThemeExtensions(props.theme))
+    const views = merge.value ? [merge.value.b] : single.value ? [single.value] : []
+    for (const view of views) {
+      view.dispatch({
+        effects: minimapConf.reconfigure(
+          minimapExtension(minimapOn(), minimapOptions())
+        ),
+      })
+    }
+  },
 )
 watch(
   shortcuts,
@@ -446,11 +473,15 @@ watch(
 )
 
 watch(
-  () => props.minimap,
+  () => [props.minimap, props.minimapWidth, props.minimapTextOpacity, props.minimapRow, props.minimapSyntax],
   () => {
     const views = merge.value ? [merge.value.b] : single.value ? [single.value] : []
     for (const view of views) {
-      view.dispatch({ effects: minimapConf.reconfigure(minimapExtension(minimapOn())) })
+      view.dispatch({
+        effects: minimapConf.reconfigure(
+          minimapExtension(minimapOn(), minimapOptions())
+        ),
+      })
     }
   },
 )
