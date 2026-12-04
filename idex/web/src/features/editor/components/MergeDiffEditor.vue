@@ -31,6 +31,7 @@ import { toCmKey } from '../../settings/lib/shortcuts'
 import { useEditorFind } from '../composables/useEditorFind.js'
 import EditorFindBar from './EditorFindBar.vue'
 import { languageExtension } from '../core/languageExtension.js'
+import { jumpHintExtension } from '../core/jumpHint.js'
 import { editorThemeExtensions, minimapHighlight } from '../core/themes.js'
 import { mergeViewOptions, unifiedOptions } from '../core/mergeDiff.js'
 import {
@@ -70,6 +71,8 @@ const props = defineProps({
   format: { type: Function, default: null },
   capabilities: { type: [Function, Object], default: () => ({}) },
   notice: { type: Function, default: null },
+  // 悬浮符号时问一句有没有定义，有才画可跳转的下划线。
+  canDefine: { type: Function, default: null },
 })
 
 const emit = defineEmits([
@@ -303,6 +306,12 @@ function minimapOptions() {
   }
 }
 
+// 补上当前文件路径，交回给业务层去问语言服务器。
+function hintResolver() {
+  if (!props.lsp || !props.canDefine) return null
+  return (symbol) => props.canDefine({ ...symbol, path: props.path })
+}
+
 function editorExtensions(readonly) {
   const extensions = [
     editorSetup,
@@ -321,7 +330,7 @@ function editorExtensions(readonly) {
   if (readonly) {
     extensions.push(EditorState.readOnly.of(true), EditorView.editable.of(false))
   } else {
-    extensions.push(domEvents, updateListener)
+    extensions.push(domEvents, updateListener, jumpHintExtension(hintResolver()))
   }
   return extensions
 }

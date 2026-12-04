@@ -27,6 +27,7 @@ import { search } from '@codemirror/search'
 import { symbolAt } from '@bash-scripts/web-shared'
 import { handlerOf } from '../core/handlers/registry.js'
 import { languageExtension } from '../core/languageExtension.js'
+import { jumpHintExtension } from '../core/jumpHint.js'
 import { editorThemeExtensions, minimapHighlight } from '../core/themes.js'
 import {
   completionAnchor,
@@ -69,6 +70,8 @@ const props = defineProps({
   collapsedRanges: { type: Array, default: () => [] },
   // 各文件的 Git 行级标记：{ 路径: { marks: { 行号: { kind, hunk } }, hunks: [] } }。
   diff: { type: Object, default: () => ({}) },
+  // 按住 Ctrl 悬浮符号时问一句有没有定义，有才画可跳转的下划线。
+  canDefine: { type: Function, default: null },
 })
 
 const emit = defineEmits([
@@ -389,6 +392,12 @@ function diffGutter() {
   })
 }
 
+// 补上当前文件路径，交回给业务层去问语言服务器。
+function hintResolver() {
+  if (!props.canDefine) return null
+  return (symbol) => props.canDefine({ ...symbol, path: props.path })
+}
+
 function buildExtensions() {
   return [
     editorSetup,
@@ -403,6 +412,7 @@ function buildExtensions() {
     autocompletion({ override: [completionSource], activateOnTyping: true }),
     domEvents,
     updateListener,
+    jumpHintExtension(hintResolver()),
     SEARCH_PHRASES,
   ]
 }
@@ -505,8 +515,8 @@ watch(
   }
 )
 
-function locate(line) {
-  locateInView(view, line)
+function locate(line, column) {
+  locateInView(view, line, column)
 }
 
 function resetScroll() {

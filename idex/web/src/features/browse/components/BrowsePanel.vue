@@ -260,6 +260,7 @@
                       :minimap-syntax="editorSettings.minimapSyntax"
                       :register="register"
                       :markers="markers"
+                      :can-define="canDefine"
                       v-bind="editorViewProps"
                       @definition="onDefinition"
                       @menu="openSymbolMenu"
@@ -839,6 +840,9 @@ const {
   refreshDiagnostics: (path) => refreshDiagnostics(path),
   // 读完文件记下这一代已核对；组合式函数在后面创建，回调到时才用到。
   onLoaded: (path) => diskSync.markSynced(path),
+  // 每次跳走前记下当前位置，鼠标侧键与 Ctrl+G 跳行都靠这份历史回去。
+  onNavigate: (pos) => recordNavigation(pos),
+  position: () => navPosition(),
 })
 // 按扩展名挑预览器；加新类型在 previewTypes 里登记，再补一个组件挂进这张表。
 const VIEWERS = { image: ImagePreview, office: PdfPreview }
@@ -846,6 +850,55 @@ const VIEWERS = { image: ImagePreview, office: PdfPreview }
 const sourceView = reactive(new Set())
 // 状态栏的光标位置留在这一侧，代码索引那边只读它。
 const caret = reactive({ line: 1, column: 1 })
+// 前进后退历史：只记跳转，不记光标移动；跳走后旧位置进 back，回来时倒到 forward。
+const navHistory = reactive({ back: [], forward: [] })
+const NAV_LIMIT = 200
+
+function navPosition() {
+  return { path: activePath.value, line: caret.line || 1, column: caret.column || 1 }
+}
+
+function recordNavigation(pos) {
+  if (!pos || !pos.path) return
+  const top = navHistory.back[navHistory.back.length - 1]
+  if (top && top.path === pos.path && top.line === pos.line && top.column === pos.column) return
+  navHistory.back.push(pos)
+  if (navHistory.back.length > NAV_LIMIT) navHistory.back.shift()
+  navHistory.forward.length = 0
+}
+
+async function navTo(target, from) {
+  const here = navPosition()
+  if (here.path) from.push(here)
+  await show(
+    { path: target.path, name: target.path.split('/').pop(), type: 'file' },
+    target.line,
+    { record: false, column: target.column },
+  )
+}
+
+async function navBack() {
+  const target = navHistory.back.pop()
+  if (!target) return
+  await navTo(target, navHistory.forward)
+}
+
+async function navForward() {
+  const target = navHistory.forward.pop()
+  if (!target) return
+  await navTo(target, navHistory.back)
+}
+
+// 鼠标侧键在编辑器上按下时拦掉浏览器的整页前进后退，改走面板自己的历史。
+function onNavMouse(event) {
+  if (event.button !== 3 && event.button !== 4) return
+  const target = event.target
+  if (!(target instanceof Element) || !target.closest('.cm-editor')) return
+  event.preventDefault()
+  if (event.type !== 'mouseup') return
+  if (event.button === 3) navBack()
+  else navForward()
+}
 // 代码索引：定义、引用、重命名、悬停、大纲与语言服务器状态。
 const {
   defining,
@@ -863,6 +916,7 @@ const {
   serverTitle,
   loadServers,
   onDefinition,
+  canDefine,
   askLocations,
   openRename,
   previewRename,
@@ -881,7 +935,7 @@ const {
   activeTab,
   editorOf,
   caret,
-  openLocation: (loc) => openLocation(loc),
+  openLocation: (loc, origin) => openLocation(loc, origin),
   reloadDir: (path) => treeRef.value?.reloadDir(dirName(path)),
   flash: (text) => flash(text),
   disabledServers: () => new Set(settings.get('lsp.disabled') || []),
@@ -1478,11 +1532,16 @@ async function tabAction(action) {
 }
 
 // 跳到定义处：可能是别的文件，新开一个页签并按行定位。
-async function openLocation(loc) {
+// 带 origin（发起跳转的符号位置）时按它记历史，回退能回到符号上，而不是碰巧停着的光标。
+async function openLocation(loc, origin = null) {
+  const from = origin || defAsk.origin
+  defAsk.origin = null
   defAsk.on = false
+  if (from) recordNavigation(from)
   await show(
     { path: loc.path, name: loc.path.split('/').pop(), type: 'file' },
-    (loc.line || 0) + 1
+    (loc.line || 0) + 1,
+    { record: !from }
   )
 }
 
@@ -1865,18 +1924,25 @@ const {
 // 回来时把树摊回原来的层次，读出停着的那一个页签，草稿跟着放回去；其余页签等点开再读。
 onMounted(async () => {
   window.addEventListener('keydown', onPanelKey)
+  window.addEventListener('mousedown', onNavMouse, true)
+  window.addEventListener('mouseup', onNavMouse, true)
+  window.addEventListener('auxclick', onNavMouse, true)
   loadServers()
   if (keptExpanded.length) treeRef.value?.restoreExpanded(keptExpanded)
   const tab = tabOf(tabs.value, activePath.value) || tabs.value[0] || null
   if (!tab) return
   if (tab.path !== activePath.value) activePath.value = tab.path
-  await show(tab)
+  // 回到这个工作区不是一次跳转，别把开局位置记进历史。
+  await show(tab, 0, { record: false })
   locate(activePath.value)
 })
 
 // 换走之前把页签、草稿与树的展开层次收进这个工作区的 session，下次回来接着用。
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onPanelKey)
+  window.removeEventListener('mousedown', onNavMouse, true)
+  window.removeEventListener('mouseup', onNavMouse, true)
+  window.removeEventListener('auxclick', onNavMouse, true)
   takeDrafts()
   saveSession(props.ws.id, {
     tabs: tabs.value.map((tab) => ({ ...tab, dirty: drafts.has(tab.path) })),

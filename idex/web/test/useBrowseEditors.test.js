@@ -32,6 +32,9 @@ function fakeEditor(path) {
     async confirmLeave() {
       return this.leave
     },
+    locate(line) {
+      this.located = line
+    },
     async reload() {},
   }
 }
@@ -54,6 +57,44 @@ test('打开文件建页签并切换过去，重复打开不重复建', async ()
   await view.show({ path: 'a.js', name: 'a.js', type: 'file', size: 20 })
   assert.equal(view.tabs.value.length, 1)
   assert.equal(view.tabs.value[0].size, 20)
+})
+
+test('已打开的文件跳行直接定位，不重读也不问草稿', async () => {
+  const view = setup()
+  const editor = fakeEditor('a.js')
+  editor.dirty = true
+  let asked = 0
+  editor.confirmLeave = async () => {
+    asked += 1
+    return true
+  }
+  let opened = 0
+  const open = editor.open.bind(editor)
+  editor.open = async (name, line) => {
+    opened += 1
+    return open(name, line)
+  }
+  view.setEditor('a.js', editor)
+  await view.show({ path: 'a.js', name: 'a.js', type: 'file' }, 12)
+  assert.equal(editor.located, 12)
+  assert.equal(asked, 0)
+  assert.equal(opened, 0)
+  assert.equal(editor.dirty, true)
+})
+
+test('跳转前报一次当前位置，定位回来时不报', async () => {
+  const seen = []
+  const view = useBrowseEditors({
+    kept: null,
+    refreshDiagnostics: () => {},
+    onNavigate: (pos) => seen.push(pos),
+    position: () => ({ path: 'a.js', line: 3, column: 1 }),
+  })
+  await view.show({ path: 'b.js', name: 'b.js', type: 'file' }, 5)
+  assert.deepEqual(seen, [{ path: 'a.js', line: 3, column: 1 }])
+
+  await view.show({ path: 'a.js', name: 'a.js', type: 'file' }, 3, { record: false })
+  assert.equal(seen.length, 1)
 })
 
 test('草稿取出来再放回去，未保存标记跟着回来', async () => {

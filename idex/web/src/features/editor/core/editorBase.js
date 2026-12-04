@@ -311,11 +311,20 @@ export function pushDiagnostics(view, markers) {
   view.dispatch(setDiagnostics(view.state, items))
 }
 
-export function locateInView(view, line) {
+// 带列号时把光标放回那一列（列从 1 起），不带列号就整行选中。
+export function locateInView(view, line, column) {
   if (!view) return
   const number = Math.min(Math.max(Number(line) || 1, 1), view.state.doc.lines)
   const target = view.state.doc.line(number)
   view.focus()
+  if (Number.isInteger(column) && column > 0) {
+    const pos = Math.min(target.from + column - 1, target.to)
+    view.dispatch({
+      selection: { anchor: pos },
+      effects: EditorView.scrollIntoView(pos, { y: 'nearest' }),
+    })
+    return
+  }
   view.dispatch({
     selection: { anchor: target.from, head: target.to },
     effects: EditorView.scrollIntoView(target.from, { y: 'start' }),

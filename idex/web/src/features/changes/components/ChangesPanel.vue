@@ -203,6 +203,7 @@
             :complete="complete"
             :format="formatText"
             :capabilities="capabilities"
+            :can-define="mergeCanDefine"
             :notice="(text) => toast(text, 'warning')"
             @edit="onMergeTyping"
             @definition="onMergeDefinition"
@@ -381,6 +382,8 @@ function onMergeTyping() {
 }
 
 watch(richText, (value) => {
+  // 文字变了，之前问过的定义结果不再作数。
+  mergeDefineCache.clear()
   if (!canEdit.value) return
   const changed = value !== editState.value.baseText
   if (changed === dirty.value) return
@@ -436,6 +439,24 @@ function onMergeHover(payload) {
 
 function onMergeHoverEnd() {
   mergeHover.on = false
+}
+
+// 悬浮提示：这个位置有没有定义，按文件与行列缓存，问过的不再问。
+const mergeDefineCache = new Map()
+function mergeCanDefine({ line, character }) {
+  const target = selected.value
+  if (!target) return false
+  const key = `${target.path}\u0000${line}\u0000${character}`
+  let pending = mergeDefineCache.get(key)
+  if (!pending) {
+    pending = api
+      .definition(props.ws.id, target.path, richText.value, line, character)
+      .then((data) => !!((data && data.locations) || []).length)
+      .catch(() => false)
+    mergeDefineCache.set(key, pending)
+    if (mergeDefineCache.size > 300) mergeDefineCache.delete(mergeDefineCache.keys().next().value)
+  }
+  return pending
 }
 
 async function onMergeDefinition(symbol) {

@@ -151,8 +151,9 @@ const modeEntry = computed(() => modes.value.find((item) => item.id === mode.val
 const modeComp = shallowRef(null)
 const modeLoading = ref(false)
 const modeError = ref('')
-// 搜索命中要求的行号：处理器组件可能还在加载，挂上之后再定位。
+// 搜索命中要求的行号与列：处理器组件可能还在加载，挂上之后再定位。
 let pendingLocate = 0
+let pendingColumn = 0
 
 function currentView() {
   return slotActive.value ? viewApi.value : paneRef.value
@@ -172,8 +173,10 @@ function locateWhenReady() {
   const pane = currentView()
   if (!pane || typeof pane.locate !== 'function') return
   const line = pendingLocate
+  const column = pendingColumn
   pendingLocate = 0
-  pane.locate(line)
+  pendingColumn = 0
+  pane.locate(line, column)
 }
 
 // 换到没有这个视图的文件时回源码；同一会话里换文件不重置已选模式。
@@ -264,13 +267,15 @@ function discard() {
 const leaveAsk = ref(false)
 let leaveResolve = null
 
-async function open(target, line = 0) {
+async function open(target, line = 0, column = 0) {
   modeError.value = ''
   // 搜索命中带行号：渲染视图定位不了那一行，先回源码，跟改动前的跳行一致。
   mode.value = viewForOpen(mode.value, line)
   pendingLocate = line
+  pendingColumn = column
   if (!(await load(target))) {
     pendingLocate = 0
+    pendingColumn = 0
     return false
   }
   await nextTick()
@@ -278,6 +283,15 @@ async function open(target, line = 0) {
   // 处理器组件可能还在加载，挂上后由 locateWhenReady 接着定位。
   locateWhenReady()
   return true
+}
+
+// 跳到某行（可带列）：文件已经读过就直接定位，不重新取内容，编辑器不会被加载态顶掉闪一下。
+function locate(line, column = 0) {
+  if (!line) return
+  mode.value = viewForOpen(mode.value, line)
+  pendingLocate = line
+  pendingColumn = column
+  locateWhenReady()
 }
 
 async function reload() {
@@ -327,6 +341,7 @@ onBeforeUnmount(() => answerLeave(false))
 
 defineExpose({
   open,
+  locate,
   reload,
   close,
   save,

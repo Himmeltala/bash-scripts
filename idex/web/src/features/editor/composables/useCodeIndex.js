@@ -27,7 +27,7 @@ export function useCodeIndex({
 }) {
   // 查定义时的转圈，以及多个候选时的那张列表。
   const defining = ref(false)
-  const defAsk = reactive({ on: false, word: '', title: '定义', list: [] })
+  const defAsk = reactive({ on: false, word: '', title: '定义', list: [], origin: null })
   // 重命名：先填新名字、看预览，确认后才动磁盘。
   const renameAsk = reactive({
     on: false,
@@ -103,6 +103,31 @@ export function useCodeIndex({
     }
   }
 
+  // 发起跳转的符号位置（1 起），回退历史按它记，回到点击的那一处。
+  function originOf(path, line, character) {
+    return { path, line: line + 1, column: character + 1 }
+  }
+
+  // 按住 Ctrl 悬浮的位置有没有定义：按文件与行列缓存，问过的不再问。
+  const defineCache = new Map()
+  async function canDefine({ path, line, character }) {
+    if (!path || !handlerOf(path).server || lspClosed(path)) return false
+    const editor = editorOf(path)
+    if (!editor) return false
+    const key = `${path}\u0000${line}\u0000${character}`
+    let pending = defineCache.get(key)
+    if (!pending) {
+      pending = client
+        .definition(wsId(), path, editor.text, line, character)
+        .then((data) => !!((data && data.locations) || []).length)
+        .catch(() => false)
+      defineCache.set(key, pending)
+      // 记多了先丢最早的一条，够平时浏览用。
+      if (defineCache.size > 300) defineCache.delete(defineCache.keys().next().value)
+    }
+    return pending
+  }
+
   // Ctrl+点击取到的词去问语言服务器：一条直接跳，多条列出来选，零条或出错在顶栏说明。
   async function onDefinition({ path, line, character, word }) {
     if (!path) return
@@ -121,12 +146,13 @@ export function useCodeIndex({
         return
       }
       if (list.length === 1) {
-        await openLocation(list[0])
+        await openLocation(list[0], originOf(path, line, character))
         return
       }
       defAsk.word = word
       defAsk.title = '定义'
       defAsk.list = list
+      defAsk.origin = originOf(path, line, character)
       defAsk.on = true
     } catch (err) {
       flash(err.message)
@@ -155,12 +181,13 @@ export function useCodeIndex({
         return
       }
       if (list.length === 1) {
-        await openLocation(list[0])
+        await openLocation(list[0], originOf(item.path, item.line, item.character))
         return
       }
       defAsk.word = item.word
       defAsk.title = title
       defAsk.list = list
+      defAsk.origin = originOf(item.path, item.line, item.character)
       defAsk.on = true
     } catch (err) {
       flash(err.message)
@@ -295,7 +322,11 @@ export function useCodeIndex({
 
   async function pickSymbol(item) {
     outlineAsk.on = false
-    await openLocation({ path: outlineAsk.path, line: item.line, character: item.character })
+    const path = outlineAsk.path
+    await openLocation(
+      { path, line: item.line, character: item.character },
+      originOf(path, item.line, item.character),
+    )
   }
 
   // 鼠标停在标识符上一会儿：浮层显示类型与文档，换位置或移出就收起。
@@ -401,6 +432,7 @@ export function useCodeIndex({
     serverTitle,
     loadServers,
     onDefinition,
+    canDefine,
     askLocations,
     openRename,
     previewRename,

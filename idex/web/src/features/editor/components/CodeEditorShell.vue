@@ -29,6 +29,7 @@
       :minimap-syntax="minimapSyntax"
       :collapsed-ranges="collapsedRanges"
       :diff="diff"
+      :can-define="canDefine"
       @update:model-value="$emit('update:modelValue', $event)"
       v-on="forwarders"
     />
@@ -56,6 +57,7 @@ const props = defineProps({
   minimapSyntax: { type: Boolean, default: true },
   collapsedRanges: { type: Array, default: () => [] },
   diff: { type: Object, default: () => ({}) },
+  canDefine: { type: Function, default: null },
   // FileEditor 给的注册回调：内部编辑器就绪后交 locate/resetScroll，卸载时交 null。
   register: { type: Function, default: null },
 })
@@ -77,21 +79,25 @@ const innerRef = ref(null)
 const loading = ref(true)
 const loadError = ref('')
 let pendingLine = 0
+let pendingColumn = 0
 const forwarders = computed(() => editorForwarders(emit, props.path))
 
 function flushPending() {
   if (!pendingLine || !innerRef.value) return
   const line = pendingLine
+  const column = pendingColumn
   pendingLine = 0
-  innerRef.value.locate(line)
+  pendingColumn = 0
+  innerRef.value.locate(line, column)
 }
 
-function locate(line) {
+function locate(line, column = 0) {
   if (!innerRef.value) {
     pendingLine = line
+    pendingColumn = column
     return
   }
-  innerRef.value.locate(line)
+  innerRef.value.locate(line, column)
 }
 
 // 内层组件真正挂上之后再补发跳行，避免注册时 innerRef 还是空。
