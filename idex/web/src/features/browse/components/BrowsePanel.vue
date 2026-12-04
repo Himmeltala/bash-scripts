@@ -2104,6 +2104,7 @@ onMounted(async () => {
   window.addEventListener('mousedown', onNavMouse, true)
   window.addEventListener('mouseup', onNavMouse, true)
   window.addEventListener('auxclick', onNavMouse, true)
+  window.addEventListener('pagehide', rememberSession)
   loadServers()
   if (keptExpanded.length) treeRef.value?.restoreExpanded(keptExpanded)
   const tab = tabOf(tabs.value, activePath.value) || tabs.value[0] || null
@@ -2114,13 +2115,8 @@ onMounted(async () => {
   locate(activePath.value)
 })
 
-// 换走之前把页签、草稿与树的展开层次收进这个工作区的 session，下次回来接着用。
-onBeforeUnmount(() => {
-  clearExtensionServices(PANEL_SERVICES)
-  window.removeEventListener('keydown', onPanelKey)
-  window.removeEventListener('mousedown', onNavMouse, true)
-  window.removeEventListener('mouseup', onNavMouse, true)
-  window.removeEventListener('auxclick', onNavMouse, true)
+// 换走或刷新之前把页签、草稿与树的展开层次收进这个工作区的 session，下次回来接着用。
+function rememberSession() {
   takeDrafts()
   saveSession(props.ws.id, {
     tabs: tabs.value.map((tab) => ({ ...tab, dirty: drafts.has(tab.path) })),
@@ -2128,6 +2124,16 @@ onBeforeUnmount(() => {
     drafts,
     expanded: treeRef.value ? treeRef.value.expandedKeys() : keptExpanded,
   })
+}
+
+onBeforeUnmount(() => {
+  rememberSession()
+  clearExtensionServices(PANEL_SERVICES)
+  window.removeEventListener('keydown', onPanelKey)
+  window.removeEventListener('mousedown', onNavMouse, true)
+  window.removeEventListener('mouseup', onNavMouse, true)
+  window.removeEventListener('auxclick', onNavMouse, true)
+  window.removeEventListener('pagehide', rememberSession)
   disposeCodeIndex()
   window.removeEventListener('mousedown', onMenuOutside, true)
   window.removeEventListener('keydown', onMenuKey, true)

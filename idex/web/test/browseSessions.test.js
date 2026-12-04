@@ -25,3 +25,28 @@ test('按工作区各存一份，互不影响', () => {
   assert.equal(sessionOf('one'), one)
   assert.equal(sessionOf('two').drafts.get('b.js'), 'draft')
 })
+
+test('会话写进本机存储，重新加载页面后读得回', async () => {
+  const store = new Map()
+  globalThis.localStorage = {
+    getItem: (key) => (store.has(key) ? store.get(key) : null),
+    setItem: (key, value) => store.set(key, String(value)),
+  }
+  try {
+    // 新模块实例模拟刷新后的页面，只从本机存储里读。
+    const first = await import('../src/features/browse/lib/browseSessions.js?persist')
+    first.saveSession('ws', {
+      tabs: [{ path: 'a.md' }],
+      active: 'a.md',
+      drafts: new Map([['a.md', '没保存的字']]),
+      expanded: ['src'],
+    })
+    const second = await import('../src/features/browse/lib/browseSessions.js?persist-reload')
+    const kept = second.sessionOf('ws')
+    assert.equal(kept.active, 'a.md')
+    assert.deepEqual(kept.expanded, ['src'])
+    assert.equal(kept.drafts.get('a.md'), '没保存的字')
+  } finally {
+    delete globalThis.localStorage
+  }
+})
