@@ -191,20 +191,15 @@ class MinimapView {
     const colWidth = width / MINIMAP_COLUMNS
     ctx.fillStyle = getComputedStyle(this.view.contentDOM).color || '#888'
     ctx.globalAlpha = 0.55 * this.textAlpha
-    for (let number = 1; number <= doc.lines; number += 1) {
-      const text = doc.line(number).text
-      let start = 0
-      let end = text.length
-      while (start < end && (text[start] === ' ' || text[start] === '\t')) start += 1
-      while (end > start && text[end - 1] === ' ') end -= 1
-      if (end === start) continue
-      const x = Math.min(width, start * colWidth)
-      const w = Math.max(1, Math.min(width - x, (end - start) * colWidth))
-      ctx.fillRect(x, (number - 1) * rowHeight, w, Math.max(0.6, rowHeight - 0.3))
+    // 每一行去掉首尾空白后的区间只跟文本有关，按文档缓存；重画和改尺寸时不再逐行扫文本。
+    for (const run of this.textRunsOf(doc)) {
+      const x = Math.min(width, run.start * colWidth)
+      const w = Math.max(1, Math.min(width - x, (run.end - run.start) * colWidth))
+      ctx.fillRect(x, (run.line - 1) * rowHeight, w, Math.max(0.6, rowHeight - 0.3))
     }
     ctx.globalAlpha = 1
     if (this.highlighter && doc.length <= MINIMAP_COLOR_LIMIT) {
-      this.drawSyntax(ctx, doc, rowHeight, colWidth)
+      this.drawSyntax(ctx, rowHeight, colWidth)
     }
     const colors = diffGutters(this.marksOf())[0] || {}
     for (const [line, color] of Object.entries(colors)) {
@@ -216,18 +211,33 @@ class MinimapView {
     this.updateBox()
   }
 
-  // 按语法树给每段文字上对应主题色；不支持的语言树为空，就保持单色。
-  drawSyntax(ctx, doc, rowHeight, colWidth) {
+  // 每一行去掉首尾空白后的区间，按文档缓存；文档没变就直接复用。
+  textRunsOf(doc) {
+    if (this.textDoc === doc) return this.textRuns
+    const runs = []
+    for (let number = 1; number <= doc.lines; number += 1) {
+      const text = doc.line(number).text
+      let start = 0
+      let end = text.length
+      while (start < end && (text[start] === ' ' || text[start] === '\t')) start += 1
+      while (end > start && text[end - 1] === ' ') end -= 1
+      if (end > start) runs.push({ line: number, start, end })
+    }
+    this.textDoc = doc
+    this.textRuns = runs
+    return runs
+  }
+
+  // 语法着色按文档缓存成行内区间；换文档才重新解析与遍历。
+  syntaxRunsOf(doc) {
+    if (this.syntaxDoc === doc) return this.syntaxRuns
     // 语法树是懒解析的：只取当前位置已解析的片段，后面的行就丢了颜色。
     // 先按整份文档催一次解析，解析不完再退回已有的部分。
     const state = this.view.state
     const tree = ensureSyntaxTree(state, state.doc.length, 50) || syntaxTree(state)
-    if (!tree || !tree.length) return
-    ctx.globalAlpha = this.textAlpha
-    highlightTree(
-      tree,
-      this.highlighter,
-      (from, to, color) => {
+    const runs = []
+    if (tree && tree.length) {
+      highlightTree(tree, this.highlighter, (from, to, color) => {
         if (!color || to <= from) return
         const start = doc.lineAt(from)
         const end = doc.lineAt(Math.max(from, to - 1))
@@ -235,17 +245,29 @@ class MinimapView {
           const line = doc.line(number)
           const s = number === start.number ? from - line.from : 0
           const e = number === end.number ? to - line.from : line.length
-          if (e <= s) continue
-          ctx.fillStyle = color
-          ctx.fillRect(
-            s * colWidth,
-            (number - 1) * rowHeight,
-            Math.max(1, (e - s) * colWidth),
-            Math.max(0.6, rowHeight - 0.3)
-          )
+          if (e > s) runs.push({ line: number, start: s, end: e, color })
         }
-      }
-    )
+      })
+    }
+    this.syntaxDoc = doc
+    this.syntaxRuns = runs
+    return runs
+  }
+
+  // 按语法树给每段文字上对应主题色；不支持的语言树为空，就保持单色。
+  drawSyntax(ctx, rowHeight, colWidth) {
+    const runs = this.syntaxRunsOf(this.view.state.doc)
+    if (!runs.length) return
+    ctx.globalAlpha = this.textAlpha
+    for (const run of runs) {
+      ctx.fillStyle = run.color
+      ctx.fillRect(
+        run.start * colWidth,
+        (run.line - 1) * rowHeight,
+        Math.max(1, (run.end - run.start) * colWidth),
+        Math.max(0.6, rowHeight - 0.3)
+      )
+    }
     ctx.globalAlpha = 1
   }
 
