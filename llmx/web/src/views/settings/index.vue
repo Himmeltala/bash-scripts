@@ -21,7 +21,7 @@
     <div class="body">
       <template v-if="active">
         <keep-alive>
-          <component :is="active" :key="section" />
+          <component :is="active" :key="`${tab}:${section}`" />
         </keep-alive>
       </template>
       <p v-else class="hint">这个页签还没接入。</p>
