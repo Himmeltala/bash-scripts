@@ -167,15 +167,6 @@ test('工作区作用域按工作区各存一份', () => {
   assert.equal(extensionSettingValue(values, 'demo', row, 'ws3'), 80)
 })
 
-test('改名迁移：新键没值时按 aliases 读旧键', () => {
-  const row = { key: 'printWidth', type: 'int', default: 80, aliases: ['maxWidth'] }
-  assert.equal(extensionSettingValue({ 'extension.demo.maxWidth': 100 }, 'demo', row), 100)
-  assert.equal(
-    extensionSettingValue({ 'extension.demo.maxWidth': 100, 'extension.demo.printWidth': 120 }, 'demo', row),
-    120,
-  )
-})
-
 test('扩展设置读取：默认值兜底，本地值优先，坏数据不算数', () => {
   const original = globalThis.localStorage
   const store = new Map()

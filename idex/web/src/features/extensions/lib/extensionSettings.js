@@ -65,15 +65,11 @@ export function extensionSettingStorageKey(pluginId, row, workspaceId = '') {
   return row && row.scope === 'workspace' ? `${base}@${workspaceId || ''}` : base
 }
 
-// 新键没值时按 aliases 找旧键，再按行声明校验。
+// 有存储值就按行声明校验，没有就用默认值。
 export function extensionSettingValue(values, pluginId, row, workspaceId = '') {
   const store = values || {}
-  const keys = [row.key, ...(Array.isArray(row.aliases) ? row.aliases : [])]
-  for (const key of keys) {
-    const full = extensionSettingStorageKey(pluginId, { ...row, key }, workspaceId)
-    if (full in store) return normalizeSettingValue(row, store[full])
-  }
-  return normalizeSettingValue(row, undefined)
+  const full = extensionSettingStorageKey(pluginId, row, workspaceId)
+  return normalizeSettingValue(row, full in store ? store[full] : undefined)
 }
 
 // 形状不对的行直接丢掉，别让设置弹窗崩掉。
@@ -86,9 +82,6 @@ export function validSettingRow(row) {
     return false
   }
   if (row.scope !== undefined && row.scope !== 'workspace') return false
-  if (row.aliases !== undefined && !(Array.isArray(row.aliases) && row.aliases.every((key) => typeof key === 'string'))) {
-    return false
-  }
   return true
 }
 

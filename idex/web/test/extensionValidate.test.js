@@ -9,7 +9,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { sanitizeExtension } from '../src/features/extensions/lib/validate.js'
-import { createExtensionHost } from '../src/features/extensions/lib/host.js'
+import { EXTENSION_API, createExtensionHost } from '../src/features/extensions/lib/host.js'
 
 test('坏贡献项被剔掉并留下告警，好条目保留', () => {
   const { extension, warnings } = sanitizeExtension({
@@ -60,10 +60,17 @@ test('命令、快捷键、提供者与权限也校验', () => {
   assert.equal(warnings.length, 3)
 })
 
+test('apiVersion 缺失或不同都不登记', () => {
+  const host = createExtensionHost([])
+  host.setExtensions([{ id: 'none' }, { id: 'old', apiVersion: EXTENSION_API - 1 }])
+  assert.deepEqual(host.extensions, [])
+})
+
 test('setExtensions 启动扩展，替换清单前先清理', () => {
   const events = []
   const extension = {
     id: 'life',
+    apiVersion: EXTENSION_API,
     activate: () => {
       events.push('on')
       return () => events.push('off')
@@ -81,6 +88,7 @@ test('setEnabled 控制启动与清理，卸载即清理', () => {
   const events = []
   const extension = {
     id: 'life',
+    apiVersion: EXTENSION_API,
     activate: () => {
       events.push('on')
       return () => events.push('off')
@@ -112,8 +120,8 @@ test('状态栏条目也校验', () => {
 test('activate 抛错不影响其他扩展登记', () => {
   const host = createExtensionHost([])
   host.setExtensions([
-    { id: 'boom', activate: () => { throw new Error('boom') } },
-    { id: 'ok', contributes: { 'x.y': [{ v: 1 }] } },
+    { id: 'boom', apiVersion: EXTENSION_API, activate: () => { throw new Error('boom') } },
+    { id: 'ok', apiVersion: EXTENSION_API, contributes: { 'x.y': [{ v: 1 }] } },
   ])
   assert.deepEqual(host.extensions.map((item) => item.id), ['boom', 'ok'])
   assert.deepEqual(host.point('x.y'), [{ v: 1 }])

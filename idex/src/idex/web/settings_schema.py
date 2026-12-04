@@ -114,8 +114,8 @@ class Setting:
 
     __slots__ = (
         "key", "type", "default", "label", "description", "group", "section", "order",
-        "minimum", "maximum", "step", "decimals", "max_length", "max_items",
-        "zero_as_default", "choices", "tags", "renderer", "clean", "hidden",
+        "minimum", "maximum", "step", "decimals", "max_length",
+        "zero_as_default", "choices", "renderer", "clean",
     )
 
     def __init__(
@@ -133,13 +133,10 @@ class Setting:
         step=None,
         decimals=0,
         max_length=0,
-        max_items=0,
         zero_as_default=False,
         choices=(),
-        tags=(),
         renderer="",
         clean=None,
-        hidden=False,
     ):
         self.key = key
         self.type = type
@@ -154,13 +151,10 @@ class Setting:
         self.step = step
         self.decimals = decimals
         self.max_length = max_length
-        self.max_items = max_items
         self.zero_as_default = zero_as_default
         self.choices = choices
-        self.tags = tags
         self.renderer = renderer
         self.clean = clean
-        self.hidden = hidden
 
     def schema(self):
         """给前端的元数据；None 的字段不出现，省得页面判断。"""
@@ -178,19 +172,15 @@ class Setting:
             value = getattr(self, name)
             if value is not None:
                 out[name] = value
-        for name in ("decimals", "max_length", "max_items"):
+        for name in ("decimals", "max_length"):
             value = getattr(self, name)
             if value:
                 out[name] = value
         choices = self.choices() if callable(self.choices) else self.choices
         if choices:
             out["choices"] = [{"value": value, "title": title} for value, title in choices]
-        if self.tags:
-            out["tags"] = list(self.tags)
         if self.renderer:
             out["renderer"] = self.renderer
-        if self.hidden:
-            out["hidden"] = True
         return out
 
 

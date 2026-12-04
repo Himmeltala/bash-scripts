@@ -110,8 +110,8 @@ class BackendHost:
         if not isinstance(extension_id, str) or not extension_id:
             raise RuntimeError("extension 缺少 id")
         version = extension.get("apiVersion")
-        if isinstance(version, int) and version > BACKEND_API:
-            raise RuntimeError("接口版本 %s 高于宿主 %s" % (version, BACKEND_API))
+        if version != BACKEND_API:
+            raise RuntimeError("接口版本必须是 %s，实际是 %s" % (BACKEND_API, version))
         if any(record["id"] == extension_id for record in self._records):
             raise RuntimeError("扩展 id 重复：%s" % extension_id)
         contributes = extension.get("contributes") or {}
@@ -167,7 +167,7 @@ class BackendHost:
             self._register_routes(extension_id, self.read_routes, contributes.get("routes.read"))
             self._register_routes(extension_id, self.write_routes, contributes.get("routes.write"))
             self._register_converters(extension_id, contributes.get("preview.converters"))
-            self._register_choices(extension_id, contributes.get("settings.choices"))
+            self._register_choices(contributes.get("settings.choices"))
             self._activate(record)
 
     def _register_routes(self, extension_id, target, routes):
@@ -193,7 +193,7 @@ class BackendHost:
                 continue
             self.converters[key] = handler
 
-    def _register_choices(self, extension_id, choices):
+    def _register_choices(self, choices):
         if not isinstance(choices, dict):
             return
         for key, values in choices.items():

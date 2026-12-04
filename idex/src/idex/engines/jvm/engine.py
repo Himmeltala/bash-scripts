@@ -116,10 +116,6 @@ class App:
         self.jdk_roots = tuple(jdk_roots) if jdk_roots is not None else JDK_ROOTS
         self.store = Store(self.home / "state.json")
         self.groups = LayoutStore(self.home / "groups.json")
-        # 旧版把分组放在 state.json 里，取出来放进 groups.json 之后就不再回头读。
-        legacy_groups = self.store.take_groups()
-        if legacy_groups and not self.groups.nodes():
-            self.groups.set(legacy_groups)
         self.runs = RunRegistry(self.home / "runs.json", self.logs)
         self.metrics = Metrics()
         # 扫描按工作区各一把锁：一个工程扫得慢，别挡住别的工作区。

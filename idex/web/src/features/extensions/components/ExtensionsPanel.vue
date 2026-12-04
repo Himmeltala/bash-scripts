@@ -44,10 +44,7 @@
       <div class="ext-main">
         <div class="ext-title">
           <span class="ext-name">{{ item.name }}</span>
-          <v-chip v-if="!item.compatible" size="x-small" variant="flat" color="warning">
-            不兼容
-          </v-chip>
-          <v-chip v-else-if="extensions.isInstalled(item.id)" size="x-small" variant="flat" color="primary">
+          <v-chip v-if="extensions.isInstalled(item.id)" size="x-small" variant="flat" color="primary">
             已安装
           </v-chip>
           <v-chip
@@ -79,16 +76,7 @@
         文档
       </v-btn>
       <v-btn
-        v-if="!item.compatible"
-        size="small"
-        variant="text"
-        disabled
-        title="扩展要求的接口版本高于当前 idex"
-      >
-        不可用
-      </v-btn>
-      <v-btn
-        v-else-if="extensions.isInstalled(item.id)"
+        v-if="extensions.isInstalled(item.id)"
         size="small"
         variant="text"
         color="error"

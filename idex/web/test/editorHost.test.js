@@ -15,6 +15,7 @@ import { createCommandApi } from '../src/features/extensions/lib/commands.js'
 function fakeExtension() {
   return {
     id: 'demo',
+    apiVersion: EXTENSION_API,
     contributes: {
       'editor.menus': [
         { id: 'always', label: '总是', icon: 'mdi-x', run: () => 'ran' },

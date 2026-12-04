@@ -7,11 +7,11 @@
  * @Description: 扩展宿主：登记扩展、归一贡献点，按安装状态交给各处的使用方。
  */
 
-// 宿主接口版本：扩展声明的 apiVersion 高于这个值就不加载，避免旧版 idex 跑新接口。
+// 宿主接口版本：扩展必须声明同一个 apiVersion，缺省或版本不同都不加载。
 export const EXTENSION_API = 2
 
 function supports(extension) {
-  return !extension.apiVersion || extension.apiVersion <= EXTENSION_API
+  return extension.apiVersion === EXTENSION_API
 }
 
 export function contributionsOf(extension) {

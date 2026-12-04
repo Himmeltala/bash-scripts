@@ -4,11 +4,10 @@
  * @LastEditors: Himmeltala
  * @LastEditTime: 2026-11-28 10:30:00
  * @FilePath: \idex\web\src\features\settings\lib\sections.js
- * @Description: 设置弹窗的静态部分：分类图标与不存设置的只读诊断分类。
+ * @Description: 设置弹窗的分类图标：按登记表里的组名取，没有登记的用通用图标。
  */
 
-// 分类图标按登记表里的组名取；没有登记的组用通用图标。
-export const GROUP_ICONS = {
+const GROUP_ICONS = {
   搜索: 'mdi-magnify',
   编辑器: 'mdi-palette-outline',
   终端: 'mdi-console',

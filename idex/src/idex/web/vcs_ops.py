@@ -15,7 +15,6 @@ from server_common import inside, safe_rel
 from vcs_cli import git, svn
 
 from vcs_query import (
-    clean_paths,
     git_branch,
     git_head,
     git_op_env,

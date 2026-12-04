@@ -803,7 +803,7 @@ import {
 } from '../../extensions/lib/services.js'
 import { runEditorCommand } from '../../editor/core/commandBridge.js'
 import { matchesBinding } from '../../settings/lib/shortcuts'
-import { PROBLEM_LEVELS, SEVERITY_ICONS } from '../../editor/core/diagnostics'
+import { SEVERITY_ICONS } from '../../editor/core/diagnostics'
 import { useDiagnostics } from '../../editor/composables/useDiagnostics'
 import { useCodeIndex } from '../../editor/composables/useCodeIndex'
 import { handlerOf } from '../../editor/core/handlers/registry'

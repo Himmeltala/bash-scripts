@@ -3,7 +3,7 @@
  * @Date: 2026-11-23 23:09:19
  * @LastEditors: Himmeltala
  * @LastEditTime: 2026-11-23 23:09:19
- * @FilePath: \idex\lib\idex\engines\node\scan.js
+ * @FilePath: \idex\src\idex\engines\node\scan.js
  * @Description: 扫描 Node 工作区，输出包管理器与脚本清单供 bash 读取。
 */
 

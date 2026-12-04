@@ -98,6 +98,11 @@ class ExtensionHostTest(unittest.TestCase):
         self.assertEqual(host.extensions, [])
         self.assertEqual(host.errors[0]["id"], "broken-ext")
 
+    def test_extension_without_api_version_is_rejected(self):
+        host = self.make_host(BODY.replace('    "apiVersion": 2,\n', ""), "old")
+        self.assertEqual(host.extensions, [])
+        self.assertIn("接口版本", host.errors[0]["message"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -5,7 +5,6 @@
 # @FilePath: \idex\src\idex\web\lsp\session.py
 # @Description: 一条语言服务器子进程会话：拉起、初始化、打开文档、发请求、收诊断。
 
-import json
 import os
 import queue
 import signal
@@ -367,7 +366,7 @@ def stop_instance(item):
         item.server.stop()
     if item.script is not None:
         item.script.stop()
-    # 桥只是转发器时没有 stop；带自己的进程时（旧路径）要收掉。
+    # 桥只是转发器，没有自己的进程。
     stop = getattr(item.bridge, "stop", None)
     if callable(stop):
         stop()

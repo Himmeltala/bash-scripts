@@ -36,8 +36,3 @@ export const GRADLE_MODE_ITEMS = [
   { value: 'auto', title: '直接执行', hint: '按 Gradle 自己的增量规则跑' },
   { value: 'rebuild', title: '先 clean', hint: '先清理再执行，改动大时用' },
 ]
-
-// 模块清单用扫描给出的 pom 路径：去掉开头的 ./ 之后与 mvn -pl 写法一致。
-export function moduleOf(rel) {
-  return String(rel || '').replace(/^(\.\/)+/, '')
-}

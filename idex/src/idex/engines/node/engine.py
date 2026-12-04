@@ -17,7 +17,6 @@ from pathlib import Path
 # 共用骨架在仓库根的 lib/py-shared 下；新位置向上五级才是仓库根。
 sys.path.insert(0, str(Path(__file__).resolve().parents[5] / "lib" / "py-shared" / "commons"))
 sys.path.insert(0, str(Path(__file__).resolve().parents[5] / "lib" / "py-shared" / "services"))
-from browse import inside
 from metrics import Metrics
 from runner import (
     LIVE,
@@ -469,20 +468,3 @@ def ws_root(state, ws):
         return Path(row[2]).resolve()
     except OSError as exc:
         raise ApiError(400, "工作区目录读不了：%s" % exc)
-
-
-def resolve_in_root(root, rel, what="路径"):
-    """把相对路径落到工作区里，跳出工作区的一律拒绝。"""
-    text = str(rel or "").strip()
-    if not text:
-        raise ApiError(400, "没给%s" % what)
-    target = Path(os.path.expanduser(text))
-    if not target.is_absolute():
-        target = root / target
-    try:
-        target = target.resolve()
-    except OSError as exc:
-        raise ApiError(400, "解析%s失败：%s" % (what, exc))
-    if not inside(target, root):
-        raise ApiError(400, "%s要落在工作区里：%s" % (what, rel))
-    return target

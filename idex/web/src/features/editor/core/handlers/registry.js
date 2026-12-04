@@ -50,7 +50,3 @@ export function handlers() {
 export function handlerOf(path) {
   return BY_EXT.get(extensionOf(path)) || generic
 }
-
-export function handlerById(id) {
-  return LIST.find((handler) => handler.id === id) || null
-}

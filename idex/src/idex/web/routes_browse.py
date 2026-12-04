@@ -30,7 +30,6 @@ from browse_fs import (
 )
 from extension_host import EXTENSION_HOST
 from server_common import inside
-from stores import LayoutStore  # noqa: F401  只为了让类型提示与依赖关系看得出来
 
 SEARCH_IGNORE_DEFAULTS = (".git", ".svn", ".hg", "node_modules", "__pycache__", "dist", "build", "target")
 # 每个工作区最近一次搜索的代次；新请求换了代，旧的那个扫到一半就停。

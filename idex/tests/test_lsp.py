@@ -18,7 +18,6 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 WEB = HERE.parent / "src" / "idex" / "web"
 FAKE = HERE / "fake_lsp.py"
-FAKE_TS = HERE / "fake_tsserver.py"
 
 sys.path.insert(0, str(HERE.parent.parent / "lib" / "py-shared" / "commons"))
 sys.path.insert(0, str(HERE.parent.parent / "lib" / "py-shared" / "services"))
@@ -177,76 +176,6 @@ class LspSession(unittest.TestCase):
                 server.stop()
 
 
-class TsserverBridgeTests(unittest.TestCase):
-    def test_forwards_commands(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            bridge = lspmod.TsserverBridge((sys.executable, str(FAKE_TS)), tmp, "Fake")
-            try:
-                self.assertEqual(bridge.forward("_vue:echo", ["hi"]), {"echo": ["hi"]})
-                with self.assertRaises(lspmod.LspError):
-                    bridge.forward("no:such", {})
-            finally:
-                bridge.stop()
-
-
-class TsserverResults(unittest.TestCase):
-    def test_locations_convert_and_filter(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp) / "repo"
-            root.mkdir()
-            raw = [{"file": str(root / "a.py"), "start": {"line": 3, "offset": 5}}]
-            self.assertEqual(
-                lspmod.tsserver_locations(raw, str(root)),
-                [{"path": "a.py", "line": 2, "character": 4}],
-            )
-            outside = [{"file": "/etc/passwd", "start": {"line": 1, "offset": 1}}]
-            self.assertEqual(lspmod.tsserver_locations(outside, str(root)), [])
-            refs = {"refs": [{"file": str(root / "a.py"), "start": {"line": 2, "offset": 3}}]}
-            self.assertEqual(
-                lspmod.tsserver_locations(refs, str(root), "references"),
-                [{"path": "a.py", "line": 1, "character": 2}],
-            )
-
-    def test_rename_plan_converts(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            raw = {
-                "info": {"canRename": True},
-                "locs": [
-                    {
-                        "file": str(root / "a.py"),
-                        "locs": [
-                            {
-                                "start": {"line": 1, "offset": 1},
-                                "end": {"line": 1, "offset": 4},
-                            }
-                        ],
-                    }
-                ],
-            }
-            self.assertEqual(
-                lspmod.tsserver_rename_plan(raw, str(root), "x"),
-                [
-                    {
-                        "path": "a.py",
-                        "edits": [
-                            {
-                                "range": {
-                                    "start": {"line": 0, "character": 0},
-                                    "end": {"line": 0, "character": 3},
-                                },
-                                "newText": "x",
-                            }
-                        ],
-                    }
-                ],
-            )
-            with self.assertRaises(lspmod.LspError):
-                lspmod.tsserver_rename_plan(
-                    {"info": {"canRename": False, "localizedErrorMessage": "不行"}, "locs": []},
-                    str(root),
-                    "x",
-                )
 
 
 class VueBridgeManager(unittest.TestCase):
@@ -261,7 +190,6 @@ class VueBridgeManager(unittest.TestCase):
         (self.root / "sub").mkdir()
         (self.root / "sub" / "other.py").write_text("value = 1\n", "utf-8")
         self.env = FakeEnv(
-            FAKE_TS_FILE=str(self.vue),
             FAKE_LSP_ROOT=str(self.root),
             FAKE_LSP_BRIDGE="1",
             FAKE_LSP_DIAGNOSTICS="1",
@@ -279,7 +207,7 @@ class VueBridgeManager(unittest.TestCase):
                 "typescript": (sys.executable, str(FAKE)),
             },
             rename_warm=0,
-            bridge_command=(sys.executable, str(FAKE_TS)) if bridge else (),
+            bridge_command=(sys.executable,) if bridge else (),
         )
 
     def test_query_rename_and_bridge(self):
@@ -350,13 +278,6 @@ class HoverText(unittest.TestCase):
         )
         self.assertEqual(lspmod.lsp_hover_text(None), "")
 
-    def test_tsserver_hover(self):
-        self.assertEqual(
-            lspmod.tsserver_hover_text({"displayString": "function f()", "documentation": "文档"}),
-            "function f()\n\n文档",
-        )
-        self.assertEqual(lspmod.tsserver_hover_text(None), "")
-
 
 class SymbolResults(unittest.TestCase):
     def test_lsp_symbols_flatten(self):
@@ -391,31 +312,6 @@ class SymbolResults(unittest.TestCase):
             ],
         )
         self.assertEqual(lspmod.normalize_symbols(None), [])
-
-    def test_tsserver_symbols_flatten(self):
-        raw = {
-            "childItems": [
-                {
-                    "text": "App",
-                    "kind": "class",
-                    "spans": [{"start": {"line": 2, "offset": 1}}],
-                    "childItems": [
-                        {
-                            "text": "main",
-                            "kind": "method",
-                            "spans": [{"start": {"line": 3, "offset": 5}}],
-                        }
-                    ],
-                }
-            ]
-        }
-        self.assertEqual(
-            lspmod.tsserver_symbols(raw),
-            [
-                {"name": "App", "kind": "class", "line": 1, "character": 0, "depth": 0},
-                {"name": "main", "kind": "method", "line": 2, "character": 4, "depth": 1},
-            ],
-        )
 
 
 class RenameEdits(unittest.TestCase):

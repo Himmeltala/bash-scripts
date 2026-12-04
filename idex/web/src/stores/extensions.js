@@ -26,7 +26,7 @@ export const useExtensionsStore = defineStore('extensions', () => {
 
   function isInstalled(id) {
     const item = itemOf(id)
-    if (!item || !item.compatible) return false
+    if (!item) return false
     const value = stored.value ? stored.value[id] : undefined
     return value === undefined ? item.defaultEnabled : value === true
   }
@@ -37,7 +37,7 @@ export const useExtensionsStore = defineStore('extensions', () => {
 
   function install(id) {
     const item = itemOf(id)
-    if (!item || !item.compatible || isInstalled(id)) return
+    if (!item || isInstalled(id)) return
     stored.value = { ...(stored.value || {}), [id]: true }
     versions.value = { ...(versions.value || {}), [id]: item.version }
   }

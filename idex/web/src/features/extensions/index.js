@@ -10,7 +10,6 @@ import { reactive } from 'vue'
 import { EXTENSION_API, createExtensionHost } from './lib/host.js'
 import { createEditorApi } from './lib/editor.js'
 import { createCommandApi } from './lib/commands.js'
-import { extensionSettingsAccess } from './lib/extensionValues.js'
 import { sanitizeExtension } from './lib/validate.js'
 import { registerHandlers } from '../editor/core/handlers/registry.js'
 import { registerThemes } from '../editor/core/themeRegistry.js'
@@ -77,12 +76,17 @@ export async function loadExtensions() {
       fail(errors, file, `扩展 id 重复：${extension.id}`)
       return
     }
+    if (extension.apiVersion !== EXTENSION_API) {
+      fail(errors, file, `apiVersion 必须是 ${EXTENSION_API}，已跳过`)
+      return
+    }
     seen.add(extension.id)
     const { extension: clean, warnings } = sanitizeExtension(extension)
     for (const warning of warnings) fail(errors, file, warning)
     const manifest = manifestOf(file)
-    if (!manifest || !manifest.version) {
-      fail(errors, file, 'package.json 缺少 version，按 0.0.0 登记')
+    if (!manifest || typeof manifest.version !== 'string' || !manifest.version.trim()) {
+      fail(errors, file, 'package.json 缺少 version，已跳过')
+      return
     }
     const readme = readmeOf(file)
     if (!readme.trim()) fail(errors, file, '缺少 README.md')
@@ -93,13 +97,12 @@ export async function loadExtensions() {
   const catalog = registry.map(({ extension, manifest, readme }) => ({
     id: extension.id,
     // 展示名给界面用，其余元数据只认 package.json。
-    name: extension.name || (manifest && manifest.name) || extension.id,
-    version: (manifest && manifest.version) || '0.0.0',
-    description: extension.description || (manifest && manifest.description) || '',
+    name: extension.name || manifest.name || extension.id,
+    version: manifest.version,
+    description: extension.description || manifest.description || '',
     permissions: Array.isArray(extension.permissions) ? extension.permissions : [],
     readme,
     defaultEnabled: extension.defaultEnabled !== false,
-    compatible: !extension.apiVersion || extension.apiVersion <= EXTENSION_API,
     extension,
   }))
 
@@ -117,8 +120,7 @@ export async function loadExtensions() {
   extensionState.errors.splice(0, extensionState.errors.length, ...errors)
   extensionState.loaded = true
 
-  // 接口版本对不上的扩展只显示在列表里，不接进宿主。
-  host.setExtensions(catalog.filter((item) => item.compatible).map((item) => item.extension))
+  host.setExtensions(catalog.map((item) => item.extension))
 
   // 语言与配色注册进各自的表；界面挂载前完成，打开文件即用得上。
   registerHandlers(host.point('editor.languages'))

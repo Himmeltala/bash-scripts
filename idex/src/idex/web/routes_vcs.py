@@ -8,7 +8,7 @@
 from web import ApiError
 from netutil import is_loopback_address as is_loopback
 from browse_fs import read_unversioned
-from server_common import inside, safe_rel, workspace_lock
+from server_common import safe_rel, workspace_lock
 from vcs_cli import git, svn
 
 from vcs_query import (

@@ -32,8 +32,6 @@ export interface SettingRow {
   scope?: 'workspace'
   /** 'textarea' 时用多行输入。 */
   renderer?: 'textarea'
-  /** 改名迁移：新键没有值时按这些旧键读。 */
-  aliases?: string[]
 }
 
 export interface MenuItem {
@@ -127,6 +125,7 @@ export interface Keybinding {
 
 export interface Extension {
   id: string
+  /** 必须等于当前宿主接口版本 2。 */
   apiVersion: number
   name?: string
   defaultEnabled?: boolean

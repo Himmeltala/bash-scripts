@@ -6,7 +6,6 @@
 # @Description: 工作区列表、登记与设置页的接口。
 
 import os
-from pathlib import Path
 
 from web import ApiError, log
 

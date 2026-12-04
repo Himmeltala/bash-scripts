@@ -17,6 +17,6 @@
 
 - `id` 全局唯一；重复的会在扩展面板报错并跳过。
 - 缺 `README.md` 会列进扩展面板的问题列表。
-- `apiVersion` 是宿主接口版本，当前是 2；高于宿主的不加载。
+- `apiVersion` 必须写当前宿主接口版本 2；缺省或不同版本不加载。
 - 贡献点见 `extension-api.d.ts` 与 `lib/exts/idex/_template/src/index.js`。
 - 安装状态只记在本机；代码随构建提供。

@@ -137,7 +137,6 @@ const query = ref('')
 const onlyModified = ref(false)
 const activeGroup = ref('')
 
-
 const open = computed({
   get: () => props.modelValue,
   set: (value) => emit('update:modelValue', value),
@@ -150,13 +149,11 @@ watch(open, (on) => {
 
 const dirtySet = computed(() => new Set(settings.dirtyKeys))
 const searching = computed(() => !!query.value.trim() || onlyModified.value)
-// 有的设置只在专门的只读分类里给控件，不在列表与搜索里重复出现。
-const visibleSchema = computed(() => settings.schema.filter((item) => !item.hidden))
 
 // 导航分类来自登记表；每类带一个「有修改」的小点。
 // 一个扩展一个分类，排在系统分类后面。
 const allNavGroups = computed(() =>
-  groupSettings(visibleSchema.value).map((group) => ({
+  groupSettings(settings.schema).map((group) => ({
     title: group.title,
     // 扩展分类可自带图标，其余用登记表的。
     icon: group.items[0]?.icon || groupIcon(group.title),
@@ -180,7 +177,7 @@ watch(
 
 // 搜索或「只看已修改」时跨分类平铺；否则只显示当前分类。
 const visibleGroups = computed(() => {
-  const list = filterSettings(visibleSchema.value, query.value, {
+  const list = filterSettings(settings.schema, query.value, {
     dirty: dirtySet.value,
     onlyModified: onlyModified.value,
   })
@@ -303,7 +300,6 @@ async function save() {
   overflow: auto;
   padding-right: 6px;
 }
-.diagnostics,
 .group {
   min-width: 0;
 }
@@ -322,12 +318,6 @@ async function save() {
   font-size: 0.74rem;
   font-weight: 600;
   letter-spacing: 0.02em;
-  color: rgb(var(--v-theme-on-surface-variant));
-}
-.empty {
-  padding: 40px 0;
-  text-align: center;
-  font-size: 0.84rem;
   color: rgb(var(--v-theme-on-surface-variant));
 }
 </style>

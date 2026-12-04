@@ -156,18 +156,6 @@ class Store:
         with self.lock:
             return copy.deepcopy(self._data()["workspaces"])
 
-    def take_groups(self):
-        """旧版把分组存在 state.json 里；启动时取出来交给 LayoutStore，并从状态文件删掉。"""
-        with self.lock:
-            data = read_json(self.path, default=None)
-            if not isinstance(data, dict):
-                return []
-            groups = data.pop("groups", None)
-            if not isinstance(groups, list):
-                return []
-            write_json(self.path, data)
-            return groups
-
     def find(self, ws_id):
         with self.lock:
             for item in self._data()["workspaces"]:

@@ -9,12 +9,7 @@
 <template>
   <div class="row" :class="{ dirty, stacked: stacked }">
     <div class="text">
-      <div class="label">
-        {{ item.label }}
-        <v-chip v-if="advanced" size="x-small" variant="tonal" color="warning" class="tag">
-          高级
-        </v-chip>
-      </div>
+      <div class="label">{{ item.label }}</div>
       <p v-if="item.description" class="desc">{{ item.description }}</p>
     </div>
     <div class="control" :class="{ full: stacked }">
@@ -56,7 +51,6 @@ const dirty = computed(() => settings.isDirty(props.item.key))
 const atDefault = computed(
   () => JSON.stringify(settings.get(props.item.key)) === JSON.stringify(props.item.default),
 )
-const advanced = computed(() => (props.item.tags || []).includes('advanced'))
 // 快捷键、多行名单与预览这类需要横向空间的控件占整行，标题放在上方；其余保持一行。
 const stacked = computed(
   () =>
@@ -96,9 +90,6 @@ const stacked = computed(
   gap: 6px;
   font-size: 0.84rem;
   font-weight: 500;
-}
-.tag {
-  height: 18px;
 }
 .desc {
   margin: 3px 0 0;

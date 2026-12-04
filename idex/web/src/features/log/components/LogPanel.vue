@@ -357,7 +357,6 @@ import { computed, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 
 import { useTheme } from 'vuetify'
-import { useStoredChoice } from '@bash-scripts/web-shared'
 import { EmptyState } from '@bash-scripts/web-shared/layouts'
 import { buildGraph, DOT_Y } from '../lib/gitGraph'
 import { SplitHandle } from '@bash-scripts/web-shared/layouts'
