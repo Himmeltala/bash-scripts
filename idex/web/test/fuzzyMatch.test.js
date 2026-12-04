@@ -8,7 +8,12 @@
  */
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { filterPaths, fuzzyScore } from '../src/features/browse/lib/fuzzyMatch.js'
+import {
+  filterPaths,
+  filterPrepared,
+  fuzzyScore,
+  preparePaths,
+} from '../src/features/browse/lib/fuzzyMatch.js'
 
 test('按顺序命中才算，没命中返回 -1', () => {
   assert.equal(fuzzyScore('ab', 'a/b.js') >= 0, true)
@@ -27,4 +32,11 @@ test('过滤后按分数与路径排，限制条数', () => {
   assert.deepEqual(hits, ['app/main.js', 'src/app.js', 'deep/app/x.js'])
   assert.equal(filterPaths(paths, 'zzz').length, 0)
   assert.equal(filterPaths(paths, '', 2).length, 2)
+})
+
+test('预处理后空查询按最近打开排，再补其余文件', () => {
+  const items = preparePaths(['a.md', 'b.md', 'c.md'])
+  assert.deepEqual(filterPrepared(items, '', 4, ['c.md']), ['c.md', 'a.md', 'b.md'])
+  assert.deepEqual(filterPrepared(items, 'B'), ['b.md'])
+  assert.deepEqual(filterPrepared(items, '', 1, ['c.md']), ['c.md'])
 })

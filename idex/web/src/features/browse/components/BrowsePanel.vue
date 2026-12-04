@@ -813,7 +813,8 @@ import { useBrowseEditors } from '../composables/useBrowseEditors'
 import { useBrowseFiles } from '../composables/useBrowseFiles'
 import { tabOf, updateTab } from '../lib/browseTabs'
 import { saveSession, sessionOf } from '../lib/browseSessions'
-import { filterPaths } from '../lib/fuzzyMatch'
+import { filterPrepared, preparePaths } from '../lib/fuzzyMatch'
+import { recentPaths, rememberPath } from '../lib/browseRecent'
 import { toast } from '../../../utils/notice'
 import { dirName } from '../../../utils/format'
 import { diffMarks, hunkOriginal, parseDiffHunks } from '../../editor/core/diffLines'
@@ -1042,7 +1043,17 @@ watch(
   }
 )
 
-const quickAsk = reactive({ on: false, loading: false, error: '', files: [], filter: '', loaded: false })
+const quickAsk = reactive({
+  on: false,
+  loading: false,
+  error: '',
+  prepared: [],
+  filter: '',
+  loaded: false,
+  loadedAt: 0,
+})
+// 最近打开的文件排在空查询前面；面板这边只读一次，换文件时更新。
+const quickRecent = ref(recentPaths(props.ws.id))
 const lineAsk = reactive({ on: false, value: '', error: '' })
 // 诊断：当前文件的错误与警告，行号前的圆点与问题列表都用这份。
 const {
@@ -1067,7 +1078,16 @@ const {
   },
 })
 
-const quickRows = computed(() => filterPaths(quickAsk.files, quickAsk.filter))
+const quickRows = computed(() =>
+  filterPrepared(quickAsk.prepared, quickAsk.filter, 100, quickRecent.value),
+)
+
+// 打开过的文件记进本机的最近清单，下次空查询先列它们。
+watch(activePath, (path) => {
+  if (!path) return
+  rememberPath(props.ws.id, path)
+  quickRecent.value = recentPaths(props.ws.id)
+})
 
 // 右键菜单的位置、词与来源文件行列。
 const symMenu = reactive({ on: false, x: 0, y: 0, path: '', line: 0, character: 0, word: '', items: [] })
@@ -1604,16 +1624,22 @@ watch(
   { immediate: true },
 )
 
+// 清单缓存半分钟：新加的文件重新打开面板能刷出来，连续打开不重复请求。
+const QUICK_FILES_TTL = 30000
+
 async function openQuickOpen() {
   Object.assign(quickAsk, { on: true, filter: '', error: '' })
-  if (quickAsk.loaded) return
-  quickAsk.loading = true
+  quickRecent.value = recentPaths(props.ws.id)
+  if (quickAsk.loaded && Date.now() - quickAsk.loadedAt < QUICK_FILES_TTL) return
+  // 已有旧清单时后台刷新，面板先按旧清单出结果。
+  quickAsk.loading = !quickAsk.loaded
   try {
     const data = await api.files(props.ws.id)
-    quickAsk.files = data.files || []
+    quickAsk.prepared = preparePaths(data.files || [])
     quickAsk.loaded = true
+    quickAsk.loadedAt = Date.now()
   } catch (err) {
-    quickAsk.error = err.message
+    if (!quickAsk.loaded) quickAsk.error = err.message
   } finally {
     quickAsk.loading = false
   }
