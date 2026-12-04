@@ -156,11 +156,18 @@ const navGroups = computed(() =>
   })),
 )
 
+// 只读诊断分类不在设置登记表里，切换其中的开关会让 navGroups 重算，别把当前分类顶回第一项。
+const diagnosticIds = new Set(DIAGNOSTIC_SECTIONS.map((item) => item.id))
+
 watch(
   navGroups,
   (groups) => {
     if (!activeGroup.value && groups.length) activeGroup.value = groups[0].title
-    if (activeGroup.value && !groups.some((g) => g.title === activeGroup.value)) {
+    if (
+      activeGroup.value &&
+      !diagnosticIds.has(activeGroup.value) &&
+      !groups.some((g) => g.title === activeGroup.value)
+    ) {
       activeGroup.value = groups[0]?.title || ''
     }
   },
