@@ -40,6 +40,7 @@ from vcs_query import (
 )
 from vcs_summary import changes_payload
 from vcs_hunks import find_hunk, reverse_patch
+from vcs_ops import git_discard, svn_discard
 
 
 class VcsRoutes:
@@ -148,6 +149,24 @@ class VcsRoutes:
             rc, _, err = git(git_unstage_args(root, paths), cwd=root)
             if rc != 0:
                 raise ApiError(400, err or "git restore 失败")
+            return {"workspace": ws, **changes_payload(ws)}
+        finally:
+            lock.release()
+
+    def _discard(self, body):
+        """放弃单个文件的未提交改动：Git 还原索引与工作区，SVN 还原；未纳管的删除。"""
+        ws = self._index_ws(body)
+        vcs = ws.get("vcs")
+        if vcs not in ("git", "svn"):
+            raise ApiError(400, "这个工作区没有版本控制")
+        root = ws["root"]
+        paths = clean_paths(root, body.get("paths") or [])
+        lock = self._index_lock(ws)
+        try:
+            if vcs == "git":
+                git_discard(root, paths)
+            else:
+                svn_discard(root, paths)
             return {"workspace": ws, **changes_payload(ws)}
         finally:
             lock.release()

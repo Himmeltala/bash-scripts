@@ -8,7 +8,13 @@
  */
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { groupsFor, keyOf, rowActionOf, scopeOf } from '../src/features/changes/lib/changesView.js'
+import {
+  groupsFor,
+  keyOf,
+  menuOf,
+  rowActionOf,
+  scopeOf,
+} from '../src/features/changes/lib/changesView.js'
 
 test('Git 三组，SVN 只有更改一组', () => {
   assert.deepEqual(
@@ -42,4 +48,33 @@ test('SVN 按文件状态给纳入与撤回纳入', () => {
     '取消纳入版本控制，文件留在工作副本里'
   )
   assert.equal(rowActionOf('unstaged', { item: 'modified' }, false), null)
+})
+
+test('右键菜单带上打开、暂存、放弃与复制，冲突不给放弃', () => {
+  const actions = (items) => items.filter((item) => !item.sep).map((item) => item.action)
+  assert.deepEqual(actions(menuOf('unstaged', { item: 'modified' }, true)), [
+    'open',
+    'diff',
+    'stage',
+    'discard',
+    'copy-path',
+    'copy-abs',
+  ])
+  assert.deepEqual(actions(menuOf('staged', { item: 'modified' }, true)), [
+    'open',
+    'diff',
+    'unstage',
+    'discard',
+    'copy-path',
+    'copy-abs',
+  ])
+  const conflict = menuOf('conflicts', { item: 'conflicted' }, true)
+  assert.equal(conflict.find((item) => item.action === 'discard').disabled, true)
+  assert.deepEqual(actions(menuOf('unstaged', { item: 'modified' }, false)), [
+    'open',
+    'diff',
+    'discard',
+    'copy-path',
+    'copy-abs',
+  ])
 })

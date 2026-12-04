@@ -58,7 +58,7 @@ const texts = {
   addTitle: '添加工作副本',
   addTip: '选 SVN 工作副本、Git 仓库或普通目录；普通目录只能浏览和编辑文件。',
   addLabel: '工作副本目录',
-  addPlaceholder: '~/pros/svn/省/项目/前端/仓库名',
+  addPlaceholder: '输入目录路径，如 ~/project 或 ~/.config/tool',
   removeTitle: '移出列表',
   removeText: '只是不在这里显示，工作副本本身不动，也不会跑任何修改版本库或工作副本的命令。',
 }

@@ -345,6 +345,31 @@ class SvnWorkspace(unittest.TestCase):
             finally:
                 self.call("/forget", {"ws": wid})
 
+    def test_api_discard_reverts_and_deletes(self):
+        # 单独一份工作副本：已纳管的改回版本库内容，未纳管的从磁盘删掉。
+        with tempfile.TemporaryDirectory(prefix="idex-svn-discard-") as tmp:
+            base = Path(tmp)
+            repo = base / "repo"
+            wc = base / "wc"
+            run(["svnadmin", "create", str(repo)])
+            run(["svn", "checkout", "-q", "file://" + str(repo), str(wc)])
+            (wc / "a.txt").write_text("base\n", "utf-8")
+            run(["svn", "add", "-q", "a.txt"], cwd=wc)
+            run(["svn", "commit", "-q", "-m", "first", "."], cwd=wc)
+            (wc / "a.txt").write_text("changed\n", "utf-8")
+            (wc / "new.txt").write_text("new\n", "utf-8")
+            status, data = self.call("/workspaces", {"root": str(wc)})
+            self.assertEqual(status, 200, data)
+            wid = data["workspace"]["id"]
+            try:
+                status, data = self.call("/discard", {"ws": wid, "paths": ["a.txt", "new.txt"]})
+                self.assertEqual(status, 200, data)
+                self.assertEqual((wc / "a.txt").read_text("utf-8"), "base\n")
+                self.assertFalse((wc / "new.txt").exists())
+                self.assertEqual(data["files"], [])
+            finally:
+                self.call("/forget", {"ws": wid})
+
     def test_api_accepts_plain_dir(self):
         # 仓库之外的临时目录既不在 SVN 里，也不在 Git 里，按普通目录收下，只给资源管理器页签。
         with tempfile.TemporaryDirectory() as tmp:

@@ -73,6 +73,9 @@
               @click="
                 row.kind === 'dir' ? toggleDir(group.key, row.path) : pick(row.file, group.key)
               "
+              @contextmenu.prevent.stop="
+                row.kind === 'dir' ? null : openChangeMenu(row.file, group.key, $event)
+              "
             >
               <template v-if="row.kind === 'dir'">
                 <v-icon size="16" class="chev">
@@ -225,6 +228,34 @@
       </section>
     </div>
 
+    <ContextMenu
+      v-model="changeMenu.on"
+      :x="changeMenu.x"
+      :y="changeMenu.y"
+      :items="changeMenuItems"
+      @select="runChangeMenu"
+    />
+
+    <FloatingDialog
+      v-model="discardAsk.on"
+      :initial-width="440"
+      :initial-height="240"
+      :min-width="360"
+      :min-height="200"
+      persistent
+    >
+      <template #title>放弃更改</template>
+      <p class="ask-path mono">{{ discardAsk.entry && discardAsk.entry.file.path }}</p>
+      已纳入版本控制的文件还原成版本库里的样子，未纳管的文件从磁盘删除。这一步不能撤销。
+      <template #actions>
+        <v-btn variant="text" @click="discardAsk.on = false">取消</v-btn>
+        <v-spacer />
+        <v-btn variant="flat" color="error" :loading="acting === discardKey" @click="confirmDiscard">
+          放弃更改
+        </v-btn>
+      </template>
+    </FloatingDialog>
+
     <FloatingDialog
       v-model="asking"
       :initial-width="420"
@@ -256,13 +287,13 @@ import { useDiagnostics } from '../../editor/composables/useDiagnostics'
 import { EmptyState } from '@bash-scripts/web-shared/layouts'
 import { api } from '../../../utils/api'
 import { SplitHandle } from '@bash-scripts/web-shared/layouts'
-import { FloatingDialog } from '@bash-scripts/web-shared/feedbacks'
-import { fileIcon } from '@bash-scripts/web-shared'
+import { ContextMenu, FloatingDialog } from '@bash-scripts/web-shared/feedbacks'
+import { copyText, fileIcon } from '@bash-scripts/web-shared'
 import { extensionHost } from '../../extensions/index.js'
 import { iconResolver } from '../../extensions/lib/fileIcons.js'
 import { useExtensionsStore } from '../../../stores/extensions'
 import { baseName, dirName, statusOf } from '../../../utils/format'
-import { groupsFor, keyOf, rowActionOf, scopeOf } from '../lib/changesView'
+import { groupsFor, keyOf, menuOf, rowActionOf, scopeOf } from '../lib/changesView'
 import SyncBar from '../../sync/components/SyncBar.vue'
 import { useLeaveGuard } from '../composables/useLeaveGuard'
 import { isDeferred } from '../../../utils/deferred'
@@ -300,6 +331,10 @@ const editState = ref({ editable: false, baseText: '', reason: '' })
 const dirty = ref(false)
 const saving = ref(false)
 const saveError = ref('')
+// 文件行右键菜单与放弃改动的确认；菜单记住自己是哪一行弹出来的。
+const changeMenu = reactive({ on: false, x: 0, y: 0 })
+const changeMenuEntry = ref(null)
+const discardAsk = reactive({ on: false, entry: null })
 let pendingRefresh = false
 let pickSeq = 0
 
@@ -566,6 +601,68 @@ function rowCall(key, file) {
 async function actRow(key, file) {
   const call = rowCall(key, file)
   await runAction(rowKey(key, file), () => call(props.ws.id, [file.path]))
+}
+
+const changeMenuItems = computed(() =>
+  changeMenuEntry.value
+    ? menuOf(changeMenuEntry.value.group, changeMenuEntry.value.file, isGit.value)
+    : [],
+)
+const discardKey = computed(() =>
+  discardAsk.entry ? rowKey(discardAsk.entry.group, discardAsk.entry.file) : '',
+)
+
+function openChangeMenu(file, group, event) {
+  changeMenuEntry.value = { group, file }
+  Object.assign(changeMenu, {
+    on: true,
+    x: Math.max(0, Math.min(event.clientX, window.innerWidth - 220)),
+    y: Math.max(0, Math.min(event.clientY, window.innerHeight - 280)),
+  })
+}
+
+async function copyPath(text) {
+  if (!(await copyText(text))) toast('复制失败', 'warning')
+}
+
+// 菜单动作只作用于右键点中的那一行，不改当前选中的文件。
+function runChangeMenu(action) {
+  const entry = changeMenuEntry.value
+  if (!entry) return
+  const { file, group } = entry
+  if (action === 'open') {
+    openInBrowse({ path: file.path })
+    return
+  }
+  if (action === 'diff') {
+    pick(file, group)
+    return
+  }
+  if (action === 'copy-path') {
+    copyPath(file.path)
+    return
+  }
+  if (action === 'copy-abs') {
+    copyPath(`${String(props.ws.root || '').replace(/\/+$/, '')}/${file.path}`)
+    return
+  }
+  if (action === 'discard') {
+    discardAsk.entry = entry
+    discardAsk.on = true
+    return
+  }
+  if (action === 'stage' || action === 'unstage' || action === 'add' || action === 'unadd') {
+    actRow(group, file)
+  }
+}
+
+async function confirmDiscard() {
+  const entry = discardAsk.entry
+  discardAsk.on = false
+  if (!entry) return
+  await runAction(rowKey(entry.group, entry.file), () =>
+    api.discard(props.ws.id, [entry.file.path]),
+  )
 }
 
 // 写接口返回的就是变更清单，直接换掉页面上的这份，不再多取一遍。
@@ -1014,5 +1111,10 @@ defineExpose({ load })
   font-size: 0.74rem;
   white-space: pre-wrap;
   pointer-events: none;
+}
+.ask-path {
+  margin: 0 0 8px;
+  word-break: break-all;
+  font-size: 0.8rem;
 }
 </style>

@@ -34,6 +34,7 @@ import { languageExtension } from '../core/languageExtension.js'
 import { jumpHintExtension } from '../core/jumpHint.js'
 import { editorThemeExtensions, minimapHighlight } from '../core/themes.js'
 import { mergeViewOptions, unifiedOptions } from '../core/mergeDiff.js'
+import { textDiffMarks } from '../core/diffLines.js'
 import {
   completionAnchor,
   completionOptions,
@@ -298,6 +299,8 @@ function minimapOn() {
 
 function minimapOptions() {
   return {
+    // 右侧工作副本与左侧原版本的行级差异，代码地图左侧画成色条。
+    marks: () => textDiffMarks(props.original, currentText()),
     highlight: minimapHighlight(props.theme),
     width: props.minimapWidth,
     textOpacity: props.minimapTextOpacity,

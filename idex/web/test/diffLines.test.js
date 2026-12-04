@@ -8,7 +8,12 @@
  */
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { diffMarks, hunkOriginal, parseDiffHunks } from '../src/features/editor/core/diffLines.js'
+import {
+  diffMarks,
+  hunkOriginal,
+  parseDiffHunks,
+  textDiffMarks,
+} from '../src/features/editor/core/diffLines.js'
 
 const DIFF = [
   'diff --git a/a.txt b/a.txt',
@@ -44,6 +49,15 @@ test('新增、修改、删除分别落在新文件行号上', () => {
   assert.deepEqual(marks[10], { kind: 'add', hunk: 1 })
   assert.deepEqual(marks[21], { kind: 'delete', hunk: 2 })
   assert.equal(marks[1], undefined)
+})
+
+test('两份文本比出的标记按右侧行号', () => {
+  assert.deepEqual(textDiffMarks('a\nb\n', 'a\nc\nd\n'), {
+    2: { kind: 'modify' },
+    3: { kind: 'modify' },
+  })
+  assert.deepEqual(textDiffMarks('', 'x\n'), { 1: { kind: 'add' } })
+  assert.deepEqual(textDiffMarks('gone\n', ''), { 1: { kind: 'delete' } })
 })
 
 test('原文去掉加号行', () => {

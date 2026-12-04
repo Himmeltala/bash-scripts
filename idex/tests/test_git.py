@@ -1033,6 +1033,28 @@ class GitIndexOps(unittest.TestCase):
         self.assertEqual(code, 200, data)
         self.assertEqual(data["text"], "new\n")
 
+    def test_discard_restores_tracked_and_deletes_untracked(self):
+        (self.repo / "tracked.txt").write_text("changed\n", "utf-8")
+        code, _ = self.call("/discard", {"ws": self.ws, "paths": ["tracked.txt"]})
+        self.assertEqual(code, 200)
+        self.assertEqual((self.repo / "tracked.txt").read_text("utf-8"), "base\n")
+
+        code, _ = self.call("/discard", {"ws": self.ws, "paths": ["sub/new.txt"]})
+        self.assertEqual(code, 200)
+        self.assertFalse((self.repo / "sub" / "new.txt").exists())
+
+    def test_discard_staged_new_file_removes_it(self):
+        run(["git", "add", "sub/new.txt"], cwd=self.repo)
+        code, data = self.call("/discard", {"ws": self.ws, "paths": ["sub/new.txt"]})
+        self.assertEqual(code, 200)
+        self.assertFalse((self.repo / "sub" / "new.txt").exists())
+        self.assertNotIn("sub/new.txt", [f["path"] for f in data["files"]])
+
+    def test_discard_rejects_conflicted_path(self):
+        make_conflict(self.repo)
+        code, data = self.call("/discard", {"ws": self.ws, "paths": ["a.txt"]})
+        self.assertEqual(code, 409, data)
+
     def test_unstage_rename_restores_both_ends(self):
         run(["git", "mv", "tracked.txt", "moved.txt"], cwd=self.repo)
         code, _ = self.call("/unstage", {"ws": self.ws, "paths": ["moved.txt"]})

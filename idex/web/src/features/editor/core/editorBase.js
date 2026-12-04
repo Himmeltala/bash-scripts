@@ -118,7 +118,8 @@ const minimapTheme = EditorView.theme({
 class MinimapView {
   constructor(view, options) {
     this.view = view
-    this.marks = options.marks || {}
+    // 行标记可以是现算的函数：差异比创建编辑器晚到时也能按最新内容取。
+    this.marksOf = typeof options.marks === 'function' ? options.marks : () => options.marks || {}
     this.highlighter = options.syntax === false ? null : highlighterOf(options.highlight)
     this.row = Number(options.row) > 0 ? Number(options.row) : MINIMAP_ROW
     this.textAlpha = Math.max(0, Math.min(1, Number(options.textOpacity ?? 100) / 100))
@@ -205,7 +206,7 @@ class MinimapView {
     if (this.highlighter && doc.length <= MINIMAP_COLOR_LIMIT) {
       this.drawSyntax(ctx, doc, rowHeight, colWidth)
     }
-    const colors = diffGutters(this.marks)[0] || {}
+    const colors = diffGutters(this.marksOf())[0] || {}
     for (const [line, color] of Object.entries(colors)) {
       const number = Number(line)
       if (number > doc.lines) continue

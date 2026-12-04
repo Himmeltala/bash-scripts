@@ -8,6 +8,8 @@
  */
 // 统一差异按行拆开：给编辑器标出新增、修改、删除的行，点击时能拿出原内容。
 
+import { diff } from '@codemirror/merge'
+
 const HEADER = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/
 
 export function parseDiffHunks(text) {
@@ -65,6 +67,38 @@ export function diffMarks(hunks) {
       marks[at] = { kind: 'delete', hunk: index }
     }
   })
+  return marks
+}
+
+// 两份文本直接比出的行标记，按右边那份的行号算；差异编辑器的代码地图用。
+export function textDiffMarks(original, modified) {
+  const text = String(modified ?? '')
+  const starts = [0]
+  for (let i = 0; i < text.length; i += 1) {
+    if (text[i] === '\n') starts.push(i + 1)
+  }
+  const lineOf = (offset) => {
+    let low = 0
+    let high = starts.length - 1
+    while (low < high) {
+      const mid = (low + high + 1) >> 1
+      if (starts[mid] <= offset) low = mid
+      else high = mid - 1
+    }
+    return low + 1
+  }
+  const marks = {}
+  for (const change of diff(String(original ?? ''), text)) {
+    if (change.fromB === change.toB) {
+      const at = Math.min(change.fromB, Math.max(0, text.length - 1))
+      marks[lineOf(at)] = { kind: 'delete' }
+      continue
+    }
+    const kind = change.toA > change.fromA ? 'modify' : 'add'
+    const start = lineOf(change.fromB)
+    const end = lineOf(Math.max(change.fromB, change.toB - 1))
+    for (let line = start; line <= end; line += 1) marks[line] = { kind }
+  }
   return marks
 }
 

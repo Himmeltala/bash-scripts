@@ -1029,7 +1029,7 @@ const editorViewProps = computed(() => ({
 }))
 
 // 打开文件、换工作区时取一次尚未提交的差异，给编辑器画行级标记。
-// 各文件的 Git 行级标记，按路径分开存；换页签时编辑器各取各的。
+// 各文件的行级标记，按路径分开存；换页签时编辑器各取各的。
 const diffCache = ref({})
 let diffSeq = 0
 
@@ -1091,7 +1091,8 @@ const tabMenu = reactive({ on: false, x: 0, y: 0, path: '' })
 const diffMenu = reactive({ on: false, x: 0, y: 0, path: '', hunk: null, original: '', busy: false })
 async function loadDiff(path = activePath.value) {
   if (!path) return
-  if (props.ws.vcs !== 'git') {
+  // 普通目录没有版本可对；Git 与 SVN 都取工作副本未提交的差异。
+  if (props.ws.vcs === 'none') {
     diffCache.value = { ...diffCache.value, [path]: null }
     return
   }

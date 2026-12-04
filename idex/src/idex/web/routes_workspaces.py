@@ -29,8 +29,6 @@ def list_dirs(raw):
             for entry in it:
                 if not entry.is_dir(follow_symlinks=False):
                     continue
-                if entry.name.startswith("."):
-                    continue
                 entries.append({"name": entry.name, "path": entry.path})
     except OSError as exc:
         raise ApiError(403, "读不了目录：%s" % exc)

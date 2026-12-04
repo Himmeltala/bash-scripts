@@ -370,6 +370,7 @@ WRITE_ROUTES = {
     "restore-hunk": lambda h, m, q, b: h._restore_hunk(b),
     "svn-add": lambda h, m, q, b: h._svn_add(b),
     "svn-unadd": lambda h, m, q, b: h._svn_unadd(b),
+    "discard": lambda h, m, q, b: h._discard(b),
     "operations": lambda h, m, q, b: h._start_operation(b),
     "logs": lambda h, m, q, b: h._logs_add(b),
     "logs/clear": lambda h, m, q, b: h._logs_clear(b),

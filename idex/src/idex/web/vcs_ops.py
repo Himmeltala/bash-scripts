@@ -7,6 +7,7 @@
 
 import os
 import shlex
+import shutil
 import subprocess
 
 from web import ApiError
@@ -24,6 +25,7 @@ from vcs_query import (
     git_upstream,
     parse_git_status,
     parse_status,
+    svn_status_state,
 )
 
 
@@ -88,6 +90,79 @@ def svn_commit_args(root, message, paths):
 
 def svn_commit(root, message, paths):
     return svn_op(root, svn_commit_args(root, message, paths), "commit")
+
+
+def _remove_local(root, rel):
+    """删掉工作副本里的一个文件或目录；放弃未纳管的改动就是删掉它。"""
+    target = os.path.join(root, rel)
+    if not os.path.lexists(target):
+        return
+    try:
+        if os.path.islink(target) or not os.path.isdir(target):
+            os.remove(target)
+        else:
+            shutil.rmtree(target)
+    except OSError as exc:
+        raise ApiError(403, "删不了：%s" % exc)
+
+
+def svn_discard(root, paths):
+    """把选中的路径还原成版本库里的样子；未纳管的直接删掉。"""
+    state = svn_status_state(root)
+    revert = []
+    for rel in paths:
+        item = state.get(rel)
+        if item is None:
+            continue
+        if item == "unversioned":
+            _remove_local(root, rel)
+        else:
+            revert.append(rel)
+    if revert:
+        rc, _, err = svn(["revert", "--depth", "infinity", "--", *revert], cwd=root)
+        if rc != 0:
+            raise ApiError(400, err or "svn revert 失败")
+
+
+def git_discard(root, paths):
+    """把选中的路径还原成 HEAD：索引与工作区的改动一起丢，未纳管的直接删掉。"""
+    rc, out, err = git(["status", "--porcelain", "-z", "-uall", "--", *paths], cwd=root)
+    if rc != 0:
+        raise ApiError(400, err or "git status 失败")
+    files, _ = parse_git_status(out, git_prefix(root))
+    entries = {entry["path"]: entry for entry in files}
+    pending = [entries[rel] for rel in paths if rel in entries]
+    for entry in pending:
+        if entry["item"] == "conflicted":
+            raise ApiError(409, "有冲突的路径不能直接放弃：%s" % entry["path"])
+    has_head, _ = git_head(root)
+    for entry in pending:
+        rel = entry["path"]
+        orig = entry.get("orig", "")
+        if entry["item"] == "unversioned":
+            _remove_local(root, rel)
+            continue
+        if entry["item"] == "added":
+            # 新加的文件撤出索引后工作区里就多出一个未纳管文件，放弃得连它一起删。
+            rc, _, err = git(["rm", "-f", "--cached", "--", rel], cwd=root)
+            if rc != 0:
+                raise ApiError(400, err or "git rm 失败")
+            _remove_local(root, rel)
+            continue
+        if orig:
+            # 改名、复制：索引还原到 HEAD，再把原路径还原出来、删掉新路径。
+            rc, _, err = git(["reset", "-q", "HEAD", "--", rel, orig], cwd=root)
+            if rc != 0:
+                raise ApiError(400, err or "git reset 失败")
+            git(["checkout", "HEAD", "--", orig], cwd=root)
+            _remove_local(root, rel)
+            continue
+        if has_head:
+            rc, _, err = git(["restore", "--staged", "--worktree", "--", rel], cwd=root)
+        else:
+            rc, _, err = git(["rm", "-r", "--cached", "--", rel], cwd=root)
+        if rc != 0:
+            raise ApiError(400, err or "git restore 失败")
 
 
 def git_op(root, args, label):
