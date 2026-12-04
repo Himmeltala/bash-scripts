@@ -74,6 +74,8 @@ export interface LanguageHandler {
   server?: string | null
   label?: (path: string) => string
   cmLanguage?: (path: string) => string
+  /** 返回 CodeMirror 语言扩展；给了就不再走 cmLanguage 的内置映射。 */
+  grammar?: (path: string) => unknown
   formatOptions?: (path: string) => { tabSize?: number; insertSpaces?: boolean }
 }
 

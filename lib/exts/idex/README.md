@@ -26,6 +26,14 @@ lib/exts/idex/
 
 `id` 全局唯一，重复的会被跳过。`README.md` 缺失时扩展面板会把它列为问题。
 
+## 安装与卸载
+
+- 所有插件在构建期收编，`install.sh` 会给每个 `*-ext` 装依赖并打包；`_template` 不参与。
+- 安装状态只存本机 `idex.extensions.installed`，未记录时按 `defaultEnabled`。
+- 「安装」「卸载」只是启停：不下载代码、不增删依赖、不删插件目录；停用后不接贡献点、不 `activate`，后端也不注册。
+- 设置值保留在本机，重装后恢复。
+- 当前不支持运行时从外部安装插件。
+
 ## 贡献点
 
 贡献点写在 `contributes` 里，idex 对应位置按名字取。当前有人认领的：
@@ -53,10 +61,10 @@ lib/exts/idex/
 
 ```python
 extension = {
-    "id": "languages",
+    "id": "demo",
     "apiVersion": 2,
     "contributes": {
-        "lsp.servers": {"typescript": {...}},          # 语言服务器定义
+        "lsp.servers": {"demo": {...}},                # 语言服务器定义
         "routes.read": {"demo/status": handler},       # GET 路由
         "routes.write": {"demo/action": handler},      # POST 路由
         "preview.converters": {"docx": convert},       # 文件预览转换
@@ -78,5 +86,5 @@ extension = {
 - `settings.server` 把设置分类绑到一个服务器 id，分类自动带五项标准设置：`enabled`、`command`、`args`、`options`、`env`；类型与默认值固定，插件声明同键只改文案。
 - 这五项作用于该扩展贡献的所有 `lsp.servers`：停用、替换可执行文件、追加参数、合并 `initializationOptions`、加进程环境变量。编辑器据此关掉已停用服务器的补全与诊断入口。
 - `renderer: 'textarea'` 让设置项用多行输入，适合 JSON 与环境变量。
-- `activate(context)` 可选，返回的函数在卸载或重载前调用；只有已安装的扩展会启动。
+- `activate(context)` 可选，返回的函数在卸载或重载前调用；安装清单同步后只有已安装的扩展保持启动。
 - 扩展拿到的上下文里有 `settings` 与 `services`（发提示、按行打开文件等），不直接依赖 idex 组件。

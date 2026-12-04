@@ -10,7 +10,8 @@
 
 ## 贡献点
 
-`editor.themes`：每项是 `{ id, title, palette }`。
+- 前端 `editor.themes`：每项是 `{ id, title, palette }`。
+- 后端 `settings.choices`：把四套配色的 id 与名称加到「代码配色」下拉。
 
 调色板字段：`dark`、`bg`、`fg`、`gutterBg`、`gutterFg`、`border`、`selection`、`activeLine`、`activeGutter`、`keyword`、`string`、`number`、`comment`、`function`、`variable`、`type`、`operator`、`link`、`heading`、`invalid`。
 

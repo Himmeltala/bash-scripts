@@ -8,22 +8,22 @@
 -->
 <template>
   <div class="pdf-pane">
-    <LoadingState v-if="state === 'loading'" hint="正在转换并解析文档…" />
+    <div v-if="state === 'loading'" class="pdf-state">
+      <v-progress-circular indeterminate :size="36" :width="3" color="primary" />
+      <p class="pdf-state-hint">正在转换并解析文档…</p>
+    </div>
 
-    <EmptyState
-      v-else-if="state === 'error'"
-      icon="mdi-alert-circle-outline"
-      :icon-size="40"
-      :path="path"
-      :hint="error || '无法预览这个文档。'"
-    >
-      <template #actions>
+    <div v-else-if="state === 'error'" class="pdf-state">
+      <v-icon size="40" color="on-surface-variant">mdi-alert-circle-outline</v-icon>
+      <div v-if="path" class="pdf-state-path" :title="path">{{ path }}</div>
+      <p class="pdf-state-hint">{{ error || '无法预览这个文档。' }}</p>
+      <div class="pdf-state-actions">
         <v-btn variant="text" prepend-icon="mdi-refresh" @click="load">重试</v-btn>
         <v-btn color="primary" variant="flat" prepend-icon="mdi-download" :href="url" download>
           下载文件
         </v-btn>
-      </template>
-    </EmptyState>
+      </div>
+    </div>
 
     <template v-else>
       <div class="pdf-bar">
@@ -58,7 +58,6 @@
 
 <script setup>
 import { nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
-import { EmptyState, LoadingState } from '@bash-scripts/web-shared/layouts'
 
 const props = defineProps({
   url: { type: String, required: true },
@@ -304,6 +303,33 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   overflow: hidden;
+}
+.pdf-state {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 24px;
+  text-align: center;
+}
+.pdf-state-path {
+  max-width: 40rem;
+  font-family: var(--bash-font-mono, monospace);
+  font-size: 0.84rem;
+  word-break: break-all;
+}
+.pdf-state-hint {
+  margin: 0 0 12px;
+  max-width: 460px;
+  color: rgb(var(--v-theme-on-surface-variant));
+  font-size: 0.84rem;
+}
+.pdf-state-actions {
+  display: flex;
+  gap: 8px;
 }
 .pdf-bar {
   flex: 0 0 auto;

@@ -19,6 +19,7 @@
 
 - PDF 渲染用 pdfjs-dist，按页懒渲染。
 - 组件与图片格式由本扩展维护，idex 只负责把地址传进来。
+- 不引用 idex 或 `lib/web-shared` 的源码；除宿主提供的 Vue/Vuetify 运行环境外，只依赖 `pdfjs-dist`。
 
 ## 权限
 

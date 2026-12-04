@@ -25,7 +25,7 @@
 
 <script setup>
 import { computed, ref } from 'vue'
-import { formatBytes } from '@bash-scripts/web-shared/format'
+import { formatBytes } from './format.js'
 import { extensionOf } from './previewTypes.js'
 
 const props = defineProps({
