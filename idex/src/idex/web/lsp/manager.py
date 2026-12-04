@@ -5,6 +5,7 @@
 # @FilePath: \idex\src\idex\web\lsp\manager.py
 # @Description: 按（工作区, 语言）管理语言服务器：懒启动、空闲回收、五种操作与重命名。
 
+import json
 import os
 import shutil
 import threading
@@ -25,6 +26,17 @@ from .session import LspServer, _Instance, stop_instance
 from .vue import TsslsBridge, merge_diagnostics, vue_block
 
 
+def _merge_options(base: dict, extra: dict) -> dict:
+    """初始化选项按层合并，扩展只写要改的键。"""
+    merged = dict(base)
+    for name, value in extra.items():
+        if isinstance(value, dict) and isinstance(merged.get(name), dict):
+            merged[name] = _merge_options(merged[name], value)
+        else:
+            merged[name] = value
+    return merged
+
+
 class LspManager:
 
     def __init__(
@@ -35,9 +47,8 @@ class LspManager:
         rename_warm=1.0,
         bridge_command=None,
     ):
-        override = commands or {}
         self.commands = {
-            key: tuple(override.get(key) or entry["command"]) for key, entry in SERVERS.items()
+            key: tuple(value) for key, value in (commands or {}).items() if value
         }
         self.idle = idle
         self.max_per_ws = max_per_ws
@@ -51,13 +62,18 @@ class LspManager:
         self.stopped = False
         threading.Thread(target=self._reap, daemon=True).start()
 
+    def _command(self, key):
+        """当前命令：测试可以按服务器 id 覆盖，其余取扩展登记的定义。"""
+        override = self.commands.get(key)
+        return tuple(override or SERVERS[key]["command"])
+
     def status(self):
         rows = []
         for key, entry in SERVERS.items():
-            command = self.commands[key]
+            command = self._command(key)
             if entry.get("uses_bridge"):
                 # Vue 除了自己那个语言服务器，还要起带插件的那份 tsserver。
-                script = self.commands.get("typescript")
+                script = self._command("typescript") if "typescript" in SERVERS else ()
                 available = (
                     bool(script)
                     and self._bridge_ready()
@@ -221,7 +237,7 @@ class LspManager:
         if not key:
             raise LspUnavailable("这种文件没有语言服务器：%s" % path)
         entry = SERVERS[key]
-        command = self.commands[key]
+        command = self._command(key)
         if entry.get("uses_bridge"):
             if "typescript" not in SERVERS:
                 raise LspUnavailable("Vue 需要同时启用 JS/TS 语言扩展")
@@ -231,12 +247,27 @@ class LspManager:
             raise LspUnavailable("%s 语言服务器没装：%s" % (entry["title"], entry["hint"]))
         return key
 
+    def _signature(self, key):
+        """命令、初始化选项或环境变量一变，旧实例就不能再用。"""
+        entry = SERVERS[key]
+        return (
+            self._command(key),
+            json.dumps(entry.get("options") or {}, sort_keys=True, default=str),
+            tuple(sorted((entry.get("env") or {}).items())),
+        )
+
     def _instance(self, ws, key, root):
         mark = (ws, key)
+        signature = self._signature(key)
+        if SERVERS[key].get("uses_bridge") and "typescript" in SERVERS:
+            signature = (signature, self._signature("typescript"))
         with self.lock:
             found = self.instances.get(mark)
             if found is not None:
-                return found
+                if found.signature == signature:
+                    return found
+                self.instances.pop(mark, None)
+                threading.Thread(target=stop_instance, args=(found,), daemon=True).start()
             gate = self.starting.get(mark)
             if gate is None:
                 gate = threading.Lock()
@@ -263,19 +294,20 @@ class LspManager:
                 # Vue 语言服务器问的 tsserver 命令也转给它。
                 try:
                     script = LspServer(
-                        list(self.commands["typescript"]),
+                        list(self._command("typescript")),
                         root,
                         "Vue TypeScript",
                         init_timeout=SERVERS["typescript"].get("init_timeout", 30.0),
                         request_timeout=SERVERS["typescript"].get("timeout", 10.0),
                         options=self._vue_script_options(),
+                        env=SERVERS["typescript"].get("env"),
                     )
                 except Exception:
                     with self.lock:
                         self.starting.pop(mark, None)
                     raise
                 bridge = TsslsBridge(script)
-            command = list(self.commands[key])
+            command = list(self._command(key))
             try:
                 server = LspServer(
                     command,
@@ -284,6 +316,7 @@ class LspManager:
                     init_timeout=SERVERS[key].get("init_timeout", 30.0),
                     request_timeout=SERVERS[key].get("timeout", 10.0),
                     options=self._options(key),
+                    env=SERVERS[key].get("env"),
                     bridge=bridge,
                 )
             except Exception:
@@ -292,28 +325,38 @@ class LspManager:
                 with self.lock:
                     self.starting.pop(mark, None)
                 raise
-            instance = _Instance(ws, key, server, bridge, script)
+            instance = _Instance(ws, key, server, bridge, script, signature)
             with self.lock:
                 self.instances[mark] = instance
                 self.starting.pop(mark, None)
             return instance
 
-    def _options(self, key):
-        """JS 服务器要指到一份 typescript：项目里没装时用全局那份。"""
-        if key != "typescript":
-            return {}
-        lib = typescript_lib()
-        return {"tsserver": {"path": lib}} if lib else {}
+    def _options(self, key) -> dict:
+        """先放内置选项，再合并扩展设置里的初始化选项。"""
+        options: dict = {}
+        if key == "typescript":
+            lib = typescript_lib()
+            if lib:
+                options["tsserver"] = {"path": lib}
+        return _merge_options(options, SERVERS[key].get("options") or {})
 
-    def _vue_script_options(self):
+    def _vue_script_options(self) -> dict:
         """Vue 的脚本服务器：同一份 typescript-language-server，加上 Vue 插件。"""
         options = self._options("typescript")
         lib = typescript_lib()
         if lib:
             plugin = os.path.join(os.path.dirname(os.path.dirname(lib)), "@vue", "typescript-plugin")
-            options["plugins"] = [
-                {"name": "@vue/typescript-plugin", "location": plugin, "languages": ["vue"]}
-            ]
+            plugins = options.get("plugins")
+            if not isinstance(plugins, list):
+                plugins = []
+                options["plugins"] = plugins
+            if not any(
+                isinstance(item, dict) and item.get("name") == "@vue/typescript-plugin"
+                for item in plugins
+            ):
+                plugins.append(
+                    {"name": "@vue/typescript-plugin", "location": plugin, "languages": ["vue"]}
+                )
         return options
 
     def _server_for(self, instance, text, line):
@@ -346,6 +389,21 @@ class LspManager:
                         dead.append(item)
             for item in dead:
                 stop_instance(item)
+
+    def prune_servers(self):
+        """扩展停用或卸载后，把不再登记的服务器实例收掉。"""
+        dead = []
+        with self.lock:
+            for mark, item in list(self.instances.items()):
+                gone = mark[1] not in SERVERS
+                # Vue 依赖 JS/TS 的脚本那半，后者停掉时它也不能再用。
+                orphan = item.script is not None and "typescript" not in SERVERS
+                if not gone and not orphan:
+                    continue
+                self.instances.pop(mark, None)
+                dead.append(item)
+        for item in dead:
+            threading.Thread(target=stop_instance, args=(item,), daemon=True).start()
 
     def stop_workspace(self, ws):
         dead = []

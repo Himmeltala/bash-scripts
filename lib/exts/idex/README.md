@@ -74,5 +74,9 @@ extension = {
 ## 设置与激活
 
 - `settings.schema` 声明设置项，设置弹窗自动生成分类；`scope: 'workspace'` 按工作区各存一份，`aliases` 用于改名迁移。
+- 已安装扩展的设置整份同步给后端宿主；后端扩展在 `activate(context)` 里用 `context["settings"]()` 读当前值。
+- `settings.server` 把设置分类绑到一个服务器 id，分类自动带五项标准设置：`enabled`、`command`、`args`、`options`、`env`；类型与默认值固定，插件声明同键只改文案。
+- 这五项作用于该扩展贡献的所有 `lsp.servers`：停用、替换可执行文件、追加参数、合并 `initializationOptions`、加进程环境变量。编辑器据此关掉已停用服务器的补全与诊断入口。
+- `renderer: 'textarea'` 让设置项用多行输入，适合 JSON 与环境变量。
 - `activate(context)` 可选，返回的函数在卸载或重载前调用；只有已安装的扩展会启动。
 - 扩展拿到的上下文里有 `settings` 与 `services`（发提示、按行打开文件等），不直接依赖 idex 组件。

@@ -21,6 +21,17 @@
     class="wide"
     @update:model-value="setLines"
   />
+  <v-textarea
+    v-else-if="item.renderer === 'textarea'"
+    v-model="value"
+    rows="3"
+    auto-grow
+    density="compact"
+    variant="outlined"
+    hide-details
+    spellcheck="false"
+    class="wide"
+  />
   <v-switch
     v-else-if="item.type === 'bool'"
     v-model="value"

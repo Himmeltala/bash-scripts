@@ -29,4 +29,5 @@ extension = {
 
 def activate(context):
     context["log"]("模板扩展后端已加载")
+    # 前端设置同步后可用 context["settings"]() 读当前值。
     return lambda: None

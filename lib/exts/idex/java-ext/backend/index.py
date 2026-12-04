@@ -12,9 +12,9 @@ SERVERS = {
         'language': 'java',
         'timeout': 60.0,
         'init_timeout': 90.0,
-        'command': ('jdtls'),
+        'command': ('jdtls',),
         'hint': '装 Eclipse JDT LS，把 jdtls 放进 PATH',
-        'suffixes': ('.java'),
+        'suffixes': ('.java',),
         'capabilities': {'completion': True, 'formatting': True}
     },
 }

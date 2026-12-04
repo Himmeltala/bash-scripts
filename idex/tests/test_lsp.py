@@ -614,6 +614,40 @@ class LspManagers(unittest.TestCase):
         self.env.__exit__(None, None, None)
         self.tmp.cleanup()
 
+    def test_extension_settings_restart_instance(self):
+        manager = lspmod.LspManager(
+            commands={"python": (sys.executable, str(FAKE))}, rename_warm=0, bridge_command=()
+        )
+        saved = dict(lspmod.SERVERS["python"])
+        try:
+            manager.definition("ws1", str(self.root), "target.py", "x\n", 0, 0)
+            first = manager.instances[("ws1", "python")]
+            # 初始化选项变了，下一次取实例要换一条新进程。
+            lspmod.SERVERS["python"]["options"] = {"trace": "verbose"}
+            manager.definition("ws1", str(self.root), "target.py", "x\n", 0, 0)
+            second = manager.instances[("ws1", "python")]
+            self.assertIsNot(first, second)
+        finally:
+            lspmod.SERVERS["python"].clear()
+            lspmod.SERVERS["python"].update(saved)
+            manager.stop_all()
+
+    def test_prune_removes_unregistered_servers(self):
+        manager = lspmod.LspManager(
+            commands={"python": (sys.executable, str(FAKE))}, rename_warm=0, bridge_command=()
+        )
+        saved = lspmod.SERVERS["python"]
+        try:
+            manager.definition("ws1", str(self.root), "target.py", "x\n", 0, 0)
+            self.assertIn(("ws1", "python"), manager.instances)
+            # 扩展停用后服务器不再登记，实例要立刻收掉。
+            del lspmod.SERVERS["python"]
+            manager.prune_servers()
+            self.assertNotIn(("ws1", "python"), manager.instances)
+        finally:
+            lspmod.SERVERS["python"] = saved
+            manager.stop_all()
+
     def test_definition_and_status(self):
         manager = lspmod.LspManager(commands={"python": (sys.executable, str(FAKE))}, rename_warm=0, bridge_command=())
         try:

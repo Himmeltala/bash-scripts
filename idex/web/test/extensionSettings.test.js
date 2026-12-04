@@ -12,6 +12,7 @@ import {
   normalizeSettingValue,
   extensionSettingKey,
   extensionSettingRows,
+  extensionSettingValues,
   extensionSettingStorageKey,
   extensionSettingValue,
   validSettingRow,
@@ -57,6 +58,75 @@ test('不合法设置行被丢掉，合法的补上分类与图标', () => {
 
 test('没安装的扩展不贡献设置项', () => {
   assert.deepEqual(extensionSettingRows(catalog(), []), [])
+})
+
+test('设置组绑定语言服务器时，自动带齐标准项与服务器 id', () => {
+  const rows = extensionSettingRows(
+    [
+      {
+        id: 'python',
+        name: '语言：Python',
+        extension: {
+          settings: {
+            group: '语言：Python',
+            server: 'python',
+            schema: [{ key: 'enabled', type: 'bool', default: true }],
+          },
+        },
+      },
+    ],
+    ['python'],
+  )
+  assert.equal(rows[0].server, 'python')
+  // 绑定服务器的分类自动带齐五项约定设置。
+  assert.deepEqual(
+    rows.map((row) => row.extensionKey),
+    ['enabled', 'command', 'args', 'options', 'env'],
+  )
+})
+
+test('绑定语言服务器的约定键类型不对就丢掉', () => {
+  const warnings = []
+  const rows = extensionSettingRows(
+    [
+      {
+        id: 'python',
+        name: '语言：Python',
+        extension: {
+          settings: {
+            group: '语言：Python',
+            server: 'python',
+            schema: [
+              { key: 'enabled', type: 'string', default: 'yes' },
+              { key: 'command', type: 'string', default: '' },
+              { key: 'other', type: 'bool', default: true },
+            ],
+          },
+        },
+      },
+    ],
+    ['python'],
+    (text) => warnings.push(text),
+  )
+  assert.deepEqual(
+    rows.map((row) => row.extensionKey),
+    ['enabled', 'command', 'args', 'options', 'env', 'other'],
+  )
+  assert.equal(rows[0].type, 'bool')
+  assert.equal(warnings.length, 1)
+})
+
+test('设置按扩展 id 收拢成后端同步值表', () => {
+  const rows = [
+    { extensionId: 'python', extensionKey: 'enabled', key: 'extension.python.enabled' },
+    { extensionId: 'python', extensionKey: 'args', key: 'extension.python.args' },
+    { extensionId: 'prettier', extensionKey: 'semi', key: 'extension.prettier.semi' },
+  ]
+  const values = extensionSettingValues(rows, (key) => (key.endsWith('args') ? '--x' : true))
+  assert.deepEqual(values, {
+    python: { enabled: true, args: '--x' },
+    prettier: { semi: true },
+  })
 })
 
 test('枚举没有候选项、数值没有默认值都算不合法', () => {

@@ -57,13 +57,19 @@ METRICS = Metrics()
 def _set_extensions_enabled(handler, body):
     handler._check_write()
     ids = body.get("ids") if isinstance(body, dict) else None
-    return EXTENSION_HOST.set_enabled(ids if isinstance(ids, list) else None)
+    result = EXTENSION_HOST.set_enabled(ids if isinstance(ids, list) else None)
+    if handler.lsp is not None:
+        handler.lsp.prune_servers()
+    return result
 
 
-def _set_disabled_servers(handler, body):
+def _set_extension_settings(handler, body):
     handler._check_write()
-    ids = body.get("ids") if isinstance(body, dict) else None
-    return EXTENSION_HOST.set_disabled_servers(ids if isinstance(ids, list) else [])
+    settings = body.get("settings") if isinstance(body, dict) else None
+    result = EXTENSION_HOST.set_extension_settings(settings if isinstance(settings, dict) else {})
+    if handler.lsp is not None:
+        handler.lsp.prune_servers()
+    return result
 
 
 
@@ -333,7 +339,7 @@ READ_ROUTES = {
 
 WRITE_ROUTES = {
     "extensions/enabled": lambda h, m, q, b: _set_extensions_enabled(h, b),
-    "extensions/servers": lambda h, m, q, b: _set_disabled_servers(h, b),
+    "extensions/settings": lambda h, m, q, b: _set_extension_settings(h, b),
     "workspaces": lambda h, m, q, b: _add_workspace(h, b),
     "forget": lambda h, m, q, b: _forget_workspace(h, b),
     "alias": lambda h, m, q, b: _set_alias(h, b),

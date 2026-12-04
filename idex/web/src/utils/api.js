@@ -154,7 +154,7 @@ export const api = {
   lspStatus: () => call('GET', '/lsp/status'),
   extensions: () => call('GET', '/extensions'),
   setExtensionsEnabled: (ids) => call('POST', '/extensions/enabled', { ids }),
-  setDisabledLspServers: (ids) => call('POST', '/extensions/servers', { ids }),
+  setExtensionSettings: (settings) => call('POST', '/extensions/settings', { settings }),
 
   // 页面日志：默认取最新 200 条，更多按 before 往前翻。
   logs: ({ before = '', limit = 200, level = '' } = {}) =>

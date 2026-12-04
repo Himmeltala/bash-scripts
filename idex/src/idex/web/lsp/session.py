@@ -35,6 +35,7 @@ class LspServer:
         init_timeout=30.0,
         request_timeout=10.0,
         options=None,
+        env=None,
         bridge=None,
     ):
         self.name = name
@@ -56,9 +57,11 @@ class LspServer:
         self.diag_lock = threading.Lock()
         self.capabilities = {}
         self.stderr_tail = []
-        env = os.environ.copy()
+        process_env = os.environ.copy()
+        for name, value in (env or {}).items():
+            process_env[str(name)] = str(value)
         extra = [path for path in STABLE_BIN if os.path.isdir(path)]
-        env["PATH"] = os.pathsep.join(extra + [env.get("PATH", "")])
+        process_env["PATH"] = os.pathsep.join(extra + [process_env.get("PATH", "")])
         try:
             self.proc = subprocess.Popen(
                 self.command,
@@ -67,7 +70,7 @@ class LspServer:
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
                 start_new_session=True,
-                env=env,
+                env=process_env,
             )
         except OSError as exc:
             raise LspUnavailable("起不了 %s 语言服务器：%s" % (name, exc))
@@ -371,9 +374,10 @@ def stop_instance(item):
 
 
 class _Instance:
-    def __init__(self, ws, key, server, bridge=None, script=None):
+    def __init__(self, ws, key, server, bridge=None, script=None, signature=None):
         self.ws = ws
         self.key = key
+        self.signature = signature
         self.server = server
         self.bridge = bridge
         # Vue 专用：脚本那半的服务进程。

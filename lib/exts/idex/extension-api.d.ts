@@ -30,6 +30,8 @@ export interface SettingRow {
   maximum?: number
   /** 'workspace' 时每个工作区各存一份。 */
   scope?: 'workspace'
+  /** 'textarea' 时用多行输入。 */
+  renderer?: 'textarea'
   /** 改名迁移：新键没有值时按这些旧键读。 */
   aliases?: string[]
 }
@@ -130,6 +132,8 @@ export interface Extension {
   settings?: {
     group?: string
     icon?: string
+    /** 绑定语言服务器 id；分类自动带启用、命令、参数、初始化选项与环境变量五项。 */
+    server?: string
     schema: SettingRow[]
   }
   contributes?: {

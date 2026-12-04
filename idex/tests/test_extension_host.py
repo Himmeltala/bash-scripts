@@ -16,6 +16,7 @@ WEB = HERE.parent / "src" / "idex" / "web"
 sys.path.insert(0, str(WEB))
 
 from extension_host import BackendHost
+from lsp.servers import SERVERS
 
 
 def write_extension(root, name, body):
@@ -48,36 +49,54 @@ extension = {
 
 
 class ExtensionHostTest(unittest.TestCase):
+    def make_host(self, body=BODY, name="demo"):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        write_extension(tmp.name, name, body)
+        return BackendHost(tmp.name).load()
+
     def test_loads_backend_contributions(self):
-        from lsp.servers import SERVERS
+        host = self.make_host()
+        self.assertEqual([item["id"] for item in host.extensions], ["demo"])
+        self.assertIn("demo", SERVERS)
+        self.assertIn("demo/ping", host.read_routes)
+        self.assertEqual(host.errors, [])
 
-        with tempfile.TemporaryDirectory() as tmp:
-            write_extension(tmp, "demo", BODY)
-            host = BackendHost(tmp).load()
-            self.assertEqual([item["id"] for item in host.extensions], ["demo"])
-            self.assertIn("demo", SERVERS)
-            self.assertIn("demo/ping", host.read_routes)
-            self.assertEqual(host.errors, [])
+    def test_install_state_controls_registration(self):
+        host = self.make_host()
+        host.set_enabled([])
+        self.assertNotIn("demo", SERVERS)
+        self.assertEqual(host.read_routes, {})
 
-            host.set_enabled([])
-            self.assertNotIn("demo", SERVERS)
-            self.assertEqual(host.read_routes, {})
+        host.set_enabled(["demo"])
+        self.assertIn("demo", SERVERS)
 
-            host.set_enabled(["demo"])
-            self.assertIn("demo", SERVERS)
+    def test_extension_settings_configure_servers(self):
+        host = self.make_host()
+        host.set_extension_settings({"demo": {"enabled": False}})
+        self.assertNotIn("demo", SERVERS)
 
-            # 语言插件自己的“启用服务器”开关停掉时，服务器不登记。
-            host.set_disabled_servers(["demo"])
-            self.assertNotIn("demo", SERVERS)
-            host.set_disabled_servers([])
-            self.assertIn("demo", SERVERS)
+        host.set_extension_settings({
+            "demo": {
+                "enabled": True,
+                "command": "/opt/demo-ls",
+                "args": "--log /tmp/demo.log",
+                "options": '{"trace": "verbose", "nested": {"a": 1}}',
+                "env": "DEMO=1\n# 注释\nBAD\nDEMO2 = two",
+            }
+        })
+        self.assertEqual(host.settings_for("demo")["command"], "/opt/demo-ls")
+        entry = SERVERS["demo"]
+        self.assertEqual(
+            entry["command"], ("/opt/demo-ls", "--stdio", "--log", "/tmp/demo.log")
+        )
+        self.assertEqual(entry["options"], {"trace": "verbose", "nested": {"a": 1}})
+        self.assertEqual(entry["env"], {"DEMO": "1", "DEMO2": "two"})
 
     def test_bad_extension_reports_error(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            write_extension(tmp, "broken", "raise RuntimeError('boom')\n")
-            host = BackendHost(tmp).load()
-            self.assertEqual(host.extensions, [])
-            self.assertEqual(host.errors[0]["id"], "broken-ext")
+        host = self.make_host("raise RuntimeError('boom')\n", "broken")
+        self.assertEqual(host.extensions, [])
+        self.assertEqual(host.errors[0]["id"], "broken-ext")
 
 
 if __name__ == "__main__":

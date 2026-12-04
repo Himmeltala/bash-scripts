@@ -7,6 +7,8 @@
 # @Description: 扩展的后端宿主：收编各扩展 backend/index.py 的贡献点，按安装状态启停。
 
 import importlib.util
+import json
+import shlex
 import sys
 import traceback
 from pathlib import Path
@@ -17,6 +19,44 @@ BACKEND_API = 2
 
 def _log(text):
     print("[extensions] %s" % text, flush=True)
+
+
+def _merge_options(base, extra):
+    """初始化选项按层合并，扩展作者只写要改的键。"""
+    merged = dict(base)
+    for name, value in extra.items():
+        if isinstance(value, dict) and isinstance(merged.get(name), dict):
+            merged[name] = _merge_options(merged[name], value)
+        else:
+            merged[name] = value
+    return merged
+
+
+def _json_object(text):
+    """初始化选项是一段 JSON 文本；不是对象就当没写。"""
+    raw = str(text or "").strip()
+    if not raw:
+        return {}
+    try:
+        value = json.loads(raw)
+    except ValueError as exc:
+        _log("初始化选项不是合法 JSON：%s" % exc)
+        return {}
+    return value if isinstance(value, dict) else {}
+
+
+def _env_pairs(text):
+    """环境变量一行一个 KEY=VALUE，空行与 # 开头忽略。"""
+    pairs = {}
+    for line in str(text or "").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        name, value = line.split("=", 1)
+        name = name.strip()
+        if name:
+            pairs[name] = value.strip()
+    return pairs
 
 
 class BackendHost:
@@ -30,10 +70,11 @@ class BackendHost:
         self.write_routes = {}
         self.converters = {}
         self.settings_choices = {}
-        self.disabled_servers = set()
+        self.extension_settings = {}
         self.enabled = None
         self._records = []
         self._disposers = {}
+        self._activated = set()
 
     def load(self):
         base = self.root / "lib" / "exts" / "idex"
@@ -111,12 +152,18 @@ class BackendHost:
                 self._deactivate(extension_id)
                 continue
             contributes = record["contributes"]
+            settings = self.extension_settings.get(extension_id) or {}
             servers = contributes.get("lsp.servers")
             if isinstance(servers, dict):
-                register_servers({
-                    key: value for key, value in servers.items()
-                    if key not in self.disabled_servers
-                })
+                configured = {}
+                for key, entry in servers.items():
+                    if not isinstance(key, str) or not isinstance(entry, dict):
+                        continue
+                    # 约定键：enabled 停用这组服务器，其余启动项合进每条服务器定义。
+                    if settings.get("enabled") is False:
+                        continue
+                    configured[key] = self._configure_server(key, entry, settings)
+                register_servers(configured)
             self._register_routes(extension_id, self.read_routes, contributes.get("routes.read"))
             self._register_routes(extension_id, self.write_routes, contributes.get("routes.write"))
             self._register_converters(extension_id, contributes.get("preview.converters"))
@@ -169,25 +216,65 @@ class BackendHost:
 
     def _activate(self, record):
         extension_id = record["id"]
-        if extension_id in self._disposers:
+        if extension_id in self._activated:
             return
         activate = record.get("activate")
         if not callable(activate):
+            self._activated.add(extension_id)
             return
-        dispose = activate({"id": extension_id, "log": _log})
+        self._activated.add(extension_id)
+        dispose = activate({
+            "id": extension_id,
+            "log": _log,
+            "settings": lambda: self.settings_for(extension_id),
+        })
         if callable(dispose):
             self._disposers[extension_id] = dispose
 
     def _deactivate(self, extension_id):
+        self._activated.discard(extension_id)
         dispose = self._disposers.pop(extension_id, None)
         if callable(dispose):
             dispose()
 
-    def set_disabled_servers(self, ids):
-        """语言插件自己的“启用服务器”开关：停掉的服务器不登记。"""
-        self.disabled_servers = {item for item in (ids or []) if isinstance(item, str)}
+    def _configure_server(self, key, entry, settings):
+        """把语言插件的设置合进服务器定义：可执行文件、额外参数、初始化选项与环境变量。"""
+        configured = dict(entry)
+        command = [str(item) for item in (configured.get("command") or ())]
+        executable = str(settings.get("command") or "").strip()
+        if executable and command:
+            command[0] = executable
+        extra = str(settings.get("args") or "").strip()
+        if extra:
+            try:
+                command.extend(shlex.split(extra))
+            except ValueError as exc:
+                _log("扩展 %s 的启动参数解析失败：%s" % (key, exc))
+        configured["command"] = tuple(command)
+
+        options = _json_object(settings.get("options"))
+        if options:
+            configured["options"] = _merge_options(configured.get("options") or {}, options)
+        env = _env_pairs(settings.get("env"))
+        if env:
+            configured["env"] = {**(configured.get("env") or {}), **env}
+        return configured
+
+    def set_extension_settings(self, settings):
+        """前端把已安装扩展的设置整份同步过来；只有字符串键的字典项收下。"""
+        clean = {}
+        for extension_id, values in (settings or {}).items():
+            if not isinstance(extension_id, str) or not extension_id or not isinstance(values, dict):
+                continue
+            clean[extension_id] = {
+                key: value for key, value in values.items() if isinstance(key, str) and key
+            }
+        self.extension_settings = clean
         self._apply()
         return self.status()
+
+    def settings_for(self, extension_id):
+        return dict(self.extension_settings.get(extension_id) or {})
 
     def set_enabled(self, ids):
         """前端把安装清单同步过来；None 表示不限制。"""

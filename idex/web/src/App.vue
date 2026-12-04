@@ -201,12 +201,11 @@ watch(
   },
   { deep: true, immediate: true },
 )
-// 语言插件的“启用服务器”开关同步给后端。
-watch(
-  () => settings.disabledLanguageServers,
-  (ids) => api.setDisabledLspServers(ids).catch(() => {}),
-  { deep: true, immediate: true },
-)
+// 扩展设置整份同步给后端：普通扩展拿到自己的配置，语言服务器认约定键。
+function syncExtensionSettings() {
+  api.setExtensionSettings(settings.backendSettings).catch(() => {})
+}
+watch(() => JSON.stringify(settings.backendSettings), syncExtensionSettings, { immediate: true })
 // 工作区作用域的扩展设置跟随当前工作区。
 watch(currentId, (id) => setExtensionWorkspace(id), { immediate: true })
 const shortcuts = useShortcutBindings()
@@ -346,6 +345,8 @@ async function refresh() {
 // 登记表一变就推过来，页面不用再定时来取。
 function connectState() {
   source = new EventSource(stateEventsUrl())
+  // 后端重启后内存里的扩展设置没了，连上就再推一份。
+  source.addEventListener('open', syncExtensionSettings)
   source.addEventListener('state', (ev) => {
     try {
       applyState(JSON.parse(ev.data))

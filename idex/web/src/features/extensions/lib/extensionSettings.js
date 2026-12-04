@@ -9,6 +9,51 @@
 
 export const SETTING_TYPES = ['bool', 'int', 'float', 'string', 'enum', 'dir_list']
 
+// 绑定语言服务器的分类自动带这组标准设置项；插件声明同键只改文案，类型与默认值固定。
+export const SERVER_SETTING_ROWS = [
+  {
+    key: 'enabled',
+    label: '启用语言服务器',
+    description: '关掉后这类文件不会启动服务器。',
+    type: 'bool',
+    default: true,
+  },
+  {
+    key: 'command',
+    label: '可执行文件',
+    description: '留空用默认命令，或填绝对路径。',
+    type: 'string',
+    default: '',
+  },
+  {
+    key: 'args',
+    label: '额外启动参数',
+    description: '空格分隔，追加在默认参数后。',
+    type: 'string',
+    default: '',
+  },
+  {
+    key: 'options',
+    label: '初始化选项',
+    description: 'JSON 对象，合并进 initializationOptions。',
+    type: 'string',
+    default: '',
+    renderer: 'textarea',
+  },
+  {
+    key: 'env',
+    label: '环境变量',
+    description: '一行一个 KEY=VALUE，加进服务器进程环境。',
+    type: 'string',
+    default: '',
+    renderer: 'textarea',
+  },
+]
+
+const SERVER_SETTING_TYPES = Object.fromEntries(
+  SERVER_SETTING_ROWS.map((row) => [row.key, row.type]),
+)
+
 // 设置键：extension.<扩展 id>.<扩展自己的键>。
 export function extensionSettingKey(pluginId, key) {
   return `extension.${pluginId}.${key}`
@@ -67,6 +112,32 @@ export function normalizeSettingValue(row, value) {
   return typeof value === 'string' ? value : row.default
 }
 
+// 设置行摊平成按扩展 id 收拢的值表，供后端同步。
+export function extensionSettingValues(rows, read) {
+  const out = {}
+  for (const row of rows || []) {
+    const values = out[row.extensionId] || (out[row.extensionId] = {})
+    values[row.extensionKey] = read(row.key)
+  }
+  return out
+}
+
+// 标准项按固定顺序在前，插件自己的项排在后面；同键只取插件给的文案。
+function serverSettingRows(schema) {
+  const declared = new Map(schema.map((row) => [row.key, row]))
+  const rows = []
+  for (const base of SERVER_SETTING_ROWS) {
+    const override = declared.get(base.key)
+    declared.delete(base.key)
+    rows.push({
+      ...base,
+      label: (override && override.label) || base.label,
+      description: (override && override.description) || base.description,
+    })
+  }
+  return rows.concat([...declared.values()])
+}
+
 // 已安装扩展的设置项摊平成登记表。
 export function extensionSettingRows(catalog, installed, warn = null) {
   const set = new Set(installed || [])
@@ -75,11 +146,21 @@ export function extensionSettingRows(catalog, installed, warn = null) {
     if (!set.has(item.id)) continue
     const settings = item.extension && item.extension.settings
     if (!settings || !Array.isArray(settings.schema)) continue
+    const server = typeof settings.server === 'string' ? settings.server.trim() : ''
+    const declared = []
     for (const row of settings.schema) {
       if (!validSettingRow(row)) {
         if (warn) warn(`[idex] 扩展 ${item.id} 的设置项 ${row && row.key} 不合法，已忽略`)
         continue
       }
+      const agreed = server && SERVER_SETTING_TYPES[row.key]
+      if (agreed && row.type !== agreed) {
+        if (warn) warn(`[idex] 扩展 ${item.id} 的设置项 ${row.key} 必须是 ${agreed}，已忽略`)
+        continue
+      }
+      declared.push(row)
+    }
+    for (const row of server ? serverSettingRows(declared) : declared) {
       rows.push({
         ...row,
         key: extensionSettingKey(item.id, row.key),
@@ -88,6 +169,7 @@ export function extensionSettingRows(catalog, installed, warn = null) {
         group: settings.group || item.name,
         icon: settings.icon || 'mdi-puzzle-outline',
         extensionId: item.id,
+        server,
       })
     }
   }

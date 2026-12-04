@@ -17,6 +17,7 @@ import {
   extensionSettingRows,
   extensionSettingStorageKey,
   extensionSettingValue,
+  extensionSettingValues,
 } from '../features/extensions/lib/extensionSettings.js'
 import { extensionWorkspace } from '../features/extensions/lib/scope.js'
 import { useExtensionsStore } from './extensions'
@@ -34,12 +35,13 @@ export const useSettingsStore = defineStore('settings', () => {
   const extensionValues = useLocalStorage('idex.extensions.settings', {})
 
   const extensionRows = computed(() => extensionSettingRows(extensionState.catalog, extensions.installed))
-  // 语言插件自己的“启用服务器”开关；后端按这份清单停掉对应服务器。
+  // 所有已安装扩展的设置按扩展 id 收拢，整份同步给后端；后端按约定键处理语言服务器。
+  const backendSettings = computed(() => extensionSettingValues(extensionRows.value, get))
   const disabledLanguageServers = computed(() =>
     extensionRows.value
-      .filter((row) => row.extensionKey === 'enabled' && row.type === 'bool')
+      .filter((row) => row.server && row.extensionKey === 'enabled' && row.type === 'bool')
       .filter((row) => get(row.key) === false)
-      .map((row) => row.extensionId),
+      .map((row) => row.server),
   )
 
   // schema 是登记表元数据，values 是服务端已生效值，draft 是未保存修改。
@@ -154,6 +156,7 @@ export const useSettingsStore = defineStore('settings', () => {
 
   return {
     schema,
+    backendSettings,
     disabledLanguageServers,
     values,
     draft,
