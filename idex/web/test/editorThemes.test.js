@@ -8,11 +8,15 @@
  */
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { EDITOR_THEMES, editorThemeExtensions, editorThemeOf } from '../src/features/editor/core/themes.js'
+import { editorThemeExtensions, editorThemeOf, editorThemes } from '../src/features/editor/core/themes.js'
+import { registerThemes } from '../src/features/editor/core/themeRegistry.js'
+import themesExt from '../../../lib/exts/idex/themes-ext/src/index.js'
+
+registerThemes(themesExt.contributes['editor.themes'])
 
 test('主题表包含五套预设', () => {
   assert.deepEqual(
-    EDITOR_THEMES.map((item) => item.id),
+    editorThemes().map((item) => item.id),
     ['auto', 'github-light', 'github-dark', 'one-dark', 'dracula'],
   )
 })
@@ -22,7 +26,7 @@ test('未知主题回落跟随界面', () => {
 })
 
 test('每套主题都有扩展', () => {
-  for (const item of EDITOR_THEMES) {
+  for (const item of editorThemes()) {
     assert.ok(editorThemeExtensions(item.id).length > 0, item.id)
   }
 })

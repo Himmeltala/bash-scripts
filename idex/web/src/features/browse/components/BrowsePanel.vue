@@ -138,6 +138,7 @@
           :root-path="ws.root"
           :download-of="downloadOf"
           :row-class="rowClass"
+          :icon-of="treeIcon"
           :extractable="extractablePath"
           :selected="selectedPaths"
           :selection-menu="selectionMenu"
@@ -233,7 +234,7 @@
                     class="preview-act"
                     @click="toggleSource(tab.path)"
                   >
-                    {{ SOURCE_LABELS[previewKindOf(tab.path)] || '查看预览' }}
+                    {{ viewerLabel(tab) }}
                   </button>
                 </div>
                 <FileEditor
@@ -778,7 +779,7 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { api } from '../../../utils/api'
 import { useBrowseProps } from '../composables/useBrowseProps'
@@ -788,13 +789,13 @@ import { FileEditor, FileTree, copyText, fileIcon } from '@bash-scripts/web-shar
 import { EmptyState, LoadingState, SplitHandle } from '@bash-scripts/web-shared/layouts'
 import { ContextMenu, FloatingDialog } from '@bash-scripts/web-shared/feedbacks'
 import { formatBytes, formatTimestamp } from '@bash-scripts/web-shared/format'
-import { PREVIEW_MAX, isHeldNode } from '../lib/browseOps'
+import { PREVIEW_MAX, extensionOf, isHeldNode } from '../lib/browseOps'
 import { compressiblePath } from '../lib/browseCompress'
 import { extractablePath } from '../lib/browseArchive'
 import { sharesParent, togglePath } from '../lib/browseSelection'
-import { SOURCE_LABELS, previewKindOf } from '../../editor/core/previews/previewTypes'
 import { SYMBOL_MENU, TAB_MENU } from '../lib/browseMenus'
 import { editorHost, extensionHost } from '../../extensions/index.js'
+import { iconResolver } from '../../extensions/lib/fileIcons.js'
 import {
   clearExtensionServices,
   extensionServices,
@@ -810,8 +811,6 @@ import CodeEditorShell from '../../editor/components/CodeEditorShell.vue'
 import { useBrowseSearch } from '../composables/useBrowseSearch'
 import { useBrowseEditors } from '../composables/useBrowseEditors'
 import { useBrowseFiles } from '../composables/useBrowseFiles'
-import ImagePreview from '../../editor/components/previews/ImagePreview.vue'
-import PdfPreview from '../../editor/components/previews/PdfPreview.vue'
 import { tabOf, updateTab } from '../lib/browseTabs'
 import { saveSession, sessionOf } from '../lib/browseSessions'
 import { filterPaths } from '../lib/fuzzyMatch'
@@ -863,8 +862,24 @@ const {
   onNavigate: (pos) => recordNavigation(pos),
   position: () => navPosition(),
 })
-// 按扩展名挑预览器；加新类型在 previewTypes 里登记，再补一个组件挂进这张表。
-const VIEWERS = { image: ImagePreview, office: PdfPreview }
+// 预览器来自扩展；同一个扩展的组件只创建一次。
+const viewerCache = new Map()
+
+function viewerOf(path) {
+  if (!path) return null
+  return extensionHost.point('editor.viewers', extensions.installed).find((item) => {
+    if (!item || typeof item.load !== 'function') return false
+    return typeof item.test === 'function'
+      ? !!item.test(path)
+      : (item.extensions || []).includes(extensionOf(path))
+  }) || null
+}
+
+function viewerComponent(item) {
+  if (!item) return null
+  if (!viewerCache.has(item.id)) viewerCache.set(item.id, defineAsyncComponent(item.load))
+  return viewerCache.get(item.id)
+}
 // 预览切回源码的页签；不改源码的类型一直走预览。
 const sourceView = reactive(new Set())
 // 状态栏的光标位置留在这一侧，代码索引那边只读它。
@@ -1245,7 +1260,7 @@ onBeforeUnmount(() => {
 })
 
 function tabIcon(tab) {
-  return fileIcon(tab.name)
+  return treeIcon.value(tab.name)
 }
 
 // 切换页签时左侧树跟着走：展开到所在目录，把这一行滚进视野；搜索时树是藏着的，等退出搜索再定位。
@@ -1337,7 +1352,8 @@ function pick(node) {
 // 预览器拿到的是原始字节，走下载接口；文件换了大小就换地址，免得拿旧的那份。
 // 图片直接取原文件；Office 走后端转换后的 PDF。
 function viewerUrl(tab) {
-  if (previewKindOf(tab.path) === 'office') return api.previewUrl(props.ws.id, tab.path)
+  const viewer = viewerOf(tab.path)
+  if (viewer && viewer.source === 'preview') return api.previewUrl(props.ws.id, tab.path)
   return rawUrl(tab)
 }
 
@@ -1347,7 +1363,12 @@ function rawUrl(tab) {
 }
 
 function viewerFor(tab) {
-  return tab ? VIEWERS[previewKindOf(tab.path)] || null : null
+  return tab ? viewerComponent(viewerOf(tab.path)) : null
+}
+
+function viewerLabel(tab) {
+  const viewer = tab ? viewerOf(tab.path) : null
+  return (viewer && viewer.label) || '查看预览'
 }
 
 // 预览与源码之间来回切；切回预览前有没保存的草稿先问一句，切回编辑器时把内容读进来。
@@ -1916,8 +1937,13 @@ function onSaved({ path, data }) {
   loadDiff(path)
 }
 
+// 文件图标先查扩展给的表。
+const treeIcon = computed(() =>
+  iconResolver(extensionHost.point('ui.fileIcons', extensions.installed), fileIcon),
+)
+
 function iconOf(hit) {
-  return fileIcon(hit.name)
+  return treeIcon.value(hit.name)
 }
 
 // 外部变化的重读：事件合并、只重读展开的层、打开的文件只打标记，细节在同名组合式函数里。

@@ -19,9 +19,13 @@ ensure_deps() {
   info "安装 $dir 的前端依赖"
   if [[ $have_lock -eq 1 ]]; then
     ( cd "$dir" && npm ci --no-audit --no-fund ) || die "安装 $dir 的前端依赖失败"
-    cp "$dir/package-lock.json" "$dir/node_modules/.idex-lock.json"
   else
     ( cd "$dir" && npm install --no-audit --no-fund ) || die "安装 $dir 的前端依赖失败"
+  fi
+  # 没有依赖的插件不会生成 node_modules，锁副本目录自己补。
+  mkdir -p "$dir/node_modules"
+  if [[ -f "$dir/package-lock.json" ]]; then
+    cp "$dir/package-lock.json" "$dir/node_modules/.idex-lock.json"
   fi
 }
 

@@ -12,6 +12,9 @@ import { createEditorApi } from './lib/editor.js'
 import { createCommandApi } from './lib/commands.js'
 import { extensionSettingsAccess } from './lib/extensionValues.js'
 import { sanitizeExtension } from './lib/validate.js'
+import { registerHandlers } from '../editor/core/handlers/registry.js'
+import { registerThemes } from '../editor/core/themeRegistry.js'
+import { api } from '../../utils/api'
 
 // 扩展放在 lib/exts/idex/<名称>-ext/src/index.js，构建期自动收编；贡献点见 extension-api.d.ts。
 // 扩展异步逐个加载，一个失败只记错误，不影响页面与其余扩展。
@@ -100,13 +103,28 @@ export async function loadExtensions() {
     extension,
   }))
 
+  // 后端宿主也会报告加载失败的扩展，一起显示在面板里。
+  try {
+    const backend = await api.extensions()
+    for (const item of (backend && backend.errors) || []) {
+      fail(errors, `backend:${item.id}`, item.message || '后端加载失败')
+    }
+  } catch (err) {
+    // 后端没起来时前端仍可工作；这里的错误只影响扩展面板的完整性提示。
+  }
+
   extensionState.catalog.splice(0, extensionState.catalog.length, ...catalog)
   extensionState.errors.splice(0, extensionState.errors.length, ...errors)
   extensionState.loaded = true
 
   // 接口版本对不上的扩展只显示在列表里，不接进宿主。
   host.setExtensions(catalog.filter((item) => item.compatible).map((item) => item.extension))
+
+  // 语言与配色注册进各自的表；界面挂载前完成，打开文件即用得上。
+  registerHandlers(host.point('editor.languages'))
+  registerThemes(host.point('editor.themes'))
   return catalog
 }
 
-void loadExtensions()
+// 入口 await 这个 Promise，扩展就绪后再挂载界面。
+export const extensionsReady = loadExtensions()

@@ -65,6 +65,40 @@ export interface DockView {
   load: () => Promise<unknown>
 }
 
+export interface LanguageHandler {
+  id: string
+  title?: string
+  extensions: string[]
+  server?: string | null
+  label?: (path: string) => string
+  cmLanguage?: (path: string) => string
+  formatOptions?: (path: string) => { tabSize?: number; insertSpaces?: boolean }
+}
+
+export interface EditorTheme {
+  id: string
+  title: string
+  /** 调色板字段见 lib/exts/idex/themes-ext/README.md */
+  palette: Record<string, unknown>
+}
+
+export interface ViewerView {
+  id: string
+  /** 预览时切回源码的按钮文字。 */
+  label?: string
+  /** raw 取原文件地址，preview 取后端转换后的预览地址。 */
+  source?: 'raw' | 'preview'
+  extensions?: string[]
+  test?: (path: string) => boolean
+  load: () => Promise<unknown>
+}
+
+export interface IconSet {
+  names?: Record<string, { icon: string; color?: string }>
+  extensions?: Record<string, { icon: string; color?: string }>
+  default?: { icon: string; color?: string }
+}
+
 export interface StatusbarItem {
   id: string
   text?: string
@@ -104,6 +138,10 @@ export interface Extension {
     'editor.completions'?: ((ctx: ExtensionContext) => unknown)[]
     'editor.hovers'?: ((ctx: ExtensionContext) => string | null | Promise<string | null>)[]
     'editor.diagnostics'?: ((ctx: ExtensionContext) => unknown[] | Promise<unknown[]>)[]
+    'editor.languages'?: LanguageHandler[]
+    'editor.themes'?: EditorTheme[]
+    'editor.viewers'?: ViewerView[]
+    'ui.fileIcons'?: IconSet[]
     'dock.views'?: DockView[]
     'statusbar.items'?: StatusbarItem[]
     commands?: Command[]

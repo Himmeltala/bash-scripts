@@ -15,5 +15,22 @@ export default defineToolConfig({
   apiPath: '/__idex/api',
   env: 'IDEX_WEB_ORIGIN',
   fallback: 'http://127.0.0.1:8771',
-  dedupe: ['vue', '@vueuse/core', '@xterm/xterm', '@xterm/addon-fit', 'highlight.js'],
+  dedupe: [
+    'vue',
+    '@vueuse/core',
+    '@xterm/xterm',
+    '@xterm/addon-fit',
+    'highlight.js',
+    // 扩展各自带 CodeMirror 依赖，去重后主题与语言扩展共用一份实例。
+    '@codemirror/state',
+    '@codemirror/view',
+    '@codemirror/language',
+    '@codemirror/commands',
+    '@codemirror/autocomplete',
+    '@codemirror/lint',
+    '@codemirror/search',
+    '@lezer/highlight',
+    '@lezer/common',
+    '@lezer/lr',
+  ],
 })

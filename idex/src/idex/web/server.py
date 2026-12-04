@@ -48,9 +48,19 @@ from routes_jobs import JobRoutes
 from routes_workspaces import WorkspacesRoutes, _add_workspace, _forget_workspace, _rescan_tools, _save_groups, _save_settings, _set_alias
 from server_stores import Settings, Workspaces
 from event_hub import StateStream
+from extension_host import BackendHost
 
 # 页面头部的性能指标只采一份给所有页面。
 METRICS = Metrics()
+
+# 扩展的后端宿主先加载：语言服务器与扩展路由要在页面起来前就位。
+EXTENSION_HOST = BackendHost().load()
+
+
+def _set_extensions_enabled(handler, body):
+    handler._check_write()
+    ids = body.get("ids") if isinstance(body, dict) else None
+    return EXTENSION_HOST.set_enabled(ids if isinstance(ids, list) else None)
 
 
 
@@ -290,6 +300,7 @@ _NOT_HANDLED = object()
 
 READ_ROUTES = {
     "state": lambda h, m, q, b: {"workspaces": h.store.workspaces(), "groups": h._group_nodes()},
+    "extensions": lambda h, m, q, b: EXTENSION_HOST.status(),
     "dirs": lambda h, m, q, b: h._local_dirs(q),
     "changes": lambda h, m, q, b: h._changes(q),
     "diff": lambda h, m, q, b: h._diff(q),
@@ -318,6 +329,7 @@ READ_ROUTES = {
 }
 
 WRITE_ROUTES = {
+    "extensions/enabled": lambda h, m, q, b: _set_extensions_enabled(h, b),
     "workspaces": lambda h, m, q, b: _add_workspace(h, b),
     "forget": lambda h, m, q, b: _forget_workspace(h, b),
     "alias": lambda h, m, q, b: _set_alias(h, b),
@@ -443,6 +455,12 @@ class Handler(NodeRoutes, JvmRoutes, JobRoutes, WorkspacesRoutes, StreamRoutes, 
             result = handler(self, method, query, body)
             if result is not _NOT_HANDLED:
                 return result
+        # 扩展贡献的只读路由；内置路由优先。
+        ext_reader = EXTENSION_HOST.read_routes.get(route)
+        if ext_reader is not None and method == "GET":
+            result = ext_reader(self, method, query, body)
+            if result is not _NOT_HANDLED:
+                return result
         match = re.fullmatch(r"operations/([0-9a-zA-Z_-]+)", route)
         if match and method == "GET":
             return self._job_json(match.group(1))
@@ -450,7 +468,14 @@ class Handler(NodeRoutes, JvmRoutes, JobRoutes, WorkspacesRoutes, StreamRoutes, 
             raise ApiError(405, "这个接口只接受 POST")
         handler = WRITE_ROUTES.get(route)
         if handler is not None:
-            return handler(self, method, query, body)
+            result = handler(self, method, query, body)
+            if result is not _NOT_HANDLED:
+                return result
+        ext_writer = EXTENSION_HOST.write_routes.get(route)
+        if ext_writer is not None:
+            result = ext_writer(self, method, query, body)
+            if result is not _NOT_HANDLED:
+                return result
         match = re.fullmatch(r"operations/([0-9a-zA-Z_-]+)/cancel", route)
         if match:
             return self._cancel_job(match.group(1))

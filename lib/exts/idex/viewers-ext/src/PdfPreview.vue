@@ -3,7 +3,7 @@
  * @Date: 2026-11-28 20:20:00
  * @LastEditors: Himmeltala
  * @LastEditTime: 2026-11-28 20:20:00
- * @FilePath: \idex\web\src\features\editor\components\previews\PdfPreview.vue
+ * @FilePath: \lib\exts\idex\viewers-ext\src\PdfPreview.vue
  * @Description: Office 预览：后端用 LibreOffice 转好的 PDF，这里按页懒渲染并支持缩放。
 -->
 <template>

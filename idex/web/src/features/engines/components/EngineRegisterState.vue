@@ -7,22 +7,21 @@
  * @Description: 引擎页签未登记时的状态块：引擎不可用、正在连接与启用扫描三种，文案由调用方给。
 -->
 <template>
-  <div v-if="error" class="state">
-    <v-icon size="28" color="error">mdi-server-off</v-icon>
-    <div class="state-text">
-      <strong>{{ labels.engine }} 引擎不可用</strong>
-      <p>{{ error }}</p>
-    </div>
-    <v-btn variant="tonal" prepend-icon="mdi-refresh" @click="$emit('retry')">重试</v-btn>
-  </div>
+  <EmptyState
+    v-if="error"
+    icon="mdi-server-off"
+    :icon-size="44"
+    :title="`${labels.engine} 引擎不可用`"
+    :hint="error"
+    action="重试"
+    action-icon="mdi-refresh"
+    @action="$emit('retry')"
+  />
 
-  <div v-else-if="loading" class="state">
-    <v-progress-circular indeterminate size="20" />
-    <div class="state-text">
-      <strong>正在连接 {{ labels.engine }} 引擎</strong>
-      <p>{{ labels.listHint }}</p>
-    </div>
-  </div>
+  <LoadingState
+    v-else-if="loading"
+    :hint="`正在连接 ${labels.engine} 引擎：${labels.listHint}`"
+  />
 
   <EmptyState v-else icon="mdi-power-plug-off-outline" :icon-size="44" title="引擎里还没有这个工作区">
     <template #actions>
@@ -39,7 +38,7 @@
 </template>
 
 <script setup>
-import { EmptyState } from '@bash-scripts/web-shared/layouts'
+import { EmptyState, LoadingState } from '@bash-scripts/web-shared/layouts'
 
 defineProps({
   loading: { type: Boolean, default: false },

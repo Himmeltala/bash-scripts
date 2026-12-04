@@ -12,6 +12,7 @@ lib/exts/idex/
     package.json         名称、版本、说明（版本与说明只写这里）
     README.md            扩展文档，扩展面板里「文档」按钮展示
     src/index.js         默认导出扩展对象
+    backend/index.py     可选：后端贡献点（语言服务器、路由）
     node_modules/        本扩展自己的依赖
 ```
 
@@ -36,11 +37,36 @@ lib/exts/idex/
 | `editor.completions` | 补全 |
 | `editor.hovers` | 悬停提示 |
 | `editor.diagnostics` | 诊断 |
+| `editor.languages` | 语言支持：语法着色、语言服务器、格式化选项 |
+| `editor.themes` | 编辑器配色 |
+| `editor.viewers` | 文件预览器 |
+| `ui.fileIcons` | 资源管理器文件图标 |
 | `dock.views` | 底部 Dock 视图 |
 | `statusbar.items` | 资源管理器状态栏 |
 | `commands` / `keybindings` | 命令面板与全局快捷键 |
 
 各贡献点的字段见 `extension-api.d.ts` 与 `_template/src/index.js`。
+
+## 后端贡献点
+
+扩展可选地放 `backend/index.py`，导出 `extension` 字典：
+
+```python
+extension = {
+    "id": "languages",
+    "apiVersion": 2,
+    "contributes": {
+        "lsp.servers": {"typescript": {...}},          # 语言服务器定义
+        "routes.read": {"demo/status": handler},       # GET 路由
+        "routes.write": {"demo/action": handler},      # POST 路由
+    },
+    "activate": activate,                              # 可选，返回清理函数
+}
+```
+
+- 路由处理函数签名 `(handler, method, query, body)`，返回 `_NOT_HANDLED` 交回宿主。
+- 后端与前端用同一个扩展 id；前端安装状态会同步给后端，未安装的扩展后端也不注册。
+- 后端加载失败会出现在前端扩展面板。
 
 ## 设置与激活
 

@@ -45,7 +45,11 @@ const EXTENSIONS = {
   properties: () => StreamLanguage.define(properties),
 }
 
-export function languageExtension(key) {
+// 传处理器时先问它自己的 grammar；否则按语言名的内置映射兜底。
+export function languageExtension(handler, path) {
+  const grammar = handler && typeof handler.grammar === 'function' ? handler.grammar(path) : null
+  if (grammar) return [grammar]
+  const key = typeof handler === 'string' ? handler : handler && handler.cmLanguage ? handler.cmLanguage(path) : ''
   const make = EXTENSIONS[key]
   return make ? [make()] : []
 }

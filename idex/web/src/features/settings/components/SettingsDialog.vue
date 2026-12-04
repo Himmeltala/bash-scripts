@@ -93,7 +93,12 @@
           </div>
 
           <template v-else>
-            <div v-if="!visibleGroups.length" class="empty">没有匹配的设置。</div>
+            <EmptyState
+              v-if="!visibleGroups.length"
+              icon="mdi-magnify"
+              :icon-size="28"
+              hint="没有匹配的设置。"
+            />
             <div v-for="group in visibleGroups" :key="group.title" class="group">
               <p v-if="searching || visibleGroups.length > 1" class="group-title">{{ group.title }}</p>
               <template v-for="(item, index) in group.items" :key="item.key">
@@ -140,6 +145,7 @@ import { toast } from '../../../utils/notice'
 import { useSettingsStore } from '../../../stores/settings'
 import { DIAGNOSTIC_SECTIONS, groupIcon } from '../lib/sections'
 import { filterSettings, groupModified, groupSettings } from '../lib/settingsView'
+import { EmptyState } from '@bash-scripts/web-shared/layouts'
 import SettingsRow from './SettingsRow.vue'
 
 const props = defineProps({ modelValue: { type: Boolean, default: false } })

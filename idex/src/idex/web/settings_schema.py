@@ -241,6 +241,13 @@ def _clean_shortcuts(value):
     return out
 
 
+def _clean_theme(value):
+    """配色 id 允许插件新增，只挡类型与长度；前端认不出时回落到跟随界面。"""
+    if not isinstance(value, str):
+        return "auto"
+    return value.strip()[:64] or "auto"
+
+
 def _setting(key, type_, default, label, **kwargs):
     return Setting(key=key, type=type_, default=default, label=label, **kwargs)
 
@@ -268,7 +275,8 @@ SETTINGS = (
              minimum=-2, maximum=5, decimals=2, step=0.5),
     _setting("editor.theme", "enum", "auto", "代码配色",
              description="选中即预览，保存后下次打开仍沿用。",
-             group="编辑器", section="外观", order=30, choices=EDITOR_THEME_LABELS),
+             group="编辑器", section="外观", order=30, choices=EDITOR_THEME_LABELS,
+             clean=_clean_theme),
     _setting("editor.minimap", "bool", False, "代码地图",
              description="在编辑器右侧显示当前文件的缩略图，点击可快速跳转。",
              group="编辑器", section="外观", order=31),

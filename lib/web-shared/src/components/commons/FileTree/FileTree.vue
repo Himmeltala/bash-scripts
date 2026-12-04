@@ -18,6 +18,7 @@
         :key-of="keyOf"
         :dir-of="dirOf"
         :name-of="nameOf"
+        :icon-of="iconOf"
         :label-class="labelClass"
         :row-class="rowClass"
         :pick-on-row-click="pickOnRowClick"
@@ -59,6 +60,7 @@
           :key-of="keyOf"
           :dir-of="dirOf"
           :name-of="nameOf"
+        :icon-of="iconOf"
           :label-class="labelClass"
           :row-class="rowClass"
           :pick-on-row-click="pickOnRowClick"
@@ -108,6 +110,8 @@ const props = defineProps({
   keyOf: { type: Function, default: (node) => node.path },
   dirOf: { type: Function, default: (node) => node.type === 'dir' },
   nameOf: { type: Function, default: (node) => node.name },
+  // 文件图标解析，返回 { icon, color }；不传用共享库的默认图标表。
+  iconOf: { type: Function, default: null },
   labelClass: { type: String, default: '' },
   rowClass: { type: Function, default: null },
   pickOnRowClick: { type: Boolean, default: false },

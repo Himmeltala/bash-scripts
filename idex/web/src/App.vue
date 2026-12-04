@@ -194,7 +194,11 @@ const commandOpen = ref(false)
 // 扩展启用即启动，卸载即清理。
 watch(
   () => extensions.installed,
-  (ids) => extensionHost.setEnabled(ids),
+  (ids) => {
+    extensionHost.setEnabled(ids)
+    // 后端同一套扩展也跟着装/卸；没开放写权限时忽略同步失败。
+    api.setExtensionsEnabled(ids).catch(() => {})
+  },
   { deep: true, immediate: true },
 )
 // 工作区作用域的扩展设置跟随当前工作区。

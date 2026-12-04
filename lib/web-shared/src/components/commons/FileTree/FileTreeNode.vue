@@ -56,6 +56,7 @@
           :key-of="keyOf"
           :dir-of="dirOf"
           :name-of="nameOf"
+          :icon-of="iconOf"
           :label-class="labelClass"
           :row-class="rowClass"
           :pick-on-row-click="pickOnRowClick"
@@ -96,6 +97,7 @@ const props = defineProps({
   keyOf: { type: Function, required: true },
   dirOf: { type: Function, required: true },
   nameOf: { type: Function, required: true },
+  iconOf: { type: Function, default: null },
   labelClass: { type: String, default: '' },
   rowClass: { type: Function, default: null },
   pickOnRowClick: { type: Boolean, default: false },
@@ -164,7 +166,11 @@ function onDrop(event) {
 const open = computed(() => props.expanded[key.value] === true)
 const state = computed(() => props.cache[key.value] || EMPTY)
 
-const file = computed(() => (isDir.value ? null : fileIcon(props.nameOf(props.node))))
+const file = computed(() => {
+  if (isDir.value) return null
+  const name = props.nameOf(props.node)
+  return props.iconOf ? props.iconOf(name) : fileIcon(name)
+})
 const icon = computed(() => {
   if (isDir.value) return open.value ? 'mdi-folder-open-outline' : 'mdi-folder-outline'
   return file.value.icon

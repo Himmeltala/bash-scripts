@@ -8,7 +8,17 @@
  */
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { buildIndex, handlerOf, handlers } from '../src/features/editor/core/handlers/registry.js'
+import { buildIndex, handlerOf, handlers, registerHandlers } from '../src/features/editor/core/handlers/registry.js'
+import typescriptExt from '../../../lib/exts/idex/typescript-ext/src/index.js'
+import vueExt from '../../../lib/exts/idex/vue-ext/src/index.js'
+import pythonExt from '../../../lib/exts/idex/python-ext/src/index.js'
+import javaExt from '../../../lib/exts/idex/java-ext/src/index.js'
+import shellExt from '../../../lib/exts/idex/shell-ext/src/index.js'
+
+const languageHandlers = [typescriptExt, vueExt, pythonExt, javaExt, shellExt]
+  .flatMap((ext) => ext.contributes['editor.languages'])
+
+registerHandlers(languageHandlers)
 
 test('同一扩展名注册两次直接报错', () => {
   const a = { id: 'a', extensions: ['x'] }
@@ -42,6 +52,14 @@ test('每种语言的显示名、服务器与 CodeMirror 语言', () => {
   assert.equal(handlerOf('a.py').label('a.py'), 'Python')
   assert.equal(handlerOf('a.sh').label('a.sh'), 'Shell')
   assert.equal(handlerOf('a.java').label('a.java'), 'Java')
+})
+
+test('语言包自己提供 CodeMirror 语法', () => {
+  for (const handler of languageHandlers) {
+    assert.equal(typeof handler.grammar, 'function', handler.id)
+    const grammar = handler.grammar(`a.${handler.extensions[0]}`)
+    assert.ok(grammar, handler.id)
+  }
 })
 
 test('已有语言服务器 id 与后端 SERVERS 对齐', () => {

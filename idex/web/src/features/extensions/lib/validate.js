@@ -48,6 +48,29 @@ function validProvider(item) {
     || (!!item && typeof item.provide === 'function')
 }
 
+function validLanguage(item) {
+  return !!item && typeof item.id === 'string' && !!item.id
+    && Array.isArray(item.extensions) && item.extensions.length > 0
+}
+
+function validTheme(item) {
+  return !!item && typeof item.id === 'string' && !!item.id
+    && !!item.palette && typeof item.palette === 'object'
+}
+
+function validViewer(item) {
+  return !!item && typeof item.id === 'string' && !!item.id
+    && typeof item.load === 'function'
+    && (Array.isArray(item.extensions) || typeof item.test === 'function')
+}
+
+function validIconSet(item) {
+  return !!item && typeof item === 'object'
+    && (typeof item.resolve === 'function'
+      || typeof item.names === 'object'
+      || typeof item.extensions === 'object')
+}
+
 // 认识的贡献点按形状校验，新增的点先原样放行。
 const CHECKS = {
   'editor.menus': validMenu,
@@ -55,6 +78,10 @@ const CHECKS = {
   'editor.completions': validProvider,
   'editor.hovers': validProvider,
   'editor.diagnostics': validProvider,
+  'editor.languages': validLanguage,
+  'editor.themes': validTheme,
+  'editor.viewers': validViewer,
+  'ui.fileIcons': validIconSet,
   'dock.views': validDockView,
   'statusbar.items': validStatusItem,
   commands: validCommand,

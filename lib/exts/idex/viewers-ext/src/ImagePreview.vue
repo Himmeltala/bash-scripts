@@ -3,7 +3,7 @@
  * @Date: 2026-11-19 23:58:00
  * @LastEditors: Himmeltala
  * @LastEditTime: 2026-11-24 21:41:59
- * @FilePath: \idex\web\src\features\editor\components\previews\ImagePreview.vue
+ * @FilePath: \lib\exts\idex\viewers-ext\src\ImagePreview.vue
  * @Description: 图片预览：默认缩进窗口，点一下看原始大小，角上标出尺寸与文件大小。
 -->
 <template>
@@ -26,7 +26,7 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { formatBytes } from '@bash-scripts/web-shared/format'
-import { isSvgPath } from '../../core/previews/previewTypes'
+import { extensionOf } from './previewTypes.js'
 
 const props = defineProps({
   url: { type: String, required: true },
@@ -38,7 +38,7 @@ const emit = defineEmits(['source'])
 
 const zoom = ref(false)
 const dims = ref(null)
-const svg = computed(() => isSvgPath(props.path))
+const svg = computed(() => extensionOf(props.path) === 'svg')
 
 function readDims(event) {
   dims.value = { width: event.target.naturalWidth, height: event.target.naturalHeight }

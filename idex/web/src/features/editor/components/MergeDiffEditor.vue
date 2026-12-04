@@ -323,7 +323,7 @@ function editorExtensions(readonly) {
     indentUnit.of('    '),
     keymapConf.of([Prec.high(keymap.of(findKeys())), keymap.of(editorKeys())]),
     lintGutter(),
-    languageExtension(handlerOf(props.path).cmLanguage(props.path)),
+    languageExtension(handlerOf(props.path), props.path),
     ...(props.lsp ? [autocompletion({ override: [completionSource], activateOnTyping: true })] : []),
     SEARCH_PHRASES,
   ]

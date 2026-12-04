@@ -10,6 +10,17 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { reactive, ref } from 'vue'
 import { useCodeIndex } from '../src/features/editor/composables/useCodeIndex.js'
+import { registerHandlers } from '../src/features/editor/core/handlers/registry.js'
+import typescriptExt from '../../../lib/exts/idex/typescript-ext/src/index.js'
+import vueExt from '../../../lib/exts/idex/vue-ext/src/index.js'
+import pythonExt from '../../../lib/exts/idex/python-ext/src/index.js'
+import javaExt from '../../../lib/exts/idex/java-ext/src/index.js'
+import shellExt from '../../../lib/exts/idex/shell-ext/src/index.js'
+
+const languageHandlers = [typescriptExt, vueExt, pythonExt, javaExt, shellExt]
+  .flatMap((ext) => ext.contributes['editor.languages'])
+
+registerHandlers(languageHandlers)
 
 function fakeEditor(path = 'a.js') {
   return {

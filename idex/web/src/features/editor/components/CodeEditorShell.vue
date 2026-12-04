@@ -9,7 +9,13 @@
 <template>
   <div class="code-editor-shell">
     <LoadingState v-if="loading" hint="正在准备视图…" />
-    <p v-else-if="loadError" class="hint bad">{{ loadError }}</p>
+    <EmptyState
+      v-else-if="loadError"
+      icon="mdi-file-question-outline"
+      :icon-size="32"
+      :title="loadError"
+      hint="刷新页面再试。"
+    />
     <component
       :is="Inner"
       v-else
@@ -38,7 +44,7 @@
 
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
-import { LoadingState } from '@bash-scripts/web-shared/layouts'
+import { EmptyState, LoadingState } from '@bash-scripts/web-shared/layouts'
 import { editorForwarders } from '../core/forwardEvents.js'
 
 const props = defineProps({
@@ -121,7 +127,7 @@ onMounted(async () => {
     loading.value = false
     await nextTick()
   } catch (error) {
-    loadError.value = '代码视图加载失败，刷新页面再试。'
+    loadError.value = '代码视图加载失败'
     loading.value = false
     return
   }

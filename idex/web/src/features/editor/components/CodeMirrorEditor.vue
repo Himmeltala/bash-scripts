@@ -466,7 +466,7 @@ function buildExtensions() {
     keymapConf.of([Prec.high(keymap.of(findKeys())), keymap.of(editorKeys())]),
     lintGutter(),
     diffGutter(),
-    language.of(languageExtension(handlerOf(props.path).cmLanguage(props.path))),
+    language.of(languageExtension(handlerOf(props.path), props.path)),
     autocompletion({ override: [completionSource], activateOnTyping: true }),
     domEvents,
     updateListener,
@@ -554,7 +554,7 @@ watch(
     if (!view) return
     view.dispatch({
       effects: [
-        language.reconfigure(languageExtension(handlerOf(props.path).cmLanguage(props.path))),
+        language.reconfigure(languageExtension(handlerOf(props.path), props.path)),
         minimapConf.reconfigure(minimapExtension(props.minimap, minimapOptions())),
       ],
     })

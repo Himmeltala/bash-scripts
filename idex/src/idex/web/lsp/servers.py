@@ -9,53 +9,20 @@ import os
 import shutil
 import subprocess
 
-SERVERS = {
-    "shell": {
-        "title": "Shell",
-        "language": "shellscript",
-        "command": ("bash-language-server", "start"),
-        "hint": "npm i -g bash-language-server",
-        "suffixes": (".sh", ".bash", ".zsh"),
-        "capabilities": {"completion": True, "formatting": False},
-    },
-    "python": {
-        "title": "Python",
-        "language": "python",
-        "command": ("pyright-langserver", "--stdio"),
-        "hint": "npm i -g pyright",
-        "suffixes": (".py", ".pyi"),
-        "capabilities": {"completion": True, "formatting": False},
-    },
-    "typescript": {
-        "title": "JS / TS",
-        "language": "typescript",
-        "command": ("typescript-language-server", "--stdio"),
-        "hint": "npm i -g typescript typescript-language-server",
-        "suffixes": (".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs"),
-        "capabilities": {"completion": True, "formatting": True},
-    },
-    "vue": {
-        "title": "Vue",
-        "language": "vue",
-        # 模板分析在 vue-language-server 里做；它反过来问的 tsserver 命令由
-        # 带 @vue/typescript-plugin 的桥回答。
-        "command": ("vue-language-server", "--stdio"),
-        "hint": "Vue 要 Node、TypeScript 5、@vue/typescript-plugin、@vue/language-server 与 typescript-language-server",
-        "uses_bridge": True,
-        "suffixes": (".vue",),
-        "capabilities": {"completion": True, "formatting": True},
-    },
-    "java": {
-        "title": "Java",
-        "language": "java",
-        "timeout": 60.0,
-        "init_timeout": 90.0,
-        "command": ("jdtls",),
-        "hint": "装 Eclipse JDT LS，把 jdtls 放进 PATH",
-        "suffixes": (".java",),
-        "capabilities": {"completion": True, "formatting": True},
-    },
-}
+# 服务器由扩展的后端贡献点注册进来；没装语言扩展时为空。
+SERVERS = {}
+
+
+def register_servers(mapping):
+    """扩展贡献的语言服务器：缺 command/title 的条目忽略，同 id 后注册的覆盖。"""
+    for key, entry in (mapping or {}).items():
+        if not isinstance(key, str) or not key:
+            continue
+        if not isinstance(entry, dict):
+            continue
+        if not entry.get("command") or not entry.get("title"):
+            continue
+        SERVERS[key] = dict(entry)
 
 
 STABLE_BIN = (

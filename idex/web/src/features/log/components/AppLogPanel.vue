@@ -24,7 +24,13 @@
     </div>
 
     <div class="list">
-      <p v-if="error" class="none bad">{{ error }}</p>
+      <EmptyState
+        v-if="error"
+        icon="mdi-alert-circle-outline"
+        :icon-size="36"
+        :title="error"
+        hint="稍后重试或刷新页面。"
+      />
       <LoadingState v-else-if="loading && !items.length" hint="正在读取…" />
       <EmptyState
         v-else-if="!items.length"

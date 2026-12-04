@@ -11,6 +11,7 @@ import { createPinia } from 'pinia'
 import App from './App.vue'
 import vuetify from './plugins/vuetify'
 import { logToServer } from './utils/logs'
+import { extensionsReady } from './features/extensions/index.js'
 // Roboto 只取拉丁字形，中文由公共样式里的系统字体接住。
 import '@fontsource/roboto/latin-400.css'
 import '@fontsource/roboto/latin-500.css'
@@ -59,4 +60,6 @@ app.config.errorHandler = (err, instance, info) => {
   console.error(err)
 }
 
+// 扩展先加载完：语言分派、配色下拉与文件预览都依赖它们。
+await extensionsReady
 app.use(createPinia()).use(vuetify).mount('#app')
