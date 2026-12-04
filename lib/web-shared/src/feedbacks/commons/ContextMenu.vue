@@ -22,19 +22,40 @@
       >
         <template v-for="(item, index) in items" :key="index">
           <div v-if="item.sep" class="ctx-sep" />
-          <button
-            v-else
-            type="button"
-            class="ctx-item"
-            :class="{ danger: item.danger }"
-            :style="item.indent ? { paddingLeft: `${10 + item.indent * 18}px` } : null"
-            role="menuitem"
-            :disabled="item.disabled"
-            @click="pick(item)"
-          >
-            <v-icon v-if="item.icon" size="16">{{ item.icon }}</v-icon>
-            <span>{{ item.label }}</span>
-          </button>
+          <div v-else class="ctx-group" :class="{ 'has-sub': item.children && item.children.length }">
+            <button
+              type="button"
+              class="ctx-item"
+              :class="{ danger: item.danger }"
+              :style="item.indent ? { paddingLeft: `${10 + item.indent * 18}px` } : null"
+              role="menuitem"
+              :disabled="item.disabled"
+              @click="pick(item)"
+            >
+              <v-icon v-if="item.icon" size="16">{{ item.icon }}</v-icon>
+              <span class="ctx-label">{{ item.label }}</span>
+              <span v-if="item.hint" class="ctx-hint mono">{{ item.hint }}</span>
+              <v-icon v-if="item.children && item.children.length" size="14" class="ctx-arrow">
+                mdi-chevron-right
+              </v-icon>
+            </button>
+            <div v-if="item.children && item.children.length" class="ctx-sub" role="menu">
+              <button
+                v-for="(child, childIndex) in item.children"
+                :key="childIndex"
+                type="button"
+                class="ctx-item"
+                :class="{ danger: child.danger }"
+                role="menuitem"
+                :disabled="child.disabled"
+                @click="pick(child)"
+              >
+                <v-icon v-if="child.icon" size="16">{{ child.icon }}</v-icon>
+                <span class="ctx-label">{{ child.label }}</span>
+                <span v-if="child.hint" class="ctx-hint mono">{{ child.hint }}</span>
+              </button>
+            </div>
+          </div>
         </template>
       </motion.div>
     </AnimatePresence>
@@ -86,6 +107,8 @@ function close() {
 
 function pick(item) {
   if (item.disabled) return
+  // 带子菜单的项只负责展开，本身不执行动作。
+  if (item.children && item.children.length) return
   emit('select', item.action)
   // 复制路径、进子菜单这类，动作后菜单还要留着。
   if (!item.keepOpen) close()
@@ -186,6 +209,38 @@ onBeforeUnmount(unbind)
   border-radius: 8px;
   background: rgb(var(--v-theme-surface));
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.24);
+}
+.ctx-group {
+  position: relative;
+}
+.ctx-sub {
+  position: absolute;
+  left: 100%;
+  top: -4px;
+  z-index: 1;
+  display: none;
+  min-width: 180px;
+  padding: 4px;
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.12);
+  border-radius: 8px;
+  background: rgb(var(--v-theme-surface));
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.24);
+}
+.ctx-group.has-sub:hover > .ctx-sub {
+  display: block;
+}
+.ctx-label {
+  flex: 0 0 auto;
+}
+.ctx-hint {
+  margin-left: auto;
+  padding-left: 12px;
+  font-size: 11px;
+  opacity: 0.5;
+}
+.ctx-arrow {
+  margin-left: auto;
+  opacity: 0.6;
 }
 .ctx-item {
   display: flex;

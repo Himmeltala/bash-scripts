@@ -41,6 +41,25 @@ test('设置了坏行也剔掉', () => {
   assert.equal(warnings.length, 1)
 })
 
+test('命令、快捷键、提供者与权限也校验', () => {
+  const { extension, warnings } = sanitizeExtension({
+    id: 'demo',
+    permissions: ['files', '', 3],
+    contributes: {
+      commands: [{ id: 'ok', label: '命令', run: () => {} }, { id: 'bad', label: '缺命令' }],
+      keybindings: [{ command: 'ok', key: 'Ctrl+K' }, { command: 'x', key: '' }],
+      'editor.completions': [() => [], 42],
+      'editor.hovers': [{ provide: () => 'x' }],
+    },
+  })
+  assert.equal(extension.permissions.length, 1)
+  assert.equal(extension.contributes.commands.length, 1)
+  assert.equal(extension.contributes.keybindings.length, 1)
+  assert.equal(extension.contributes['editor.completions'].length, 1)
+  assert.equal(extension.contributes['editor.hovers'].length, 1)
+  assert.equal(warnings.length, 3)
+})
+
 test('setExtensions 启动扩展，替换清单前先清理', () => {
   const events = []
   const extension = {

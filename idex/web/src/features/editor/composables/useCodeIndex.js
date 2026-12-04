@@ -24,6 +24,8 @@ export function useCodeIndex({
   flash,
   client = api,
   disabledServers = () => new Set(),
+  // 扩展的悬停文本提供者：有内容就不问语言服务器。
+  hoverProvider = null,
 }) {
   // 查定义时的转圈，以及多个候选时的那张列表。
   const defining = ref(false)
@@ -329,9 +331,10 @@ export function useCodeIndex({
     )
   }
 
-  // 鼠标停在标识符上一会儿：浮层显示类型与文档，换位置或移出就收起。
+  // 悬停先问扩展，再问语言服务器。
   function onHover({ path, line, character, x, y }) {
-    if (path !== activePath.value || !serverReady.value) return
+    if (path !== activePath.value) return
+    if (!serverReady.value && !hoverProvider) return
     const key = `${path}:${line}:${character}`
     const left = Math.max(8, Math.min(x + 14, window.innerWidth - 448))
     const top = Math.max(8, Math.min(y + 14, window.innerHeight - 228))
@@ -345,25 +348,35 @@ export function useCodeIndex({
     if (!editor || !editor.path) return
     const seq = ++hoverSeq
     Object.assign(hoverTip, { on: true, x: left, y: top, text: '读取悬停…' })
-    client
-      .hover(wsId(), path, editor.text, line, character)
-      .then((data) => {
-        if (seq !== hoverSeq) return
-        const text = (data && data.hover && data.hover.text) || ''
-        hoverCache.set(key, text)
-        if (hoverCache.size > 200) hoverCache.delete(hoverCache.keys().next().value)
-        if (!text) {
-          hoverTip.on = false
-          return
+    const run = async () => {
+      let text = ''
+      if (hoverProvider) {
+        try {
+          text = await hoverProvider({ path, text: editor.text, line, character })
+        } catch (err) {
+          text = ''
         }
-        hoverTip.text = text
-      })
-      .catch((err) => {
-        if (seq === hoverSeq) {
-          hoverTip.on = false
-          flash(err.message)
-        }
-      })
+      }
+      if (seq !== hoverSeq) return
+      if (!text && serverReady.value) {
+        const data = await client.hover(wsId(), path, editor.text, line, character)
+        text = (data && data.hover && data.hover.text) || ''
+      }
+      if (seq !== hoverSeq) return
+      hoverCache.set(key, text)
+      if (hoverCache.size > 200) hoverCache.delete(hoverCache.keys().next().value)
+      if (!text) {
+        hoverTip.on = false
+        return
+      }
+      hoverTip.text = text
+    }
+    run().catch((err) => {
+      if (seq === hoverSeq) {
+        hoverTip.on = false
+        flash(err.message)
+      }
+    })
   }
 
   function onHoverEnd({ path } = {}) {

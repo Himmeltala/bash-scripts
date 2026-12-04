@@ -3,18 +3,20 @@
  * @Date: 2026-12-04 18:10:00
  * @LastEditors: Himmeltala
  * @LastEditTime: 2026-12-04 18:10:00
- * @FilePath: \idex\web\test\pluginSchema.test.js
+ * @FilePath: \idex\web\test\extensionSettings.test.js
  * @Description: 插件设置项校验、展平与插件设置读取。
  */
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   normalizeSettingValue,
-  pluginSettingKey,
-  pluginSettingRows,
+  extensionSettingKey,
+  extensionSettingRows,
+  extensionSettingStorageKey,
+  extensionSettingValue,
   validSettingRow,
-} from '../src/features/extensions/lib/pluginSchema.js'
-import { pluginSettingsAccess } from '../src/features/extensions/lib/pluginValues.js'
+} from '../src/features/extensions/lib/extensionSettings.js'
+import { extensionSettingsAccess } from '../src/features/extensions/lib/extensionValues.js'
 
 function catalog() {
   return [
@@ -38,23 +40,23 @@ function catalog() {
   ]
 }
 
-test('设置键带插件前缀', () => {
-  assert.equal(pluginSettingKey('prettier', 'semi'), 'plugin.prettier.semi')
+test('设置键带扩展前缀', () => {
+  assert.equal(extensionSettingKey('prettier', 'semi'), 'extension.prettier.semi')
 })
 
 test('不合法设置行被丢掉，合法的补上分类与图标', () => {
   const warnings = []
-  const rows = pluginSettingRows(catalog(), ['prettier', 'plain'], (text) => warnings.push(text))
+  const rows = extensionSettingRows(catalog(), ['prettier', 'plain'], (text) => warnings.push(text))
   assert.equal(rows.length, 1)
-  assert.equal(rows[0].key, 'plugin.prettier.semi')
+  assert.equal(rows[0].key, 'extension.prettier.semi')
   assert.equal(rows[0].group, 'Prettier')
   assert.equal(rows[0].icon, 'mdi-code-json')
-  assert.equal(rows[0].plugin, 'prettier')
+  assert.equal(rows[0].extensionId, 'prettier')
   assert.equal(warnings.length, 3)
 })
 
-test('没安装的插件不贡献设置项', () => {
-  assert.deepEqual(pluginSettingRows(catalog(), []), [])
+test('没安装的扩展不贡献设置项', () => {
+  assert.deepEqual(extensionSettingRows(catalog(), []), [])
 })
 
 test('枚举没有候选项、数值没有默认值都算不合法', () => {
@@ -84,7 +86,27 @@ test('读回的值按声明校验：类型、范围、枚举都对不上就回�
   assert.equal(normalizeSettingValue({ type: 'string', default: '' }, 5), '')
 })
 
-test('插件设置读取：默认值兜底，本地值优先，坏数据不算数', () => {
+test('工作区作用域按工作区各存一份', () => {
+  const row = { key: 'width', type: 'int', default: 80, scope: 'workspace' }
+  assert.equal(extensionSettingStorageKey('demo', row, 'ws1'), 'extension.demo.width@ws1')
+  assert.equal(extensionSettingStorageKey('demo', row, 'ws2'), 'extension.demo.width@ws2')
+  assert.equal(extensionSettingStorageKey('demo', { key: 'width' }, 'ws1'), 'extension.demo.width')
+
+  const values = { 'extension.demo.width@ws1': 120, 'extension.demo.width@ws2': 100 }
+  assert.equal(extensionSettingValue(values, 'demo', row, 'ws1'), 120)
+  assert.equal(extensionSettingValue(values, 'demo', row, 'ws3'), 80)
+})
+
+test('改名迁移：新键没值时按 aliases 读旧键', () => {
+  const row = { key: 'printWidth', type: 'int', default: 80, aliases: ['maxWidth'] }
+  assert.equal(extensionSettingValue({ 'extension.demo.maxWidth': 100 }, 'demo', row), 100)
+  assert.equal(
+    extensionSettingValue({ 'extension.demo.maxWidth': 100, 'extension.demo.printWidth': 120 }, 'demo', row),
+    120,
+  )
+})
+
+test('扩展设置读取：默认值兜底，本地值优先，坏数据不算数', () => {
   const original = globalThis.localStorage
   const store = new Map()
   globalThis.localStorage = {
@@ -93,14 +115,14 @@ test('插件设置读取：默认值兜底，本地值优先，坏数据不算�
   }
   try {
     const extension = { id: 'demo', settings: { schema: [{ key: 'semi', type: 'bool', default: true }] } }
-    const access = pluginSettingsAccess(extension)
+    const access = extensionSettingsAccess(extension)
     assert.equal(access.get('semi'), true)
     assert.equal(access.get('missing'), undefined)
 
-    store.set('idex.plugins.settings', JSON.stringify({ 'plugin.demo.semi': false }))
+    store.set('idex.extensions.settings', JSON.stringify({ 'extension.demo.semi': false }))
     assert.equal(access.get('semi'), false)
 
-    store.set('idex.plugins.settings', '{oops')
+    store.set('idex.extensions.settings', '{oops')
     assert.equal(access.get('semi'), true)
   } finally {
     globalThis.localStorage = original

@@ -22,6 +22,7 @@
     "./tool-api": "./dist/toolApi.js",
     "./logs": "./dist/logs.js",
     "./text": "./dist/text.js",
+    "./markdown": "./dist/markdown.js",
     "./layouts": "./dist/layouts.js",
     "./feedbacks": "./dist/feedbacks.js",
     "./vite-preset": "./vite-preset.js",

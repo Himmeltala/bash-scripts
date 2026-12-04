@@ -87,7 +87,7 @@
 import { computed, defineAsyncComponent, onBeforeUnmount, provide, ref, watch } from 'vue'
 import { SplitHandle } from '@bash-scripts/web-shared/layouts'
 import { DEFAULT_DOCK_HEIGHT, DEFAULT_DOCK_WIDTH, useDockStore } from '../../../stores/dock'
-import { usePluginsStore } from '../../../stores/plugins'
+import { useExtensionsStore } from '../../../stores/extensions'
 import { extensionHost } from '../../extensions/index.js'
 import { EXTENSION_SERVICES_KEY, extensionServices } from '../../extensions/lib/services.js'
 import { DOCK_VIEWS } from '../lib/views'
@@ -100,21 +100,21 @@ const props = defineProps({
 })
 
 const dock = useDockStore()
-const plugins = usePluginsStore()
-// 扩展也能往 Dock 里放视图，形状与 DOCK_VIEWS 一样。
+const extensions = useExtensionsStore()
+// 扩展也能往 Dock 放视图，形状同 DOCK_VIEWS。
 const contributed = computed(() =>
   extensionHost
-    .point('dock.views', plugins.installed)
-    // 贡献点内容在登记时已校验过，这里再挡一次手写的坏条目。
+    .point('dock.views', extensions.installed)
+    // 再挡一次坏条目。
     .filter((item) => item && item.id && item.title && typeof item.load === 'function'),
 )
-// 扩展视图里用 inject(EXTENSION_SERVICES_KEY) 拿到 idex 能力。
+// 扩展视图用 inject(EXTENSION_SERVICES_KEY) 拿 idex 能力。
 provide(EXTENSION_SERVICES_KEY, extensionServices)
 const allViews = computed(() => [...DOCK_VIEWS, ...contributed.value])
 const views = computed(() =>
   allViews.value.filter((item) => (typeof item.available === 'function' ? item.available(props.ws) : true)),
 )
-// 异步组件按 id 缓存，重进面板不重新创建。
+// 异步组件按 id 缓存。
 const asyncViews = new Map()
 const asyncEntries = new Map()
 function asyncOf(cache, id, load) {

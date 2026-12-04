@@ -25,7 +25,7 @@
 
     <div class="list">
       <p v-if="error" class="none bad">{{ error }}</p>
-      <p v-else-if="loading && !items.length" class="none">正在读取…</p>
+      <LoadingState v-else-if="loading && !items.length" hint="正在读取…" />
       <EmptyState
         v-else-if="!items.length"
         icon="mdi-text-box-outline"
@@ -72,7 +72,7 @@
 
 <script setup>
 import { computed, onMounted, reactive } from 'vue'
-import { EmptyState } from '@bash-scripts/web-shared/layouts'
+import { EmptyState, LoadingState } from '@bash-scripts/web-shared/layouts'
 import { storeToRefs } from 'pinia'
 import { copyText } from '@bash-scripts/web-shared'
 import { useAppLogsStore } from '../../../stores/appLogs'

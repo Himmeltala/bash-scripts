@@ -10,6 +10,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { EXTENSION_API, createExtensionHost } from '../src/features/extensions/lib/host.js'
 import { createEditorApi } from '../src/features/extensions/lib/editor.js'
+import { createCommandApi } from '../src/features/extensions/lib/commands.js'
 
 function fakeExtension() {
   return {
@@ -103,6 +104,57 @@ test('菜单项抛错只丢这一项，其余照常', () => {
   const { editor } = setup([bad])
   const items = editor.menuItems({ path: 'a.js' })
   assert.deepEqual(items.map((item) => item.action), ['ext.demo.ok'])
+})
+
+test('命令与快捷键：列表带前缀，快捷键指向命令', () => {
+  const ext = fakeExtension()
+  ext.contributes.commands = [{ id: 'hello', label: '问候', run: (ctx) => ctx.wsId }]
+  ext.contributes.keybindings = [{ command: 'hello', key: 'Ctrl+Alt+K' }]
+  const { host } = setup([ext])
+  const commands = createCommandApi(host)
+  const list = commands.list(['demo'])
+  assert.equal(list[0].id, 'ext.demo.hello')
+  assert.equal(list[0].run({ wsId: 'w1' }), 'w1')
+
+  const bindings = commands.keybindings(['demo'])
+  assert.equal(bindings.length, 1)
+  assert.equal(bindings[0].key, 'Ctrl+Alt+K')
+  assert.equal(bindings[0].commandId, 'ext.demo.hello')
+  assert.equal(commands.keybindings([]).length, 0)
+})
+
+test('补全、悬停、诊断提供者按顺序返回内容', async () => {
+  const ext = fakeExtension()
+  ext.contributes['editor.completions'] = [
+    () => ({ items: [{ label: 'alpha' }] }),
+    { provide: async () => [{ label: 'beta' }] },
+  ]
+  ext.contributes['editor.hovers'] = [() => '']
+  ext.contributes['editor.diagnostics'] = [async () => [{ line: 0, severity: 'warning', message: '注意' }]]
+  const { editor } = setup([ext])
+  const items = await editor.completions({ path: 'a.js', text: '' }, ['demo'])
+  assert.deepEqual(items.map((item) => item.label), ['alpha', 'beta'])
+  assert.equal(await editor.hover({ path: 'a.js', text: '' }, ['demo']), '')
+  const diags = await editor.diagnostics({ path: 'a.js', text: '' }, ['demo'])
+  assert.equal(diags.length, 1)
+  assert.equal(diags[0].message, '注意')
+})
+
+test('菜单项支持子菜单与提示', () => {
+  const ext = fakeExtension()
+  ext.contributes['editor.menus'] = [
+    {
+      id: 'more',
+      label: '更多',
+      hint: 'Alt+M',
+      children: [{ id: 'child', label: '子项', run: () => 'child-run' }],
+    },
+  ]
+  const { editor } = setup([ext])
+  const [item] = editor.menuItems({ path: 'a.js' })
+  assert.equal(item.hint, 'Alt+M')
+  assert.equal(item.children[0].action, 'ext.demo.more.child')
+  assert.equal(item.children[0].run(), 'child-run')
 })
 
 test('没有扩展时菜单为空，格式化返回 null', async () => {

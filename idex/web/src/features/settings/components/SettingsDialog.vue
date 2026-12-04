@@ -45,13 +45,13 @@
             <span class="nav-text">{{ item.title }}</span>
           </button>
         </template>
-        <!-- 插件设置排在系统设置之后，用一条分隔线隔开。 -->
-        <template v-if="!searching && pluginNavGroups.length">
+        <!-- 扩展设置排在系统设置之后，用一条分隔线隔开。 -->
+        <template v-if="!searching && extensionNavGroups.length">
           <div class="nav-divider" role="separator">
-            <span>插件</span>
+            <span>扩展</span>
           </div>
           <button
-            v-for="group in pluginNavGroups"
+            v-for="group in extensionNavGroups"
             :key="group.title"
             type="button"
             class="nav-item"
@@ -167,18 +167,18 @@ const searching = computed(() => !!query.value.trim() || onlyModified.value)
 const visibleSchema = computed(() => settings.schema.filter((item) => !item.hidden))
 
 // 导航分类来自登记表；每类带一个「有修改」的小点。
-// 一个插件一个分类，统一排在系统内置分类后面。
+// 一个扩展一个分类，排在系统分类后面。
 const allNavGroups = computed(() =>
   groupSettings(visibleSchema.value).map((group) => ({
     title: group.title,
-    // 插件可以给自己的分类带图标；其余沿用登记表里的分类图标。
+    // 扩展分类可自带图标，其余用登记表的。
     icon: group.items[0]?.icon || groupIcon(group.title),
-    plugin: !!group.items[0]?.plugin,
+    extension: !!group.items[0]?.extensionId,
     dirty: groupModified(group, dirtySet.value),
   })),
 )
-const navGroups = computed(() => allNavGroups.value.filter((group) => !group.plugin))
-const pluginNavGroups = computed(() => allNavGroups.value.filter((group) => group.plugin))
+const navGroups = computed(() => allNavGroups.value.filter((group) => !group.extension))
+const extensionNavGroups = computed(() => allNavGroups.value.filter((group) => group.extension))
 
 // 只读诊断分类不在设置登记表里，切换其中的开关会让 navGroups 重算，别把当前分类顶回第一项。
 const diagnosticIds = new Set(DIAGNOSTIC_SECTIONS.map((item) => item.id))

@@ -9,7 +9,7 @@
 
 const runners = new Map()
 
-// 编辑器挂载时登记自己的执行器，卸载时交回；返回的函数正好给 onBeforeUnmount 用。
+// 挂载时登记执行器，返回的函数给 onBeforeUnmount 用。
 export function registerEditorCommands(path, run) {
   if (!path) return () => {}
   runners.set(path, run)

@@ -6,7 +6,7 @@
  * @FilePath: \idex\web\src\features\extensions\lib\validate.js
  * @Description: 扩展声明的校验：贡献点内容与设置项的坏条目在登记前就剔掉。
  */
-import { validSettingRow } from './pluginSchema.js'
+import { validSettingRow } from './extensionSettings.js'
 
 function validMenu(item) {
   return !!item && typeof item.id === 'string' && !!item.id
@@ -32,16 +32,37 @@ function validStatusItem(item) {
     && (typeof item.text === 'string' || typeof item.title === 'string')
 }
 
-// 认识的贡献点按各自形状校验；以后新增的点先原样放行，由使用方自己兜底。
+function validCommand(item) {
+  return !!item && typeof item.id === 'string' && !!item.id
+    && typeof item.label === 'string' && !!item.label
+    && typeof item.run === 'function'
+}
+
+function validKeybinding(item) {
+  return !!item && typeof item.command === 'string' && !!item.command
+    && typeof item.key === 'string' && !!item.key.trim()
+}
+
+function validProvider(item) {
+  return typeof item === 'function'
+    || (!!item && typeof item.provide === 'function')
+}
+
+// 认识的贡献点按形状校验，新增的点先原样放行。
 const CHECKS = {
   'editor.menus': validMenu,
   'editor.formatters': validFormatter,
+  'editor.completions': validProvider,
+  'editor.hovers': validProvider,
+  'editor.diagnostics': validProvider,
   'dock.views': validDockView,
   'statusbar.items': validStatusItem,
+  commands: validCommand,
+  keybindings: validKeybinding,
 }
 
 function filterPoint(point, value, warnings) {
-  // 不认识的贡献点原样保留，形状由认领它的功能自己兜。
+  // 不认识的贡献点原样保留。
   const check = CHECKS[point]
   if (!check) return value
   const values = Array.isArray(value) ? value : [value]
@@ -52,7 +73,7 @@ function filterPoint(point, value, warnings) {
   })
 }
 
-// 返回清理过的扩展与告警；扩展本体不改，复制一份。
+// 返回清理过的扩展与告警，不改原对象。
 export function sanitizeExtension(extension) {
   const warnings = []
   const clean = { ...extension }
@@ -65,6 +86,15 @@ export function sanitizeExtension(extension) {
       if (present) contributes[point] = kept
     }
     clean.contributes = contributes
+  }
+
+  if (extension.permissions !== undefined) {
+    if (!Array.isArray(extension.permissions)) {
+      warnings.push('permissions 必须是数组，已忽略')
+      clean.permissions = []
+    } else {
+      clean.permissions = extension.permissions.filter((perm) => typeof perm === 'string' && perm)
+    }
   }
 
   if (extension.settings && Array.isArray(extension.settings.schema)) {

@@ -820,7 +820,7 @@ import { dirName } from '../../../utils/format'
 import { diffMarks, hunkOriginal, parseDiffHunks } from '../../editor/core/diffLines'
 import { usePreferencesStore } from '../../../stores/preferences'
 import { useSettingsStore } from '../../../stores/settings'
-import { usePluginsStore } from '../../../stores/plugins'
+import { useExtensionsStore } from '../../../stores/extensions'
 import { useEditorSettings, useShortcutBindings } from '../../settings/composables/useSettings'
 import { useSplitPane } from '@bash-scripts/web-shared'
 
@@ -958,6 +958,8 @@ const {
   reloadDir: (path) => treeRef.value?.reloadDir(dirName(path)),
   flash: (text) => flash(text),
   disabledServers: () => new Set(settings.get('lsp.disabled') || []),
+  hoverProvider: ({ path, text, line, character }) =>
+    editorHost.hover({ path, text, line, character }, extensions.installed),
 })
 
 // 代码编辑器的补全与格式化适配器：拿当前工作区、当前草稿全文去问服务端。
@@ -969,8 +971,15 @@ function capabilitiesOf(path) {
 }
 
 const editorViewProps = computed(() => ({
-  complete: ({ path, text, line, character, trigger }) =>
-    api.completion(props.ws.id, path, text, line, character, trigger),
+  // 先收扩展给的补全项，一条都没有再问语言服务器。
+  complete: async ({ path, text, line, character, trigger }) => {
+    const items = await editorHost.completions(
+      { path, text, line, character, trigger },
+      extensions.installed,
+    )
+    if (items.length) return { items }
+    return api.completion(props.ws.id, path, text, line, character, trigger)
+  },
   // 先问扩展（Prettier 有配置才接），不接再交给语言服务器。
   format: async ({ path, text }) => {
     const formatted = await editorHost.format({
@@ -978,7 +987,7 @@ const editorViewProps = computed(() => ({
       path,
       text,
       readFile: loadFile,
-      enabled: plugins.installed,
+      enabled: extensions.installed,
     })
     if (typeof formatted === 'string') return { text: formatted }
     if (!capabilitiesOf(path).formatting) {
@@ -1030,6 +1039,8 @@ const {
   activePath,
   editorOf,
   onOpen: (loc) => openLocation(loc),
+  extraDiagnostics: ({ path, text }) =>
+    editorHost.diagnostics({ path, text }, extensions.installed),
   serverDisabled: (path) => {
     const id = handlerOf(path).server
     return !!(id && (settings.get('lsp.disabled') || []).includes(id))
@@ -1038,7 +1049,7 @@ const {
 
 const quickRows = computed(() => filterPaths(quickAsk.files, quickAsk.filter))
 
-// 右键标识符弹出的代码菜单：位置、词，以及来源文件与行列。
+// 右键菜单的位置、词与来源文件行列。
 const symMenu = reactive({ on: false, x: 0, y: 0, path: '', line: 0, character: 0, word: '', items: [] })
 // 扩展贡献的菜单动作：点中时按 action 找回扩展给的执行函数。
 const menuRuns = new Map()
@@ -1126,7 +1137,7 @@ const { size: treeWidth, resizing, start: startSplit, reset: resetSplit } = useS
 // 搜索：query 非空时左侧换成结果列表，模式在文件名与内容之间切换。
 const preferences = usePreferencesStore()
 const settings = useSettingsStore()
-const plugins = usePluginsStore()
+const extensions = useExtensionsStore()
 const editorSettings = useEditorSettings()
 const shortcuts = useShortcutBindings()
 const { searchMode: mode } = storeToRefs(preferences)
@@ -1355,7 +1366,7 @@ async function toggleSource(path) {
   refreshDiagnostics(path)
 }
 
-// 右键编辑器任意位置：符号动作（有词时）、编辑动作、格式化与扩展项合成一张菜单。
+// 符号动作、编辑动作、格式化与扩展项合成一张菜单。
 function openSymbolMenu(payload) {
   const ctx = {
     wsId: props.ws.id,
@@ -1377,7 +1388,7 @@ function openSymbolMenu(payload) {
   if (payload.word) items.push(...SYMBOL_MENU, { sep: true })
   const canFormat =
     !!capabilitiesOf(payload.path).formatting ||
-    editorHost.formattersFor(payload.path, plugins.installed).length > 0
+    editorHost.formattersFor(payload.path, extensions.installed).length > 0
   items.push(...EDIT_MENU, {
     action: 'format',
     label: '格式化文档',
@@ -1385,16 +1396,39 @@ function openSymbolMenu(payload) {
     disabled: !canFormat,
   })
   menuRuns.clear()
-  const contributed = editorHost.menuItems(ctx, plugins.installed)
+  const contributed = editorHost.menuItems(ctx, extensions.installed)
   if (contributed.length) {
     items.push({ sep: true })
+    // 不同扩展的菜单项之间空一行；子菜单的动作也登记进来。
+    let lastGroup = ''
     for (const item of contributed) {
-      menuRuns.set(item.action, item.run)
-      items.push({ action: item.action, label: item.label, icon: item.icon, disabled: item.disabled })
+      if (lastGroup && item.group !== lastGroup) items.push({ sep: true })
+      lastGroup = item.group
+      registerMenuRuns(item)
+      items.push({
+        action: item.action,
+        label: item.label,
+        icon: item.icon,
+        hint: item.hint,
+        disabled: item.disabled,
+        children: (item.children || []).map((child) => ({
+          action: child.action,
+          label: child.label,
+          icon: child.icon,
+          hint: child.hint,
+          disabled: child.disabled,
+        })),
+      })
     }
   }
   symMenu.items = items
   symMenu.on = true
+}
+
+// 扩展菜单项与子菜单项的执行函数登记到同一张表。
+function registerMenuRuns(item) {
+  if (item.run) menuRuns.set(item.action, item.run)
+  for (const child of item.children || []) registerMenuRuns(child)
 }
 
 // 菜单动作分派：扩展项走扩展给的函数，编辑命令走编辑器命令通道，其余是符号动作。
@@ -1830,12 +1864,8 @@ async function downloadSelection() {
 }
 
 async function copySelection() {
-  try {
-    await navigator.clipboard.writeText(selectedPaths.value.join('\n'))
-    flash(`已复制 ${selectedPaths.value.length} 条路径`)
-  } catch (err) {
-    flash('复制失败，浏览器不允许写剪贴板')
-  }
+  const ok = await copyText(selectedPaths.value.join('\n'))
+  flash(ok ? `已复制 ${selectedPaths.value.length} 条路径` : '复制失败，浏览器不允许写剪贴板')
 }
 
 function reloadParents(paths) {
@@ -2017,10 +2047,10 @@ const {
 // 浏览页给扩展的常用能力：发提示、按行打开文件。
 const PANEL_SERVICES = ['notify', 'openFile']
 
-// 扩展放状态栏的小条目；点一下执行它自己的命令。
+// 状态栏上的扩展条目，点一下执行自己的命令。
 const statusbarItems = computed(() =>
   extensionHost
-    .point('statusbar.items', plugins.installed)
+    .point('statusbar.items', extensions.installed)
     .filter((item) => item && item.id && (item.text || item.title)),
 )
 

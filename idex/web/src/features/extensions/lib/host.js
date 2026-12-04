@@ -14,7 +14,6 @@ function supports(extension) {
   return !extension.apiVersion || extension.apiVersion <= EXTENSION_API
 }
 
-// 贡献点统一成一张表：contributes 里的每一项都按数组存放。
 export function contributionsOf(extension) {
   const points = new Map()
   if (!extension.contributes || typeof extension.contributes !== 'object') return points
@@ -31,10 +30,10 @@ export function contributionsOf(extension) {
 export function createExtensionHost(initial = [], { settingsFor = null } = {}) {
   let entries = []
   const disposers = new Map()
-  // 安装清单：为 null 时全部算启用；App 会按实际的安装状态同步。
+  // 安装清单：为 null 时全部算启用，App 按实际安装状态同步。
   let enabledFilter = null
 
-  // 扩展的设置由设置弹窗渲染；这里只把当前值交给扩展。
+  // 设置弹窗负责渲染，这里只把当前值交给扩展。
   function settingsOf(extension) {
     if (!settingsFor) return null
     try {
@@ -44,14 +43,14 @@ export function createExtensionHost(initial = [], { settingsFor = null } = {}) {
     }
   }
 
-  // 没给安装清单就全用；给了就只算已安装的。
+  // 没给安装清单就全用。
   function active(enabled) {
     if (!Array.isArray(enabled)) return entries
     const set = new Set(enabled)
     return entries.filter((entry) => set.has(entry.extension.id))
   }
 
-  // 某个贡献点上、已安装扩展给出的值，附上所属扩展。
+  // 某个贡献点上已安装扩展给出的值，附上所属扩展。
   function contributions(point, enabled) {
     const items = []
     for (const entry of active(enabled)) {
@@ -81,8 +80,7 @@ export function createExtensionHost(initial = [], { settingsFor = null } = {}) {
     return !enabledFilter || enabledFilter.has(id)
   }
 
-  // 扩展可选地给 activate(context)，返回的函数在卸载或重载前调用。
-  // 只有已安装的扩展才启动，卸载后立即清理。
+  // activate 返回的函数在卸载或重载前调用；只有已安装的扩展才启动。
   function syncActive() {
     for (const entry of entries) {
       const id = entry.extension.id
@@ -109,7 +107,7 @@ export function createExtensionHost(initial = [], { settingsFor = null } = {}) {
     }
   }
 
-  // 扩展是异步加载的，加载完把清单换进来，宿主与各处使用方立即生效。
+  // 扩展异步加载，加载完把清单换进来。
   function setExtensions(list) {
     deactivateAll()
     entries = (list || [])
@@ -119,7 +117,7 @@ export function createExtensionHost(initial = [], { settingsFor = null } = {}) {
     return entries.map((entry) => entry.extension)
   }
 
-  // 安装状态变化时调用：启用的启动、卸载的清理。
+  // 安装状态变化：启用的启动、卸载的清理。
   function setEnabled(list) {
     enabledFilter = Array.isArray(list) ? new Set(list) : null
     syncActive()

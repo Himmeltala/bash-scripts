@@ -10,7 +10,15 @@ import { computed, onBeforeUnmount, reactive, ref } from 'vue'
 import { api } from '../../../utils/api.js'
 import { markersOf, statsOf } from '../core/diagnostics.js'
 
-export function useDiagnostics({ wsId, activePath, editorOf, onOpen, serverDisabled = () => false }) {
+export function useDiagnostics({
+  wsId,
+  activePath,
+  editorOf,
+  onOpen,
+  serverDisabled = () => false,
+  // 扩展诊断，与语言服务器结果一起展示。
+  extraDiagnostics = null,
+}) {
   const problems = ref([])
   const problemsAsk = reactive({ on: false })
   const problemsLoading = ref(false)
@@ -43,8 +51,18 @@ export function useDiagnostics({ wsId, activePath, editorOf, onOpen, serverDisab
       }
       problemsLoading.value = true
       try {
+        let extra = []
+        if (extraDiagnostics) {
+          try {
+            extra = (await extraDiagnostics({ path, text: editor.text })) || []
+          } catch (err) {
+            extra = []
+          }
+        }
         const data = await api.diagnostics(wsId(), path, editor.text)
-        if (seq === diagSeq && path === activePath.value) problems.value = data.diagnostics || []
+        if (seq === diagSeq && path === activePath.value) {
+          problems.value = [...(data.diagnostics || []), ...extra]
+        }
       } catch (err) {
         if (seq === diagSeq && path === activePath.value) problems.value = []
       } finally {

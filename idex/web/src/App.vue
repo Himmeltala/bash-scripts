@@ -50,6 +50,7 @@
 
     <ToastHost v-model="snack.on" :text="snack.text" :color="snack.color" />
     <SettingsDialog v-model="settingsOpen" />
+    <CommandPalette v-model="commandOpen" :ws-id="currentId || ''" />
 
     <v-main class="fill-height">
       <div ref="shellRef" class="shell">
@@ -143,8 +144,10 @@ import {
 import { applyEditorFont } from './features/editor/core/fonts'
 import { useTerminalsStore } from './stores/terminals'
 import { useDockStore } from './stores/dock'
-import { usePluginsStore } from './stores/plugins'
-import { extensionHost } from './features/extensions/index.js'
+import { useExtensionsStore } from './stores/extensions'
+import { extensionCommands, extensionHost } from './features/extensions/index.js'
+import { setExtensionWorkspace } from './features/extensions/lib/scope.js'
+import CommandPalette from './features/extensions/components/CommandPalette.vue'
 import { rememberTheme } from './plugins/vuetify'
 
 const VIEW_KEY = 'idex-ws'
@@ -186,13 +189,16 @@ const preferences = usePreferencesStore()
 const settings = useSettingsStore()
 const terminals = useTerminalsStore()
 const dock = useDockStore()
-const plugins = usePluginsStore()
-// 扩展生命周期跟着安装状态走：启用的启动，卸载的立即清理。
+const extensions = useExtensionsStore()
+const commandOpen = ref(false)
+// 扩展启用即启动，卸载即清理。
 watch(
-  () => plugins.installed,
+  () => extensions.installed,
   (ids) => extensionHost.setEnabled(ids),
   { deep: true, immediate: true },
 )
+// 工作区作用域的扩展设置跟随当前工作区。
+watch(currentId, (id) => setExtensionWorkspace(id), { immediate: true })
 const shortcuts = useShortcutBindings()
 const header = useHeaderSettings()
 const editorSettings = useEditorSettings()
@@ -235,6 +241,22 @@ watch(
 
 // 终端快捷键是全局的：显示/收起、新建、关闭当前，切工作区不影响。
 function onGlobalKey(event) {
+  // 命令面板与扩展快捷键优先于内置快捷键。
+  if ((event.ctrlKey || event.metaKey) && event.shiftKey && String(event.key).toLowerCase() === 'p') {
+    event.preventDefault()
+    commandOpen.value = !commandOpen.value
+    return
+  }
+  for (const binding of extensionCommands.keybindings(extensions.installed)) {
+    if (!matchesBinding(binding.key, event)) continue
+    event.preventDefault()
+    try {
+      binding.run({ wsId: currentId.value || '' })
+    } catch (err) {
+      toast(err && err.message ? err.message : '扩展命令出错', 'error')
+    }
+    return
+  }
   const keys = shortcuts.value
   if (matchesBinding(keys.terminalToggle, event)) {
     if (!currentId.value) return

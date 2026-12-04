@@ -1,0 +1,49 @@
+# idex 扩展
+
+idex 的扩展目录。每个扩展一个目录，构建期自动收编；安装状态只记在本机。
+
+## 目录结构
+
+```
+lib/exts/idex/
+  extension-api.d.ts     扩展接口类型说明
+  _template/             新扩展骨架，复制改名后使用
+  <名称>-ext/
+    package.json         名称、版本、说明（版本与说明只写这里）
+    README.md            扩展文档，扩展面板里「文档」按钮展示
+    src/index.js         默认导出扩展对象
+    node_modules/        本扩展自己的依赖
+```
+
+## 新建扩展
+
+1. 复制 `_template/` 为 `<名称>-ext/`。
+2. 改 `package.json` 的 `name`、`version`、`description`。
+3. 改 `src/index.js` 的 `id`、`name` 与贡献点。
+4. 写 `README.md`：做什么、怎么用、设置项、需要的权限。
+5. 在扩展目录里 `npm install` 装自己的依赖。
+
+`id` 全局唯一，重复的会被跳过。`README.md` 缺失时扩展面板会把它列为问题。
+
+## 贡献点
+
+贡献点写在 `contributes` 里，idex 对应位置按名字取。当前有人认领的：
+
+| 贡献点 | 用在哪 |
+| --- | --- |
+| `editor.menus` | 编辑器右键菜单 |
+| `editor.formatters` | 格式化文档 |
+| `editor.completions` | 补全 |
+| `editor.hovers` | 悬停提示 |
+| `editor.diagnostics` | 诊断 |
+| `dock.views` | 底部 Dock 视图 |
+| `statusbar.items` | 资源管理器状态栏 |
+| `commands` / `keybindings` | 命令面板与全局快捷键 |
+
+各贡献点的字段见 `extension-api.d.ts` 与 `_template/src/index.js`。
+
+## 设置与激活
+
+- `settings.schema` 声明设置项，设置弹窗自动生成分类；`scope: 'workspace'` 按工作区各存一份，`aliases` 用于改名迁移。
+- `activate(context)` 可选，返回的函数在卸载或重载前调用；只有已安装的扩展会启动。
+- 扩展拿到的上下文里有 `settings` 与 `services`（发提示、按行打开文件等），不直接依赖 idex 组件。

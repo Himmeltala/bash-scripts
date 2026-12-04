@@ -1,0 +1,114 @@
+// idex 扩展接口（第 2 版）。扩展默认导出一个 Extension 对象。
+
+export interface ExtensionServices {
+  /** 发一条全局提示。 */
+  notify?: (text: string, color?: string) => void
+  /** 在资源管理器里按行打开文件。 */
+  openFile?: (path: string, line?: number) => void
+  [key: string]: unknown
+}
+
+export interface ExtensionContext {
+  wsId?: string
+  path?: string
+  text?: string
+  line?: number
+  character?: number
+  trigger?: string
+  settings: { get(key: string): unknown }
+  services: ExtensionServices
+}
+
+export interface SettingRow {
+  key: string
+  label?: string
+  description?: string
+  type: 'bool' | 'int' | 'float' | 'string' | 'enum' | 'dir_list'
+  default: unknown
+  choices?: { title: string; value: string }[]
+  minimum?: number
+  maximum?: number
+  /** 'workspace' 时每个工作区各存一份。 */
+  scope?: 'workspace'
+  /** 改名迁移：新键没有值时按这些旧键读。 */
+  aliases?: string[]
+}
+
+export interface MenuItem {
+  id: string
+  label: string
+  icon?: string
+  /** 右侧提示文字，例如快捷键。 */
+  hint?: string
+  /** 同一扩展内的排序，小的在前。 */
+  order?: number
+  when?: (ctx: ExtensionContext) => boolean
+  disabled?: boolean | ((ctx: ExtensionContext) => boolean)
+  run: (ctx: ExtensionContext) => void
+  /** 子菜单。 */
+  children?: MenuItem[]
+}
+
+export interface Formatter {
+  id: string
+  extensions?: string[]
+  test?: (path: string) => boolean
+  format: (ctx: ExtensionContext) => string | null | Promise<string | null>
+}
+
+export interface DockView {
+  id: string
+  title: string
+  icon?: string
+  placement?: 'bottom' | 'top' | 'left' | 'right'
+  available?: (ws: unknown) => boolean
+  load: () => Promise<unknown>
+}
+
+export interface StatusbarItem {
+  id: string
+  text?: string
+  title?: string
+  icon?: string
+  run: (ctx: ExtensionContext) => void
+}
+
+export interface Command {
+  id: string
+  label: string
+  description?: string
+  run: (ctx: ExtensionContext) => void
+}
+
+export interface Keybinding {
+  /** 扩展内部的命令 id。 */
+  command: string
+  /** 形如 'Ctrl+Alt+K'。 */
+  key: string
+}
+
+export interface Extension {
+  id: string
+  apiVersion: number
+  name?: string
+  defaultEnabled?: boolean
+  permissions?: ('files' | 'network' | 'clipboard' | 'shell' | string)[]
+  settings?: {
+    group?: string
+    icon?: string
+    schema: SettingRow[]
+  }
+  contributes?: {
+    'editor.menus'?: MenuItem[]
+    'editor.formatters'?: Formatter[]
+    'editor.completions'?: ((ctx: ExtensionContext) => unknown)[]
+    'editor.hovers'?: ((ctx: ExtensionContext) => string | null | Promise<string | null>)[]
+    'editor.diagnostics'?: ((ctx: ExtensionContext) => unknown[] | Promise<unknown[]>)[]
+    'dock.views'?: DockView[]
+    'statusbar.items'?: StatusbarItem[]
+    commands?: Command[]
+    keybindings?: Keybinding[]
+  }
+  /** 可选：返回的函数在卸载或重载前调用。 */
+  activate?: (context: { extension: Extension; settings: ExtensionContext['settings'] }) => (() => void) | void
+}

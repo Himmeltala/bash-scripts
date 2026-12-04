@@ -24,7 +24,7 @@ import { indentUnit } from '@codemirror/language'
 import { autocompletion, startCompletion } from '@codemirror/autocomplete'
 import { lintGutter, setDiagnostics } from '@codemirror/lint'
 import { search } from '@codemirror/search'
-import { symbolAt } from '@bash-scripts/web-shared'
+import { copyText, symbolAt } from '@bash-scripts/web-shared'
 import { handlerOf } from '../core/handlers/registry.js'
 import { registerEditorCommands } from '../core/commandBridge.js'
 import { languageExtension } from '../core/languageExtension.js'
@@ -71,7 +71,7 @@ const props = defineProps({
   collapsedRanges: { type: Array, default: () => [] },
   // 各文件的 Git 行级标记：{ 路径: { marks: { 行号: { kind, hunk } }, hunks: [] } }。
   diff: { type: Object, default: () => ({}) },
-  // 按住 Ctrl 悬浮符号时问一句有没有定义，有才画可跳转的下划线。
+  // 按住 Ctrl 悬浮符号时问有没有定义，有才画下划线。
   canDefine: { type: Function, default: null },
 })
 
@@ -170,7 +170,7 @@ const domEvents = EditorView.domEventHandlers({
     return true
   },
   contextmenu(event, editor) {
-    // 编辑器里任意位置都出菜单；命中的符号一并带上，菜单据此加符号动作。
+    // 任意位置都出菜单，命中的符号一并带上。
     event.preventDefault()
     const pos = editor.posAtCoords({ x: event.clientX, y: event.clientY })
     const symbol = pos == null ? null : symbolAtOffset(pos)
@@ -270,16 +270,12 @@ async function formatDocument() {
 }
 
 async function writeClipboard(text) {
-  try {
-    await navigator.clipboard.writeText(text)
-    return true
-  } catch (err) {
-    notify('浏览器不允许写剪贴板')
-    return false
-  }
+  if (await copyText(text)) return true
+  notify('浏览器不允许写剪贴板')
+  return false
 }
 
-// 右键菜单发来的命令：撤销、重做、剪切、复制、粘贴、全选与格式化。
+// 右键菜单发来的编辑命令。
 async function runCommand(id) {
   if (!view) return false
   const { from, to } = view.state.selection.main
@@ -454,7 +450,7 @@ function diffGutter() {
   })
 }
 
-// 补上当前文件路径，交回给业务层去问语言服务器。
+// 补上文件路径，交给业务层去问定义。
 function hintResolver() {
   if (!props.canDefine) return null
   return (symbol) => props.canDefine({ ...symbol, path: props.path })

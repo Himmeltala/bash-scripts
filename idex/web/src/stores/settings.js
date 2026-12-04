@@ -12,8 +12,14 @@ import { computed, reactive, ref } from 'vue'
 import { useLocalStorage } from '@vueuse/core'
 import { api } from '../utils/api'
 import { extensionState } from '../features/extensions/index.js'
-import { normalizeSettingValue, pluginSettingRows } from '../features/extensions/lib/pluginSchema.js'
-import { usePluginsStore } from './plugins'
+import {
+  normalizeSettingValue,
+  extensionSettingRows,
+  extensionSettingStorageKey,
+  extensionSettingValue,
+} from '../features/extensions/lib/extensionSettings.js'
+import { extensionWorkspace } from '../features/extensions/lib/scope.js'
+import { useExtensionsStore } from './extensions'
 
 // 深拷贝默认值：指标表、快捷键是引用类型，别让界面改到登记表本身。
 function clone(value) {
@@ -21,16 +27,16 @@ function clone(value) {
 }
 
 export const useSettingsStore = defineStore('settings', () => {
-  // 服务端登记表之外，已安装插件也会贡献自己的设置项。
+  // 已安装扩展也贡献设置项。
   const serverSchema = ref([])
-  const plugins = usePluginsStore()
-  // 插件设置只存本机：值是插件自己那份，不进服务端设置。
-  const pluginValues = useLocalStorage('idex.plugins.settings', {})
+  const extensions = useExtensionsStore()
+  // 扩展设置只存本机。
+  const extensionValues = useLocalStorage('idex.extensions.settings', {})
 
-  const pluginRows = computed(() => pluginSettingRows(extensionState.catalog, plugins.installed))
+  const extensionRows = computed(() => extensionSettingRows(extensionState.catalog, extensions.installed))
 
   // schema 是登记表元数据，values 是服务端已生效值，draft 是未保存修改。
-  const schema = computed(() => [...serverSchema.value, ...pluginRows.value])
+  const schema = computed(() => [...serverSchema.value, ...extensionRows.value])
   const values = ref({})
   const draft = reactive({})
   const loaded = ref(false)
@@ -45,12 +51,16 @@ export const useSettingsStore = defineStore('settings', () => {
   const dirtyKeys = computed(() => Object.keys(draft))
   const dirtyCount = computed(() => dirtyKeys.value.length)
 
-  // 读取顺序：未保存修改 → 服务端值 → 登记表默认值；插件项只查本机那份。
+  // 读取顺序：草稿 → 服务端 → 默认值；扩展项只看本机。
   function get(key) {
     const item = byKey.value.get(key)
-    if (item && item.plugin) {
-      const stored = pluginValues.value ? pluginValues.value[key] : undefined
-      return normalizeSettingValue(item, stored)
+    if (item && item.extensionId) {
+      return extensionSettingValue(
+        extensionValues.value,
+        item.extensionId,
+        { ...item, key: item.extensionKey || item.key },
+        extensionWorkspace(),
+      )
     }
     if (key in draft) return draft[key]
     if (key in values.value) return values.value[key]
@@ -61,11 +71,19 @@ export const useSettingsStore = defineStore('settings', () => {
     return key in draft
   }
 
-  // 插件设置改完立即生效，不跟着服务端设置一起保存。
+  // 扩展设置立即生效，不进服务端保存。
   function set(key, value) {
     const item = byKey.value.get(key)
-    if (item && item.plugin) {
-      pluginValues.value = { ...(pluginValues.value || {}), [key]: normalizeSettingValue(item, value) }
+    if (item && item.extensionId) {
+      const full = extensionSettingStorageKey(
+        item.extensionId,
+        { ...item, key: item.extensionKey || item.key },
+        extensionWorkspace(),
+      )
+      extensionValues.value = {
+        ...(extensionValues.value || {}),
+        [full]: normalizeSettingValue(item, value),
+      }
       return
     }
     if (!isDirty(key) && JSON.stringify(value) === JSON.stringify(get(key))) return
@@ -81,7 +99,7 @@ export const useSettingsStore = defineStore('settings', () => {
   function resetToDefault(key) {
     const item = byKey.value.get(key)
     if (!item) return
-    if (item.plugin) {
+    if (item.extensionId) {
       set(key, clone(item.default))
       return
     }
