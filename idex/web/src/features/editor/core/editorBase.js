@@ -323,15 +323,16 @@ export function minimapExtension(enabled, options = {}) {
 export function pushDiagnostics(view, markers) {
   if (!view) return
   const items = []
-  for (const [key, level] of Object.entries(markers || {})) {
+  for (const [key, marker] of Object.entries(markers || {})) {
     const number = Number(key)
     if (!Number.isInteger(number) || number < 1 || number > view.state.doc.lines) continue
     const line = view.state.doc.line(number)
+    const level = marker && marker.level
     items.push({
       from: line.from,
       to: line.to,
       severity: level === 'error' ? 'error' : level === 'warning' ? 'warning' : 'info',
-      message: '',
+      message: marker && marker.message ? String(marker.message) : '',
     })
   }
   view.dispatch(setDiagnostics(view.state, items))

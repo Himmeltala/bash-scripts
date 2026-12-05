@@ -10,14 +10,17 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { markersOf, statsOf } from '../src/features/editor/core/diagnostics.js'
 
-test('一行取最重的那一级，error 不被后到的覆盖', () => {
+test('一行取最重的那一级，error 不被后到的覆盖，文案跟着选中的走', () => {
   const markers = markersOf([
-    { line: 0, severity: 'warning' },
-    { line: 0, severity: 'error' },
-    { line: 0, severity: 'info' },
-    { line: 2, severity: 'hint' },
+    { line: 0, severity: 'warning', message: '先到的警告' },
+    { line: 0, severity: 'error', message: '解析出错' },
+    { line: 0, severity: 'info', message: '后到的信息' },
+    { line: 2, severity: 'hint', message: '提示' },
   ])
-  assert.deepEqual(markers, { 1: 'error', 3: 'info' })
+  assert.deepEqual(markers, {
+    1: { level: 'error', message: '解析出错' },
+    3: { level: 'info', message: '提示' },
+  })
 })
 
 test('没有诊断时两个函数都给空结果', () => {

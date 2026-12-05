@@ -22,14 +22,16 @@ export const PROBLEM_LEVELS = [
   { id: 'hint', label: '提示', icon: 'mdi-lightbulb-on-outline' },
 ]
 
-// 行号前的圆点：一行取最重的那一级，error 一旦定下就不再被覆盖。
+// 行号前的圆点：一行取最重的那一级，error 一旦定下就不再被覆盖；文案跟着选中的那条走。
 export function markersOf(items) {
   const map = {}
   for (const item of items || []) {
     const line = (item.line || 0) + 1
     const level = item.severity === 'error' ? 'error' : item.severity === 'warning' ? 'warning' : 'info'
-    if (map[line] === 'error') continue
-    if (!map[line] || level === 'error') map[line] = level
+    if (map[line] && map[line].level === 'error') continue
+    if (!map[line] || level === 'error') {
+      map[line] = { level, message: String(item.message || '') }
+    }
   }
   return map
 }
