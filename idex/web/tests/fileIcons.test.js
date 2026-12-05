@@ -8,7 +8,7 @@
  */
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { iconResolver } from '../src/features/extensions/lib/fileIcons.js'
+import { iconResolver, themedIconSets } from '../src/features/extensions/lib/fileIcons.js'
 import { fileIcon } from '../../../lib/web-shared/src/utils/commons/fileIcons.js'
 import iconsExt from '../../../lib/exts/idex/icons-ext/src/index.js'
 
@@ -31,6 +31,14 @@ test('图标扩展同时管文件与目录', () => {
   assert.equal(icon('package.json').icon, 'mdi-npm')
   assert.equal(icon('src', { dir: true, open: false }).icon, 'mdi-folder-outline')
   assert.equal(icon('src', { dir: true, open: true }).icon, 'mdi-folder-open-outline')
+  assert.equal(icon('tests', { dir: true, open: false }).icon, 'mdi-folder-check-outline')
+  assert.equal(icon('node_modules', { dir: true, open: true }).icon, 'mdi-folder-multiple')
+  // 语言文件与工程文件名也认。
+  assert.equal(icon('main.go').icon, 'mdi-language-go')
+  assert.equal(icon('main.rs').icon, 'mdi-language-rust')
+  assert.equal(icon('docker-compose.yml').icon, 'mdi-docker')
+  assert.equal(icon('go.mod').icon, 'mdi-language-go')
+  assert.equal(icon('docker', { dir: true, open: true }).icon, 'mdi-docker')
 })
 
 test('目录按展开状态取扩展给的 folders', () => {
@@ -42,6 +50,25 @@ test('目录按展开状态取扩展给的 folders', () => {
   assert.deepEqual(icon('a.ts', { dir: false }), fileIcon('a.ts'))
 })
 
+test('目录名特判优先于通用目录图标，可固定也可分展开收起', () => {
+  const icon = iconResolver([
+    {
+      folders: {
+        closed: { icon: 'mdi-folder-outline' },
+        open: { icon: 'mdi-folder-open-outline' },
+        names: {
+          tests: { closed: { icon: 'mdi-folder-check-outline' }, open: { icon: 'mdi-folder-check' } },
+          '.git': { icon: 'mdi-git' },
+        },
+      },
+    },
+  ], fileIcon)
+  assert.equal(icon('tests', { dir: true, open: false }).icon, 'mdi-folder-check-outline')
+  assert.equal(icon('tests', { dir: true, open: true }).icon, 'mdi-folder-check')
+  assert.equal(icon('.git', { dir: true, open: true }).icon, 'mdi-git')
+  assert.equal(icon('other', { dir: true, open: true }).icon, 'mdi-folder-open-outline')
+})
+
 test('自定义解析函数拿得到目录与展开状态', () => {
   const seen = []
   const icon = iconResolver([
@@ -49,6 +76,16 @@ test('自定义解析函数拿得到目录与展开状态', () => {
   ], fileIcon)
   assert.equal(icon('src', { dir: true, open: true }).icon, 'folder-x')
   assert.deepEqual(seen[0], ['src', { dir: true, open: true }])
+})
+
+test('图标主题只取选中的扩展，选中的没启用就退回全部', () => {
+  const entries = [
+    { extension: { id: 'icons' }, value: { folders: { closed: { icon: 'icons-closed' } } } },
+    { extension: { id: 'material' }, value: { folders: { closed: { icon: 'material-closed' } } } },
+  ]
+  assert.deepEqual(themedIconSets(entries, 'material'), [entries[1].value])
+  assert.deepEqual(themedIconSets(entries, 'gone'), entries.map((item) => item.value))
+  assert.deepEqual(themedIconSets([], 'icons'), [])
 })
 
 test('扩展没给目录图标时返回空，由树回落内置文件夹图标', () => {

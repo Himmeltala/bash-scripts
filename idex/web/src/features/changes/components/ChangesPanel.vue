@@ -290,8 +290,9 @@ import { SplitHandle } from '@bash-scripts/web-shared/layouts'
 import { ContextMenu, FloatingDialog } from '@bash-scripts/web-shared/feedbacks'
 import { copyText, fileIcon } from '@bash-scripts/web-shared'
 import { extensionHost } from '../../extensions/index.js'
-import { iconResolver } from '../../extensions/lib/fileIcons.js'
+import { iconResolver, themedIconSets } from '../../extensions/lib/fileIcons.js'
 import { useExtensionsStore } from '../../../stores/extensions'
+import { useSettingsStore } from '../../../stores/settings'
 import { baseName, dirName, statusOf } from '../../../utils/format'
 import { groupsFor, keyOf, menuOf, rowActionOf, scopeOf } from '../lib/changesView'
 import SyncBar from '../../sync/components/SyncBar.vue'
@@ -527,10 +528,17 @@ function tone(file) {
   return `rgb(var(--v-theme-${statusOf(file.item).color}))`
 }
 
-// 与资源管理器共用同一套文件类型图标，扩展的表优先。
+// 与资源管理器共用同一套文件类型图标；主题在设置里选，只取选中那套。
 const extensions = useExtensionsStore()
+const settings = useSettingsStore()
 const fileIconOf = computed(() =>
-  iconResolver(extensionHost.point('ui.fileIcons', extensions.installed), fileIcon),
+  iconResolver(
+    themedIconSets(
+      extensionHost.contributions('ui.fileIcons', extensions.installed),
+      settings.get('ui.icon_theme'),
+    ),
+    fileIcon,
+  ),
 )
 
 function iconOf(file) {

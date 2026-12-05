@@ -110,8 +110,15 @@ export interface IconResolveState {
 export interface IconSet {
   names?: Record<string, IconRule>
   extensions?: Record<string, IconRule>
-  /** 目录图标：展开与收起各一个；不写就回落内置文件夹图标。 */
-  folders?: { open?: IconRule; closed?: IconRule }
+  /**
+   * 目录图标：open / closed 是通用样子；names 按目录名特判，命中优先，可以是固定图标，
+   * 也可以分 open / closed。都不写就回落内置文件夹图标。
+   */
+  folders?: {
+    open?: IconRule
+    closed?: IconRule
+    names?: Record<string, IconRule | { open?: IconRule; closed?: IconRule }>
+  }
   default?: IconRule
   /** 自定义解析；目录与展开状态在 state 里。返空时回落上面几张表与共享库。 */
   resolve?: (name: string, state: IconResolveState) => IconRule | null | undefined

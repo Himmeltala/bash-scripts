@@ -751,7 +751,7 @@ import { extractablePath } from '../lib/browseArchive'
 import { sharesParent, togglePath } from '../lib/browseSelection'
 import { SYMBOL_MENU, TAB_MENU } from '../lib/browseMenus'
 import { editorHost, extensionHost } from '../../extensions/index.js'
-import { iconResolver } from '../../extensions/lib/fileIcons.js'
+import { iconResolver, themedIconSets } from '../../extensions/lib/fileIcons.js'
 import { extensionServices } from '../../extensions/lib/services.js'
 import { runEditorCommand } from '../../editor/core/commandBridge.js'
 import { matchesBinding } from '../../settings/lib/shortcuts'
@@ -1889,9 +1889,15 @@ function onSaved({ path, data }) {
   loadDiff(path)
 }
 
-// 文件图标先查扩展给的表。
+// 图标主题在设置里选；只把选中那套交给解析器。
 const treeIcon = computed(() =>
-  iconResolver(extensionHost.point('ui.fileIcons', extensions.installed), fileIcon),
+  iconResolver(
+    themedIconSets(
+      extensionHost.contributions('ui.fileIcons', extensions.installed),
+      settings.get('ui.icon_theme'),
+    ),
+    fileIcon,
+  ),
 )
 
 function iconOf(hit) {

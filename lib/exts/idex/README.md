@@ -48,7 +48,7 @@ lib/exts/idex/
 | `editor.languages` | 语言支持：语法着色、语言服务器、格式化选项 |
 | `editor.themes` | 编辑器配色 |
 | `editor.viewers` | 文件预览器 |
-| `ui.fileIcons` | 资源管理器文件图标 |
+| `ui.fileIcons` | 资源管理器文件与目录图标 |
 | `dock.views` | 底部 Dock 视图；组件拿 `wsId` 与 `services` |
 | `statusbar.items` | 资源管理器状态栏 |
 | `commands` / `keybindings` | 命令面板与全局快捷键 |

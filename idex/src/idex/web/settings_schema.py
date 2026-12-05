@@ -109,6 +109,17 @@ def theme_choices():
     return (("auto", "跟随界面"), *extra)
 
 
+def icon_theme_choices() -> tuple:
+    """内置图标由核心提供，其余主题由已启用的图标扩展贡献。"""
+    try:
+        from extension_host import EXTENSION_HOST
+
+        extra = EXTENSION_HOST.choices_for("ui.icon_theme")
+    except Exception:
+        extra = []
+    return (("icons", "idex 内置"), *extra)
+
+
 class Setting:
     """一项设置：默认值与界面元数据从这里读，清洗按 type 与范围做；不用 dataclass，测试加载器按路径建模块会让它反查 sys.modules 失败。"""
 
@@ -273,6 +284,9 @@ SETTINGS = (
     _setting("editor.minimap_syntax", "bool", True, "代码地图语法着色",
              description="按编辑器主题给缩略图文字上色；关掉只画单色轮廓。",
              group="编辑器", section="外观", order=36),
+    _setting("ui.icon_theme", "enum", "icons", "文件图标主题",
+             description="资源管理器与变更面板的图标主题；候选来自已启用的图标扩展。",
+             group="编辑器", section="外观", order=37, choices=icon_theme_choices),
     # 终端
     _setting("terminal.font_family", "str", TERMINAL_DEFAULTS["font_family"], "字体",
              description="跟 CSS 的 font-family 一样，逗号分隔字体名；留空用应用默认等宽字体。",
@@ -371,7 +385,8 @@ def clean_value(setting, value):
     if setting.type in ("int", "float"):
         return _clean_number(setting, value)
     if setting.type == "enum":
-        allowed = [choice[0] for choice in setting.choices]
+        choices = setting.choices() if callable(setting.choices) else setting.choices
+        allowed = [choice[0] for choice in choices]
         return value if value in allowed else setting.default
     if setting.type == "str":
         if not isinstance(value, str):
