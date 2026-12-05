@@ -92,6 +92,6 @@ def scan(handler, method, query, body):
 
 extension = {
     "id": "todo",
-    "apiVersion": 2,
+    "apiVersion": 3,
     "contributes": {"routes.read": {"todo/scan": scan}},
 }

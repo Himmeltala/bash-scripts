@@ -209,6 +209,6 @@ def read_entry(handler, method, query, body):
 
 extension = {
     "id": "archive",
-    "apiVersion": 2,
+    "apiVersion": 3,
     "contributes": {"routes.read": {"archive/list": list_archive, "archive/entry": read_entry}},
 }

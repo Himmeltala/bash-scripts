@@ -7,11 +7,33 @@
  * @Description: 扩展宿主：登记扩展、归一贡献点，按安装状态交给各处的使用方。
  */
 
+import { extensionServicesFor } from './services.js'
+
 // 宿主接口版本：扩展必须声明同一个 apiVersion，缺省或版本不同都不加载。
-export const EXTENSION_API = 2
+export const EXTENSION_API = 3
 
 function supports(extension) {
   return extension.apiVersion === EXTENSION_API
+}
+
+// 扩展自己登记清理函数，卸载或停用时一次性跑完。
+function createSubscriptions(extensionId) {
+  const items = []
+  return {
+    add(fn) {
+      if (typeof fn === 'function') items.push(fn)
+      return fn
+    },
+    dispose() {
+      while (items.length) {
+        try {
+          items.pop()()
+        } catch (err) {
+          console.warn(`[idex] 扩展 ${extensionId} 的清理出错`, err)
+        }
+      }
+    },
+  }
 }
 
 export function contributionsOf(extension) {
@@ -88,11 +110,19 @@ export function createExtensionHost(initial = [], { settingsFor = null } = {}) {
         const activate = entry.extension.activate
         if (typeof activate !== 'function') continue
         try {
+          // 清理统一进 dispose bag：activate 自己的返回值与 subscriptions 里的都算。
+          const subscriptions = createSubscriptions(id)
           const dispose = activate({
             extension: entry.extension,
             settings: settingsOf(entry.extension),
+            services: extensionServicesFor(id),
+            subscriptions,
+            log: (...args) => console.log(`[idex:${id}]`, ...args),
           })
-          if (typeof dispose === 'function') disposers.set(id, dispose)
+          disposers.set(id, () => {
+            subscriptions.dispose()
+            if (typeof dispose === 'function') dispose()
+          })
         } catch (err) {
           console.warn(`[idex] 扩展 ${id} 启动出错`, err)
         }

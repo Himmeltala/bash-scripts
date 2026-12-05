@@ -13,7 +13,7 @@ from office_converter import OFFICE_EXTS, preview_pdf
 
 extension = {
     "id": "office",
-    "apiVersion": 2,
+    "apiVersion": 3,
     "contributes": {
         "preview.converters": {ext: preview_pdf for ext in sorted(OFFICE_EXTS)},
     },

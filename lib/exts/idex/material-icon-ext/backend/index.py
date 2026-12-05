@@ -7,6 +7,6 @@
 
 extension = {
     "id": "material",
-    "apiVersion": 2,
+    "apiVersion": 3,
     "contributes": {"settings.choices": {"ui.icon_theme": [("material", "Material Icon Theme")]}},
 }

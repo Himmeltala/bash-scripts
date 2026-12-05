@@ -11,6 +11,7 @@ import time
 
 from web import ApiError
 from event_hub import HUB, SSE_HEARTBEAT
+from extension_host import EXTENSION_HOST
 from jobs import JOBS
 
 
@@ -83,6 +84,28 @@ class StreamRoutes:
                     return
         finally:
             stream.unsubscribe(box)
+
+    def _sse_extensions(self):
+        """后端扩展推给页面的事件流；页面断开就把订阅摘掉。"""
+        box = EXTENSION_HOST.subscribe_events()
+        try:
+            try:
+                self._sse_headers()
+            except OSError:
+                return
+            if not self._sse_send("ready", json.dumps({"ok": True}, ensure_ascii=False)):
+                return
+            while True:
+                try:
+                    payload = box.get(timeout=SSE_HEARTBEAT)
+                except queue.Empty:
+                    if not self._sse_ping():
+                        return
+                    continue
+                if not self._sse_send("extension", json.dumps(payload, ensure_ascii=False)):
+                    return
+        finally:
+            EXTENSION_HOST.unsubscribe_events(box)
 
     def _sse_workspace(self, query):
         ws = self._ws(query)

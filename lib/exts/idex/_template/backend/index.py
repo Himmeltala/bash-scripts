@@ -12,7 +12,7 @@ def demo(handler, method, query, body):
 
 extension = {
     "id": "template",
-    "apiVersion": 2,
+    "apiVersion": 3,
     "contributes": {
         # 语言服务器定义，键是服务器 id。
         "lsp.servers": {},
@@ -30,4 +30,5 @@ extension = {
 def activate(context):
     context["log"]("模板扩展后端已加载")
     # 前端设置同步后可用 context["settings"]() 读当前值。
+    # 主动推事件给页面：context["push"]("任务完成", {"id": 1})，前端 services.backend.on("模板 id:任务完成", fn)。
     return lambda: None

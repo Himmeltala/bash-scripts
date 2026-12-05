@@ -1,10 +1,72 @@
-// idex 扩展接口（第 2 版）。扩展默认导出一个 Extension 对象。
+// idex 扩展接口（第 3 版）。扩展默认导出一个 Extension 对象。
+
+export interface ExtensionThemeState {
+  dark: boolean
+  name: string
+  colors: Record<string, string>
+}
+
+export interface ExtensionUi {
+  /** 弹层层级：Dock 面板、右键菜单、浮层对话框。 */
+  zIndex: { dock: number; menu: number; dialog: number }
+  theme: {
+    /** 当前主题快照：深浅色、主题名与调色板。 */
+    current: () => ExtensionThemeState
+    /** 换主题或深浅色时回调；返回退订函数。 */
+    onChange: (callback: (state: ExtensionThemeState) => void) => () => void
+  }
+  /** 往页面注入全局样式，供第三方组件库覆盖与主题桥接；返回清理函数。 */
+  injectStyle: (css: string) => () => void
+}
+
+export interface WorkspaceInfo {
+  id: string
+  root: string
+  alias: string
+  vcs: string
+}
+
+export interface ExtensionCommandInfo {
+  id: string
+  label: string
+  description?: string
+}
+
+export interface ExtensionEventApi {
+  on(name: string, callback: (payload: unknown) => void): () => void
+  once(name: string, callback: (payload: unknown) => void): () => void
+  /** 只给插件用：只能发 ext.<扩展 id>.* 命名空间的事件。 */
+  emit?(name: string, payload?: unknown): number
+}
 
 export interface ExtensionServices {
   /** 发一条全局提示。 */
   notify?: (text: string, color?: string) => void
   /** 在资源管理器里按行打开文件。 */
   openFile?: (path: string, line?: number) => void
+  /** 工作区快照。 */
+  workspace?: {
+    current: () => WorkspaceInfo | null
+    list: () => WorkspaceInfo[]
+  }
+  /** 编辑器入口：当前活动文件与打开文件。 */
+  editor?: {
+    active: () => string
+    open: (path: string, line?: number) => void
+  }
+  /** 命令互调：id 与命令面板里看到的一致。 */
+  commands?: {
+    list: () => ExtensionCommandInfo[]
+    execute: (id: string, args?: Record<string, unknown>) => unknown
+  }
+  /** 宿主设置只读入口；扩展自己的设置在 context.settings。 */
+  settings?: { host: { get: (key: string) => unknown } }
+  /** 事件总线：宿主事件与 ext.<id>.* 自定义事件。 */
+  events?: ExtensionEventApi
+  /** 后端插件主动推来的事件，键是「<扩展 id>:<事件名>」。 */
+  backend?: { on: (key: string, callback: (payload: unknown) => void) => () => void }
+  /** 插件界面桥接；组件里用 settings、services 两个 prop 拿同一份。 */
+  ui?: ExtensionUi
   [key: string]: unknown
 }
 
@@ -93,7 +155,7 @@ export interface ViewerView {
   source?: 'raw' | 'preview'
   extensions?: string[]
   test?: (path: string) => boolean
-  /** 组件拿 url、name、path、size 与 settings（本扩展的设置入口）几个 prop。 */
+  /** 组件拿 url、name、path、size、settings（本扩展的设置入口）与 services 几个 prop。 */
   load: () => Promise<unknown>
 }
 
@@ -148,7 +210,7 @@ export interface Keybinding {
 
 export interface Extension {
   id: string
-  /** 必须等于当前宿主接口版本 2。 */
+  /** 必须等于当前宿主接口版本 3。 */
   apiVersion: number
   name?: string
   defaultEnabled?: boolean
@@ -177,5 +239,13 @@ export interface Extension {
     keybindings?: Keybinding[]
   }
   /** 可选：返回的函数在卸载或重载前调用。 */
-  activate?: (context: { extension: Extension; settings: ExtensionContext['settings'] }) => (() => void) | void
+  activate?: (context: {
+    extension: Extension
+    settings: ExtensionContext['settings']
+    /** 与视图组件拿到的是同一份能力，事件按扩展 id 包了命名空间。 */
+    services: ExtensionServices
+    /** 清理函数登记处；卸载或停用时统一执行。 */
+    subscriptions: { add: (fn: () => void) => void }
+    log: (...args: unknown[]) => void
+  }) => (() => void) | void
 }

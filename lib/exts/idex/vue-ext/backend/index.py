@@ -25,7 +25,7 @@ def activate(context):
 
 extension = {
     "id": "vue",
-    "apiVersion": 2,
+    "apiVersion": 3,
     "contributes": {"lsp.servers": SERVERS},
     "activate": activate,
 }

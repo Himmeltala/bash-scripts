@@ -62,7 +62,7 @@ lib/exts/idex/
 ```python
 extension = {
     "id": "demo",
-    "apiVersion": 2,
+    "apiVersion": 3,
     "contributes": {
         "lsp.servers": {"demo": {...}},                # 语言服务器定义
         "routes.read": {"demo/status": handler},       # GET 路由
@@ -87,5 +87,7 @@ extension = {
 - `settings.server` 把设置分类绑到一个服务器 id，分类自动带五项标准设置：`enabled`、`command`、`args`、`options`、`env`；类型与默认值固定，插件声明同键只改文案。
 - 这五项作用于该扩展贡献的所有 `lsp.servers`：停用、替换可执行文件、追加参数、合并 `initializationOptions`、加进程环境变量。编辑器据此关掉已停用服务器的补全与诊断入口。
 - `renderer: 'textarea'` 让设置项用多行输入，适合 JSON 与环境变量。
-- `activate(context)` 可选，返回的函数在卸载或重载前调用；安装清单同步后只有已安装的扩展保持启动。
-- 扩展拿到的上下文里有 `settings` 与 `services`（发提示、按行打开文件等），不直接依赖 idex 组件。
+- `activate(context)` 可选，返回的函数在卸载或重载前调用；`context.subscriptions.add(fn)` 登记的清理函数同样会执行。安装清单同步后只有已安装的扩展保持启动。
+- 扩展拿到的上下文里有 `settings` 与 `services`（发提示、打开文件、工作区快照、命令互调、事件订阅等），不直接依赖 idex 组件。
+- 宿主事件：`workspace.changed`、`editor.active`、`file.opened`、`file.saved`、`file.closed`、`settings.changed`；插件自定义事件用 `ext.<扩展 id>.*`。
+- 后端 `activate(context)` 用 `context["push"](事件名, 数据)` 推给页面，前端 `services.backend.on("<扩展 id>:<事件名>", cb)` 订阅。

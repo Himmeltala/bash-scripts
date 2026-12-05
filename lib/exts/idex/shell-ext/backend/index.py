@@ -24,7 +24,7 @@ def activate(context):
 
 extension = {
     "id": "shell",
-    "apiVersion": 2,
+    "apiVersion": 3,
     "contributes": {"lsp.servers": SERVERS},
     "activate": activate,
 }

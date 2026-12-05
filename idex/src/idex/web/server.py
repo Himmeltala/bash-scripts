@@ -448,6 +448,9 @@ class Handler(NodeRoutes, JvmRoutes, JobRoutes, WorkspacesRoutes, StreamRoutes, 
         if route == "metrics/stream":
             self._sse_metrics()
             return True
+        if route == "extensions/events":
+            self._sse_extensions()
+            return True
         match = re.fullmatch(r"operations/([0-9a-zA-Z_-]+)/events", route)
         if match:
             self._sse_job(match.group(1))

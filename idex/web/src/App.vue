@@ -150,6 +150,10 @@ import { useExtensionsStore } from './stores/extensions'
 import { extensionCommands, extensionHost } from './features/extensions/index.js'
 import { setExtensionWorkspace } from './features/extensions/lib/scope.js'
 import { setExtensionServices } from './features/extensions/lib/services.js'
+import { emitEvent } from './features/extensions/lib/events.js'
+import { activeFile } from './features/browse/lib/activeFile.js'
+import { createUiBridge } from './features/extensions/lib/ui.js'
+import { useTheme } from 'vuetify'
 import CommandPalette from './features/extensions/components/CommandPalette.vue'
 import QuickOpen from './features/browse/components/QuickOpen.vue'
 import { rememberTheme } from './plugins/vuetify'
@@ -157,6 +161,8 @@ import { rememberTheme } from './plugins/vuetify'
 const VIEW_KEY = 'idex-ws'
 
 const { dark, toggle: toggleTheme } = useThemeToggle({ rememberTheme })
+// 插件界面桥接：主题快照、变更订阅、弹层层级与样式注入，随应用一起常驻。
+const ui = createUiBridge(useTheme())
 const state = reactive({ workspaces: [], groups: [] })
 const currentId = useLocalStorage(VIEW_KEY, '', { writeDefaults: false })
 // 最近打开的工作区只存 id，按打开顺序排在顶栏菜单里；名称与路径每次从登记表取。
@@ -198,14 +204,42 @@ const commandOpen = ref(false)
 // 快速打开是全局的：任何页签下按 Ctrl+P 都能打开，选完文件再切到资源管理器。
 const quickOpen = ref(false)
 // 扩展能力全局注册一次：换页签、关掉资源管理器后，Dock 视图与扩展命令照样能用。
+function openFile(path, line = 0) {
+  const target = String(path || '')
+  if (!target) return
+  preferences.activeTab = 'browse'
+  preferences.pendingOpen = { path: target, line: Number(line) || 0, seq: Date.now() }
+}
+
+function commandList() {
+  return [...commands.items, ...extensionCommands.list(extensions.installed)]
+}
+
 setExtensionServices({
   notify: (text, color = 'info') => toast(String(text ?? ''), color),
-  openFile: (path, line = 0) => {
-    const target = String(path || '')
-    if (!target) return
-    preferences.activeTab = 'browse'
-    preferences.pendingOpen = { path: target, line: Number(line) || 0, seq: Date.now() }
+  openFile,
+  // 工作区快照：插件不用自己拼路径，按 id 或当前项取。
+  workspace: {
+    current: () => current.value,
+    list: () =>
+      state.workspaces.map(({ id, root, alias, vcs }) => ({ id, root, alias: alias || '', vcs })),
   },
+  editor: {
+    active: () => activeFile.value,
+    open: (path, line = 0) => openFile(path, line),
+  },
+  // 命令互相调用走这一份；id 与命令面板里看到的一致。
+  commands: {
+    list: commandList,
+    execute: async (id, args = {}) => {
+      const hit = commandList().find((item) => item.id === id)
+      if (!hit) throw new Error(`没有这个命令：${id}`)
+      return hit.run(args)
+    },
+  },
+  // 宿主设置只读入口：扩展自己的设置在 ctx.settings 里。
+  settings: { host: { get: (key) => settings.get(key) } },
+  ui,
 })
 // 内置命令：快速打开的 > 模式先列这一批，再接扩展提供的命令。
 const commands = useCommandsStore()
@@ -256,8 +290,15 @@ function syncExtensionSettings() {
   api.setExtensionSettings(settings.backendSettings).catch(() => {})
 }
 watch(() => JSON.stringify(settings.backendSettings), syncExtensionSettings, { immediate: true })
-// 工作区作用域的扩展设置跟随当前工作区。
-watch(currentId, (id) => setExtensionWorkspace(id), { immediate: true })
+// 工作区作用域的扩展设置跟随当前工作区；切换时广播给插件。
+watch(
+  currentId,
+  (id) => {
+    setExtensionWorkspace(id)
+    emitEvent('workspace.changed', id ? { id } : { id: '' })
+  },
+  { immediate: true },
+)
 const shortcuts = useShortcutBindings()
 const header = useHeaderSettings()
 const editorSettings = useEditorSettings()
@@ -387,6 +428,9 @@ function applyState(data) {
   // 没选中或选中的已经移出时，落到第一个；列表空着就清空选中。
   if (!currentId.value && state.workspaces.length) select(state.workspaces[0].id)
   else if (currentId.value && !current.value) select('')
+  // 列表刚载入时路径才齐，补一次带 root 的事件。
+  const ws = current.value
+  emitEvent('workspace.changed', ws ? { id: ws.id, root: ws.root, vcs: ws.vcs } : { id: '' })
 }
 
 async function refresh() {

@@ -216,6 +216,7 @@
                 :path="tab.path"
                 :size="tab.size"
                 :settings="viewerSettings(tab.path)"
+                :services="viewerServices(tab.path)"
                 @source="toggleSource(tab.path)"
               />
               <EmptyState
@@ -752,7 +753,9 @@ import { sharesParent, togglePath } from '../lib/browseSelection'
 import { SYMBOL_MENU, TAB_MENU } from '../lib/browseMenus'
 import { editorHost, extensionHost } from '../../extensions/index.js'
 import { iconResolver, themedIconSets } from '../../extensions/lib/fileIcons.js'
-import { extensionServices } from '../../extensions/lib/services.js'
+import { extensionServices, extensionServicesFor } from '../../extensions/lib/services.js'
+import { emitEvent } from '../../extensions/lib/events.js'
+import { activeFile } from '../lib/activeFile.js'
 import { runEditorCommand } from '../../editor/core/commandBridge.js'
 import { matchesBinding } from '../../settings/lib/shortcuts'
 import { SEVERITY_ICONS } from '../../editor/core/diagnostics'
@@ -838,6 +841,11 @@ function viewerOf(path) {
 function viewerSettings(path) {
   const entry = viewerEntryOf(path)
   return entry ? settings.settingsFor(entry.extension.id) : undefined
+}
+
+function viewerServices(path) {
+  const entry = viewerEntryOf(path)
+  return entry ? extensionServicesFor(entry.extension.id) : extensionServices()
 }
 
 function viewerComponent(item) {
@@ -1032,10 +1040,12 @@ const {
 })
 
 
-// 打开过的文件记进本机的最近清单，快速打开空查询时先列它们。
+// 打开过的文件记进本机的最近清单，快速打开空查询时先列它们；活动文件同时广播给插件。
 watch(activePath, (path) => {
   if (path) rememberPath(props.ws.id, path)
-})
+  activeFile.value = path || ''
+  emitEvent('editor.active', { path: path || '' })
+}, { immediate: true })
 
 // 右键菜单的位置、词与来源文件行列。
 const symMenu = reactive({ on: false, x: 0, y: 0, path: '', line: 0, character: 0, word: '', items: [] })
@@ -1887,6 +1897,7 @@ function onSaved({ path, data }) {
   treeRef.value?.reloadDir(dirName(path))
   refreshDiagnostics(path)
   loadDiff(path)
+  emitEvent('file.saved', { path, size: data.size })
 }
 
 // 图标主题在设置里选；只把选中那套交给解析器。
@@ -2031,15 +2042,21 @@ const {
 // 浏览页给扩展的常用能力：发提示、按行打开文件。
 
 // 状态栏上的扩展条目，点一下执行自己的命令。
-const statusbarItems = computed(() =>
+const statusbarEntries = computed(() =>
   extensionHost
-    .point('statusbar.items', extensions.installed)
-    .filter((item) => item && item.id && (item.text || item.title)),
+    .contributions('statusbar.items', extensions.installed)
+    .filter(({ value }) => value && value.id && (value.text || value.title)),
 )
+const statusbarItems = computed(() => statusbarEntries.value.map(({ value }) => value))
 
 function runStatusbarItem(item) {
+  const entry = statusbarEntries.value.find(({ value }) => value === item)
   try {
-    item.run({ wsId: props.ws.id, path: activePath.value, services: extensionServices() })
+    item.run({
+      wsId: props.ws.id,
+      path: activePath.value,
+      services: entry ? extensionServicesFor(entry.extension.id) : extensionServices(),
+    })
   } catch (err) {
     toast(err && err.message ? err.message : '扩展命令出错', 'error')
   }

@@ -14,6 +14,6 @@ THEMES = (
 
 extension = {
     "id": "themes",
-    "apiVersion": 2,
+    "apiVersion": 3,
     "contributes": {"settings.choices": {"editor.theme": THEMES}},
 }

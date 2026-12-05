@@ -7,6 +7,7 @@
  * @Description: 浏览页的页签、编辑器实例与未保存草稿，按工作区恢复。
  */
 import { computed, nextTick, ref } from 'vue'
+import { emitEvent } from '../../extensions/lib/events.js'
 import {
   closeTab as closeTabIn,
   moveTab as moveTabIn,
@@ -67,7 +68,10 @@ export function useBrowseEditors({ kept, refreshDiagnostics, onLoaded, onNavigat
   async function show(node, line = 0, { record = true, column = 0 } = {}) {
     if (record) markNavigation()
     const found = tabOf(tabs.value, node.path)
-    if (!found) tabs.value = openTabIn(tabs.value, node)
+    if (!found) {
+      tabs.value = openTabIn(tabs.value, node)
+      emitEvent('file.opened', { path: node.path, size: node.size })
+    }
     else if (node.size !== undefined && node.size !== found.size) {
       tabs.value = updateTab(tabs.value, node.path, { size: node.size })
     }
@@ -113,6 +117,7 @@ export function useBrowseEditors({ kept, refreshDiagnostics, onLoaded, onNavigat
     tabs.value = result.tabs
     drafts.delete(tab.path)
     if (result.active !== before) activePath.value = result.active
+    emitEvent('file.closed', { path: tab.path })
   }
 
   // 长按页签拖动后换位置，活动页签与编辑器实例都按路径跟，不受影响。

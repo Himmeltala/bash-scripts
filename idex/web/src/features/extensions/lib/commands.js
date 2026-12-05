@@ -6,7 +6,7 @@
  * @FilePath: \idex\web\src\features\extensions\lib\commands.js
  * @Description: 扩展命令与快捷键：命令面板列出来执行，快捷键按声明全局匹配。
  */
-import { extensionServices } from './services.js'
+import { extensionServicesFor } from './services.js'
 
 export function createCommandApi(host) {
   function list(enabled) {
@@ -21,7 +21,7 @@ export function createCommandApi(host) {
         run: (ctx = {}) => value.run({
           ...ctx,
           settings: host.settingsOf(extension),
-          services: extensionServices(),
+          services: extensionServicesFor(extension.id),
         }),
       })
     }

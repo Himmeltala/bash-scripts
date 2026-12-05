@@ -6,7 +6,7 @@
  * @FilePath: \idex\web\src\features\extensions\lib\editor.js
  * @Description: 编辑器上的扩展用法：右键菜单项与格式化器，建立在通用宿主之上。
  */
-import { extensionServices } from './services.js'
+import { extensionServicesFor } from './services.js'
 
 function extensionOf(path) {
   const name = String(path || '')
@@ -30,7 +30,7 @@ export function createEditorApi(host) {
     if (!item || !item.id || !item.label) return null
     if (item.when && !item.when(ctx)) return null
     const settings = host.settingsOf(extension)
-    const services = extensionServices()
+    const services = extensionServicesFor(extension.id)
     const mapped = {
       action: `ext.${extension.id}.${prefix}`,
       group: extension.id,
@@ -93,7 +93,7 @@ export function createEditorApi(host) {
         const out = await provide({
           ...ctx,
           settings: host.settingsOf(extension),
-          services: extensionServices(),
+          services: extensionServicesFor(extension.id),
         })
         if (Array.isArray(out)) items.push(...out)
         else if (out && Array.isArray(out.items)) items.push(...out.items)
@@ -110,7 +110,7 @@ export function createEditorApi(host) {
         const text = await provide({
           ...ctx,
           settings: host.settingsOf(extension),
-          services: extensionServices(),
+          services: extensionServicesFor(extension.id),
         })
         if (typeof text === 'string' && text) return text
       } catch (err) {
@@ -127,7 +127,7 @@ export function createEditorApi(host) {
         const list = await provide({
           ...ctx,
           settings: host.settingsOf(extension),
-          services: extensionServices(),
+          services: extensionServicesFor(extension.id),
         })
         if (Array.isArray(list)) found.push(...list)
       } catch (err) {
@@ -150,7 +150,7 @@ export function createEditorApi(host) {
       const text = await formatter.format({
         ...ctx,
         settings: host.settingsOf(extension),
-        services: extensionServices(),
+        services: extensionServicesFor(extension.id),
       })
       if (typeof text === 'string') return text
     }

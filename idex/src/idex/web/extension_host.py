@@ -8,13 +8,15 @@
 
 import importlib.util
 import json
+import queue
 import shlex
 import sys
+import threading
 import traceback
 from pathlib import Path
 
 # 后端扩展接口版本，与前端保持同一套编号。
-BACKEND_API = 2
+BACKEND_API = 3
 
 
 def _log(text):
@@ -75,6 +77,41 @@ class BackendHost:
         self._records = []
         self._disposers = {}
         self._activated = set()
+        # 后端插件主动推给页面的事件；每条 SSE 连接一个队列。
+        self._event_lock = threading.Lock()
+        self._event_subs = set()
+
+    def subscribe_events(self):
+        box = queue.Queue(maxsize=200)
+        with self._event_lock:
+            self._event_subs.add(box)
+        return box
+
+    def unsubscribe_events(self, box):
+        with self._event_lock:
+            self._event_subs.discard(box)
+
+    def push_event(self, extension_id, event, data=None):
+        """扩展推一条事件给页面；没安装、名字不对或数据不能转 JSON 都丢掉。"""
+        if not isinstance(event, str) or not event or len(event) > 120:
+            return False
+        # 只认当前启用的扩展：没安装或已停用的不能往页面推。
+        if extension_id not in self._activated:
+            return False
+        payload = {"extension": extension_id, "event": event, "data": data}
+        try:
+            json.dumps(payload, ensure_ascii=False)
+        except (TypeError, ValueError):
+            return False
+        with self._event_lock:
+            boxes = list(self._event_subs)
+        for box in boxes:
+            try:
+                box.put_nowait(payload)
+            except queue.Full:
+                # 页面没跟上就丢这一条，下一次状态变化还会再推。
+                pass
+        return True
 
     def load(self):
         base = self.root / "lib" / "exts" / "idex"
@@ -227,6 +264,8 @@ class BackendHost:
             "id": extension_id,
             "log": _log,
             "settings": lambda: self.settings_for(extension_id),
+            # 后端插件主动推事件，页面用 services.backend.on 订阅。
+            "push": lambda event, data=None: self.push_event(extension_id, event, data),
         })
         if callable(dispose):
             self._disposers[extension_id] = dispose

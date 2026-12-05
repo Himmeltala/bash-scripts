@@ -7,6 +7,6 @@
 
 extension = {
     "id": "vscode-icons",
-    "apiVersion": 2,
+    "apiVersion": 3,
     "contributes": {"settings.choices": {"ui.icon_theme": [("vscode-icons", "vscode-icons")]}},
 }

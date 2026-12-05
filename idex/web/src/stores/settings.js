@@ -12,6 +12,7 @@ import { computed, reactive, ref } from 'vue'
 import { api } from '../utils/api'
 import { toast } from '../utils/notice'
 import { extensionState } from '../features/extensions/index.js'
+import { emitEvent } from '../features/extensions/lib/events.js'
 import {
   normalizeSettingValue,
   extensionSettingRows,
@@ -101,15 +102,17 @@ export const useSettingsStore = defineStore('settings', () => {
       const before = values.value[full]
       if (JSON.stringify(before) === JSON.stringify(next)) return
       values.value = { ...values.value, [full]: next }
-      api.saveSettingValues({ [full]: next }).catch((err) => {
-        if (JSON.stringify(values.value[full]) === JSON.stringify(next)) {
-          const copy = { ...values.value }
-          if (before === undefined) delete copy[full]
-          else copy[full] = before
-          values.value = copy
-        }
-        toast(err && err.message ? err.message : '扩展设置保存失败', 'error')
-      })
+      api.saveSettingValues({ [full]: next })
+        .then(() => emitEvent('settings.changed', { key: full, value: next }))
+        .catch((err) => {
+          if (JSON.stringify(values.value[full]) === JSON.stringify(next)) {
+            const copy = { ...values.value }
+            if (before === undefined) delete copy[full]
+            else copy[full] = before
+            values.value = copy
+          }
+          toast(err && err.message ? err.message : '扩展设置保存失败', 'error')
+        })
       return
     }
     if (!isDirty(key) && JSON.stringify(value) === JSON.stringify(get(key))) return
@@ -161,6 +164,9 @@ export const useSettingsStore = defineStore('settings', () => {
     try {
       const data = await api.saveSettingValues(patch)
       if (data && data.values) values.value = data.values
+      for (const [key, value] of Object.entries(patch)) {
+        emitEvent('settings.changed', { key, value })
+      }
       return true
     } catch (err) {
       values.value = before

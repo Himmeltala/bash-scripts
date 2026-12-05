@@ -31,7 +31,7 @@ def ping(handler, method, query, body):
 
 extension = {
     "id": "demo",
-    "apiVersion": 2,
+    "apiVersion": 3,
     "contributes": {
         "lsp.servers": {
             "demo": {
@@ -98,8 +98,20 @@ class ExtensionHostTest(unittest.TestCase):
         self.assertEqual(host.extensions, [])
         self.assertEqual(host.errors[0]["id"], "broken-ext")
 
+    def test_push_event_reaches_stream_subscribers(self):
+        host = self.make_host()
+        box = host.subscribe_events()
+        self.addCleanup(host.unsubscribe_events, box)
+        self.assertTrue(host.push_event("demo", "done", {"n": 1}))
+        payload = box.get_nowait()
+        self.assertEqual(payload, {"extension": "demo", "event": "done", "data": {"n": 1}})
+        # 不能转 JSON 的数据、未安装的扩展、空事件名都推不出去。
+        self.assertFalse(host.push_event("demo", "done", object()))
+        self.assertFalse(host.push_event("gone", "done", {}))
+        self.assertFalse(host.push_event("demo", "", {}))
+
     def test_extension_without_api_version_is_rejected(self):
-        host = self.make_host(BODY.replace('    "apiVersion": 2,\n', ""), "old")
+        host = self.make_host(BODY.replace('    "apiVersion": 3,\n', ""), "old")
         self.assertEqual(host.extensions, [])
         self.assertIn("接口版本", host.errors[0]["message"])
 
