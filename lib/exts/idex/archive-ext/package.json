@@ -11,5 +11,8 @@
   "scripts": {
     "build": "node -e \"\"",
     "test": "node --test tests/*.test.js"
+  },
+  "dependencies": {
+    "vuetify": "^3.13.8"
   }
 }

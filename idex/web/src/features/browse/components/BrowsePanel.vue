@@ -230,15 +230,6 @@
                 @action="downloadHeld"
               />
               <template v-else>
-                <div v-if="viewerFor(tab)" class="preview-bar">
-                  <button
-                    type="button"
-                    class="preview-act"
-                    @click="toggleSource(tab.path)"
-                  >
-                    {{ viewerLabel(tab) }}
-                  </button>
-                </div>
                 <FileEditor
                   :ref="(el) => setEditor(tab.path, el)"
                   :root-name="rootName"
@@ -251,6 +242,16 @@
                   @dirty="(on) => setDirty(tab.path, on)"
                   @edit="onEdit"
                 >
+                  <template v-if="viewerFor(tab)" #head-actions>
+                    <v-btn
+                      size="small"
+                      variant="text"
+                      color="primary"
+                      @click="toggleSource(tab.path)"
+                    >
+                      {{ viewerLabel(tab) }}
+                    </v-btn>
+                  </template>
                   <template #editor="{ value, update, register }">
                     <CodeEditorShell
                       :model-value="value"
@@ -309,264 +310,73 @@
       <span class="cell">UTF-8</span>
     </div>
 
-    <FloatingDialog
+    <NameDialog
       v-model="nameAsk.on"
-      :initial-width="420"
-      :initial-height="280"
-      :min-width="340"
-      :min-height="220"
-      persistent
-    >
-      <template #title>{{ nameTitle }}</template>
-      <v-text-field
-        v-model="nameAsk.value"
-        density="compact"
-        variant="outlined"
-        autofocus
-        hide-details
-        :label="nameLabel"
-        :error-messages="nameAsk.error ? [nameAsk.error] : []"
-        @keyup.enter="submitName"
-      />
-      <template #actions>
-        <v-btn variant="text" @click="nameAsk.on = false">取消</v-btn>
-        <v-spacer />
-        <v-btn color="primary" variant="flat" :loading="nameAsk.busy" @click="submitName">
-          确定
-        </v-btn>
-      </template>
-    </FloatingDialog>
+      :title="nameTitle"
+      :label="nameLabel"
+      :initial="nameAsk.value"
+      :error="nameAsk.error"
+      :busy="nameAsk.busy"
+      @submit="onNameSubmit"
+    />
 
-    <FloatingDialog
+    <DeleteDialog
       v-model="delAsk.on"
-      :initial-width="460"
-      :initial-height="280"
-      :min-width="360"
-      :min-height="220"
-      persistent
-    >
-      <template #title>删除{{ delAsk.node && delAsk.node.type === 'dir' ? '目录' : '文件' }}</template>
-      <p class="ask-path mono">{{ delAsk.node ? delAsk.node.path : '' }}</p>
-      <p class="ask-hint">
-        目录会连同里面的文件一起删除。已纳入版本控制的能从版本库里找回，未纳管的删了就没了。
-      </p>
-      <p v-if="delAsk.error" class="ask-error">{{ delAsk.error }}</p>
-      <template #actions>
-        <v-btn variant="text" @click="delAsk.on = false">取消</v-btn>
-        <v-spacer />
-        <v-btn color="error" variant="flat" :loading="delAsk.busy" @click="submitDelete">
-          删除
-        </v-btn>
-      </template>
-    </FloatingDialog>
+      :path="delAsk.node ? delAsk.node.path : ''"
+      :is-dir="!!(delAsk.node && delAsk.node.type === 'dir')"
+      :error="delAsk.error"
+      :busy="delAsk.busy"
+      @submit="submitDelete"
+    />
 
-    <FloatingDialog
+    <SelectionDeleteDialog
       v-model="selDel.on"
-      :initial-width="480"
-      :initial-height="280"
-      :min-width="380"
-      :min-height="220"
-      persistent
-    >
-      <template #title>删除选中的 {{ selectedPaths.length }} 项</template>
-      <p class="ask-hint">
-        选中的目录会连同里面的文件一起删除。已纳入版本控制的能从版本库里找回，未纳管的删了就没了。
-      </p>
-      <p v-if="selDel.error" class="ask-error">{{ selDel.error }}</p>
-      <template #actions>
-        <v-btn variant="text" @click="selDel.on = false">取消</v-btn>
-        <v-spacer />
-        <v-btn color="error" variant="flat" :loading="selDel.busy" @click="submitSelectionDelete">
-          删除
-        </v-btn>
-      </template>
-    </FloatingDialog>
+      :count="selectedPaths.length"
+      :error="selDel.error"
+      :busy="selDel.busy"
+      @submit="submitSelectionDelete"
+    />
 
-    <FloatingDialog
+    <DefinitionDialog
       v-model="defAsk.on"
-      :initial-width="560"
-      :initial-height="400"
-      :min-width="380"
-      :min-height="240"
-    >
-      <template #title>「{{ defAsk.word }}」的{{ defAsk.title }}</template>
-      <p class="ask-hint">找到 {{ defAsk.list.length }} 处，选一个跳过去。</p>
-      <div class="def-list">
-        <button
-          v-for="loc in defAsk.list"
-          :key="`${loc.path}:${loc.line}:${loc.character}`"
-          type="button"
-          class="def-item"
-          @click="openLocation(loc)"
-        >
-          <v-icon size="16">mdi-file-outline</v-icon>
-          <span class="mono def-path">{{ loc.path }}</span>
-          <span class="mono def-line">{{ loc.line + 1 }}</span>
-        </button>
-      </div>
-      <template #actions>
-        <v-spacer />
-        <v-btn variant="text" @click="defAsk.on = false">取消</v-btn>
-      </template>
-    </FloatingDialog>
+      :word="defAsk.word"
+      :title="defAsk.title"
+      :list="defAsk.list"
+      @pick="openLocation"
+    />
 
-    <FloatingDialog
+    <RenameDialog
       v-model="renameAsk.on"
-      :initial-width="540"
-      :initial-height="420"
-      :min-width="380"
-      :min-height="260"
-      persistent
-    >
-      <template #title>重命名「{{ renameAsk.word }}」</template>
-      <template v-if="renameAsk.step === 'input'">
-        <v-text-field
-          v-model="renameAsk.value"
-          label="新名字"
-          density="compact"
-          variant="outlined"
-          hide-details
-          autofocus
-          @keyup.enter="previewRename"
-        />
-        <p class="ask-hint">改的是这个标识符在所有文件里的出现位置，先预览要改哪些文件。</p>
-      </template>
-      <template v-else>
-        <p class="ask-hint">
-          要改 {{ renameAsk.total }} 处，分布在 {{ renameAsk.files.length }} 个文件：
-        </p>
-        <div class="def-list">
-          <div v-for="item in renameAsk.files" :key="item.path" class="def-item">
-            <v-icon size="16">mdi-file-outline</v-icon>
-            <span class="mono def-path">{{ item.path }}</span>
-            <span class="mono def-line">{{ item.edits }} 处</span>
-          </div>
-        </div>
-      </template>
-      <p v-if="renameAsk.error" class="ask-error">{{ renameAsk.error }}</p>
-      <template #actions>
-        <v-btn variant="text" :disabled="renameAsk.busy" @click="renameAsk.on = false">取消</v-btn>
-        <v-spacer />
-        <v-btn
-          v-if="renameAsk.step === 'preview'"
-          variant="text"
-          :disabled="renameAsk.busy"
-          @click="renameAsk.step = 'input'"
-        >
-          返回
-        </v-btn>
-        <v-btn
-          v-if="renameAsk.step === 'input'"
-          color="primary"
-          variant="flat"
-          :loading="renameAsk.busy"
-          @click="previewRename"
-        >
-          预览
-        </v-btn>
-        <v-btn v-else color="primary" variant="flat" :loading="renameAsk.busy" @click="applyRename">
-          重命名
-        </v-btn>
-      </template>
-    </FloatingDialog>
+      :word="renameAsk.word"
+      :step="renameAsk.step"
+      :value="renameAsk.value"
+      :files="renameAsk.files"
+      :total="renameAsk.total"
+      :error="renameAsk.error"
+      :busy="renameAsk.busy"
+      @update:value="renameAsk.value = $event"
+      @preview="previewRename"
+      @apply="applyRename"
+      @back="renameAsk.step = 'input'"
+    />
 
-    <FloatingDialog
+    <ProblemsDialog
       v-model="problemsAsk.on"
-      storage-key="idex-problems"
-      :initial-width="520"
-      :initial-height="420"
-      :min-width="360"
-      :min-height="240"
-    >
-      <template #title>问题</template>
-      <div v-if="!problemsLoading && problemStats.length" class="problem-stats">
-        <span
-          v-for="level in problemStats"
-          :key="level.id"
-          class="problem-stat"
-          :class="level.id"
-        >
-          <v-icon size="14">{{ level.icon }}</v-icon>
-          {{ level.label }} {{ level.count }}
-        </span>
-      </div>
-      <LoadingState v-if="problemsLoading" hint="正在取诊断…" />
-      <EmptyState
-        v-else-if="!problems.length"
-        icon="mdi-check-circle-outline"
-        :icon-size="40"
-        hint="这个文件现在没有错误或警告。"
-      />
-      <div v-else class="def-list">
-        <button
-          v-for="(item, i) in problems"
-          :key="`${item.line}:${item.character}:${i}`"
-          type="button"
-          class="def-item"
-          @click="onProblem(item)"
-        >
-          <v-icon
-            size="16"
-            :color="item.severity === 'error' ? 'error' : item.severity === 'warning' ? 'warning' : 'info'"
-          >
-            {{ SEVERITY_ICONS[item.severity] || 'mdi-information' }}
-          </v-icon>
-          <span class="mono def-line">{{ item.line + 1 }}</span>
-          <span class="def-path">{{ item.message }}</span>
-        </button>
-      </div>
-      <template #actions>
-        <v-spacer />
-        <v-btn variant="text" @click="problemsAsk.on = false">关闭</v-btn>
-      </template>
-    </FloatingDialog>
+      :loading="problemsLoading"
+      :stats="problemStats"
+      :problems="problems"
+      @pick="onProblem"
+    />
 
-    <FloatingDialog
+    <OutlineDialog
       v-model="outlineAsk.on"
-      storage-key="idex-outline"
-      :initial-width="520"
-      :initial-height="460"
-      :min-width="360"
-      :min-height="300"
-    >
-      <template #title>符号大纲</template>
-      <v-text-field
-        v-model="outlineAsk.filter"
-        density="compact"
-        variant="outlined"
-        hide-details
-        autofocus
-        placeholder="筛选符号"
-        prepend-inner-icon="mdi-magnify"
-        class="dialog-filter"
-      />
-      <LoadingState v-if="outlineAsk.loading" hint="正在取符号…" />
-      <p v-else-if="outlineAsk.error" class="ask-error">{{ outlineAsk.error }}</p>
-      <EmptyState
-        v-else-if="!outlineRows.length"
-        icon="mdi-format-list-bulleted"
-        :icon-size="40"
-        :hint="outlineAsk.filter.trim() ? '没有匹配的符号。' : '这个文件里没有可列的符号。'"
-      />
-      <div v-else class="def-list">
-        <button
-          v-for="item in outlineRows"
-          :key="`${item.line}:${item.character}:${item.name}`"
-          type="button"
-          class="def-item"
-          :style="{ paddingLeft: `${10 + item.depth * 14}px` }"
-          @click="pickSymbol(item)"
-        >
-          <v-icon size="16">{{ symbolIcon(item) }}</v-icon>
-          <span class="mono def-path">{{ item.name }}</span>
-          <span class="mono def-line">{{ item.line + 1 }}</span>
-        </button>
-      </div>
-      <template #actions>
-        <v-spacer />
-        <v-btn variant="text" @click="outlineAsk.on = false">关闭</v-btn>
-      </template>
-    </FloatingDialog>
+      :loading="outlineAsk.loading"
+      :error="outlineAsk.error"
+      :filter="outlineAsk.filter"
+      :rows="outlineRows"
+      @update:filter="outlineAsk.filter = $event"
+      @pick="pickSymbol"
+    />
 
 
     <!-- 悬浮 1.5 秒给的基础信息；位置跟着鼠标指针走，不挡操作。 -->
@@ -604,89 +414,22 @@
       </div>
     </Transition>
 
-    <FloatingDialog
+    <UploadConflictDialog
       v-model="uploadAsk.on"
-      :initial-width="420"
-      :initial-height="250"
-      :min-width="340"
-      :min-height="200"
-      persistent
-    >
-      <template #title>同名文件已存在</template>
-      <p class="up-conflict">{{ uploadAsk.name }}</p>
-      <p class="ask-hint">覆盖会替换目录里现有的同名文件。</p>
-      <template #actions>
-        <v-btn variant="text" @click="answerUpload('skip')">跳过</v-btn>
-        <v-btn variant="text" @click="answerUpload('cancel')">取消其余</v-btn>
-        <v-spacer />
-        <v-btn color="error" variant="flat" @click="answerUpload('overwrite')">覆盖</v-btn>
-      </template>
-    </FloatingDialog>
+      :name="uploadAsk.name"
+      @decide="answerUpload"
+    />
 
-    <FloatingDialog
+    <PropertiesDialog
       v-model="propsAsk.on"
-      :initial-width="540"
-      :initial-height="380"
-      :min-width="380"
-      :min-height="240"
-    >
-      <template #title>属性</template>
-      <LoadingState v-if="propsAsk.loading" hint="正在读取…" />
-      <p v-else-if="propsAsk.error" class="ask-error">{{ propsAsk.error }}</p>
-      <div v-else class="props-list">
-        <div v-for="row in propsRows" :key="row.label" class="props-row">
-          <span class="props-key">{{ row.label }}</span>
-          <span class="props-val" :class="{ mono: row.label === '路径' || row.label === '权限' }">
-            {{ row.value }}
-          </span>
-        </div>
-      </div>
-      <template #actions>
-        <v-spacer />
-        <v-btn variant="text" @click="propsAsk.on = false">关闭</v-btn>
-      </template>
-    </FloatingDialog>
+      :loading="propsAsk.loading"
+      :error="propsAsk.error"
+      :rows="propsRows"
+    />
 
-    <FloatingDialog
-      v-model="lineAsk.on"
-      :initial-width="360"
-      :initial-height="220"
-      :min-width="300"
-      :min-height="180"
-    >
-      <template #title>跳到行</template>
-      <v-text-field
-        v-model="lineAsk.value"
-        type="number"
-        density="compact"
-        variant="outlined"
-        hide-details
-        autofocus
-        label="行号"
-        @keyup.enter="submitGotoLine"
-      />
-      <p v-if="lineAsk.error" class="ask-error">{{ lineAsk.error }}</p>
-      <template #actions>
-        <v-spacer />
-        <v-btn variant="text" @click="lineAsk.on = false">取消</v-btn>
-        <v-btn color="primary" variant="flat" @click="submitGotoLine">跳过去</v-btn>
-      </template>
-    </FloatingDialog>
+    <GotoLineDialog v-model="gotoOpen" :initial="caret.line || 1" @submit="submitGotoLine" />
 
-    <FloatingDialog
-      v-model="hoverAsk.on"
-      :initial-width="520"
-      :initial-height="320"
-      :min-width="340"
-      :min-height="200"
-    >
-      <template #title>「{{ hoverAsk.word }}」</template>
-      <pre class="hover-text mono">{{ hoverAsk.text }}</pre>
-      <template #actions>
-        <v-spacer />
-        <v-btn variant="text" @click="hoverAsk.on = false">关闭</v-btn>
-      </template>
-    </FloatingDialog>
+    <HoverDialog v-model="hoverAsk.on" :word="hoverAsk.word" :text="hoverAsk.text" />
 
     <div
       v-if="hoverTip.on"
@@ -744,7 +487,19 @@ import { useBrowseUploads } from '../composables/useBrowseUploads'
 import { useBrowseDiskSync } from '../composables/useBrowseDiskSync'
 import { FileEditor, FileTree, copyText, fileIcon } from '@bash-scripts/web-shared'
 import { EmptyState, LoadingState, SplitHandle } from '@bash-scripts/web-shared/layouts'
-import { ContextMenu, FloatingDialog } from '@bash-scripts/web-shared/feedbacks'
+import { ContextMenu } from '@bash-scripts/web-shared/feedbacks'
+import './dialogs/dialogStyles.css'
+import NameDialog from './dialogs/NameDialog.vue'
+import DeleteDialog from './dialogs/DeleteDialog.vue'
+import SelectionDeleteDialog from './dialogs/SelectionDeleteDialog.vue'
+import DefinitionDialog from './dialogs/DefinitionDialog.vue'
+import RenameDialog from './dialogs/RenameDialog.vue'
+import ProblemsDialog from './dialogs/ProblemsDialog.vue'
+import OutlineDialog from './dialogs/OutlineDialog.vue'
+import UploadConflictDialog from './dialogs/UploadConflictDialog.vue'
+import PropertiesDialog from './dialogs/PropertiesDialog.vue'
+import GotoLineDialog from './dialogs/GotoLineDialog.vue'
+import HoverDialog from './dialogs/HoverDialog.vue'
 import { formatBytes, formatTimestamp } from '@bash-scripts/web-shared/format'
 import { PREVIEW_MAX, extensionOf, isHeldNode } from '../lib/browseOps'
 import { compressiblePath } from '../lib/browseCompress'
@@ -758,20 +513,22 @@ import { emitEvent } from '../../extensions/lib/events.js'
 import { activeFile } from '../lib/activeFile.js'
 import { runEditorCommand } from '../../editor/core/commandBridge.js'
 import { matchesBinding } from '../../settings/lib/shortcuts'
-import { SEVERITY_ICONS } from '../../editor/core/diagnostics'
 import { useDiagnostics } from '../../editor/composables/useDiagnostics'
 import { useCodeIndex } from '../../editor/composables/useCodeIndex'
 import { handlerOf } from '../../editor/core/handlers/registry'
 import CodeEditorShell from '../../editor/components/CodeEditorShell.vue'
 import { useBrowseSearch } from '../composables/useBrowseSearch'
 import { useBrowseEditors } from '../composables/useBrowseEditors'
+import { useBrowseNavigation } from '../composables/useBrowseNavigation'
+import { useBrowseHover } from '../composables/useBrowseHover'
+import { useBrowseDiff } from '../composables/useBrowseDiff'
+import { useBrowseTabDrag } from '../composables/useBrowseTabDrag'
 import { useBrowseFiles } from '../composables/useBrowseFiles'
 import { tabOf, updateTab } from '../lib/browseTabs'
 import { saveSession, sessionOf } from '../lib/browseSessions'
 import { rememberPath } from '../lib/browseRecent'
 import { toast } from '../../../utils/notice'
 import { dirName } from '../../../utils/format'
-import { diffMarks, hunkOriginal, parseDiffHunks } from '../../editor/core/diffLines'
 import { usePreferencesStore } from '../../../stores/preferences'
 import { useSettingsStore } from '../../../stores/settings'
 import { useExtensionsStore } from '../../../stores/extensions'
@@ -793,6 +550,16 @@ const tabbarRef = ref(null)
 const kept = sessionOf(props.ws.id)
 // 左侧树上次展开到哪些目录；换回这个工作区时原样摊开。
 const keptExpanded = kept && kept.expanded ? kept.expanded : []
+
+// 包装成函数声明：导航历史在下面创建，回调到用户操作时才真正调用。
+function recordNav(pos) {
+  return navigation.record(pos)
+}
+
+function currentPos() {
+  return navigation.position()
+}
+
 // 页签、编辑器实例与草稿交给组合式函数；读文件内容时顺手刷新诊断。
 const {
   tabs,
@@ -814,8 +581,8 @@ const {
   // 读完文件记下这一代已核对；组合式函数在后面创建，回调到时才用到。
   onLoaded: (path) => diskSync.markSynced(path),
   // 每次跳走前记下当前位置，鼠标侧键与 Ctrl+G 跳行都靠这份历史回去。
-  onNavigate: (pos) => recordNavigation(pos),
-  position: () => navPosition(),
+  onNavigate: recordNav,
+  position: currentPos,
 })
 // 预览器来自扩展；同一个扩展的组件只创建一次。
 const viewerCache = new Map()
@@ -857,55 +624,19 @@ function viewerComponent(item) {
 const sourceView = reactive(new Set())
 // 状态栏的光标位置留在这一侧，代码索引那边只读它。
 const caret = reactive({ line: 1, column: 1 })
-// 前进后退历史：只记跳转，不记光标移动；跳走后旧位置进 back，回来时倒到 forward。
-const navHistory = reactive({ back: [], forward: [] })
-const NAV_LIMIT = 200
-
-function navPosition() {
-  return { path: activePath.value, line: caret.line || 1, column: caret.column || 1 }
-}
-
-function recordNavigation(pos) {
-  if (!pos || !pos.path) return
-  const top = navHistory.back[navHistory.back.length - 1]
-  if (top && top.path === pos.path && top.line === pos.line && top.column === pos.column) return
-  navHistory.back.push(pos)
-  if (navHistory.back.length > NAV_LIMIT) navHistory.back.shift()
-  navHistory.forward.length = 0
-}
-
-async function navTo(target, from) {
-  const here = navPosition()
-  if (here.path) from.push(here)
-  await show(
-    { path: target.path, name: target.path.split('/').pop(), type: 'file' },
-    target.line,
-    { record: false, column: target.column },
-  )
-}
-
-async function navBack() {
-  const target = navHistory.back.pop()
-  if (!target) return
-  await navTo(target, navHistory.forward)
-}
-
-async function navForward() {
-  const target = navHistory.forward.pop()
-  if (!target) return
-  await navTo(target, navHistory.back)
-}
-
-// 鼠标侧键在编辑器上按下时拦掉浏览器的整页前进后退，改走面板自己的历史。
-function onNavMouse(event) {
-  if (event.button !== 3 && event.button !== 4) return
-  const target = event.target
-  if (!(target instanceof Element) || !target.closest('.cm-editor')) return
-  event.preventDefault()
-  if (event.type !== 'mouseup') return
-  if (event.button === 3) navBack()
-  else navForward()
-}
+// 前进后退历史：跳转都走这里；navigate 与 show 到调用时才用。
+const navigation = useBrowseNavigation({
+  activePath: () => activePath.value,
+  caret,
+  navigate: (target) =>
+    show(
+      { path: target.path, name: target.path.split('/').pop(), type: 'file' },
+      target.line,
+      { record: false, column: target.column },
+    ),
+})
+// 鼠标侧键接面板自己的前进后退。
+const onNavMouse = navigation.onMouse
 // 代码索引：定义、引用、重命名、悬停、大纲与语言服务器状态。
 const {
   defining,
@@ -1001,21 +732,7 @@ const editorViewProps = computed(() => ({
   diff: diffCache.value,
 }))
 
-// 打开文件、换工作区时取一次尚未提交的差异，给编辑器画行级标记。
-// 各文件的行级标记，按路径分开存；换页签时编辑器各取各的。
-const diffCache = ref({})
-let diffSeq = 0
-
-watch(activePath, (path) => loadDiff(path), { immediate: true })
-watch(
-  () => props.ws.id,
-  () => {
-    diffCache.value = {}
-    loadDiff()
-  }
-)
-
-const lineAsk = reactive({ on: false, value: '', error: '' })
+const gotoOpen = ref(false)
 // 诊断：当前文件的错误与警告，行号前的圆点与问题列表都用这份。
 const {
   problems,
@@ -1065,65 +782,22 @@ const EDIT_MENU = [
 const EDIT_ACTIONS = new Set(EDIT_MENU.filter((item) => item.action).map((item) => item.action))
 // 标签页右键菜单。
 const tabMenu = reactive({ on: false, x: 0, y: 0, path: '' })
-// 编辑器行级改动的菜单：显示这一块原文，可以还原。
-const diffMenu = reactive({ on: false, x: 0, y: 0, path: '', hunk: null, original: '', busy: false })
-async function loadDiff(path = activePath.value) {
-  if (!path) return
-  // 普通目录没有版本可对；Git 与 SVN 都取工作副本未提交的差异。
-  if (props.ws.vcs === 'none') {
-    diffCache.value = { ...diffCache.value, [path]: null }
-    return
-  }
-  const mine = ++diffSeq
-  try {
-    const data = await api.diff(props.ws.id, path, '', false, 'head')
-    if (mine !== diffSeq) return
-    const hunks = parseDiffHunks(data.text || '')
-    diffCache.value = {
-      ...diffCache.value,
-      [path]: hunks.length ? { hunks, marks: diffMarks(hunks) } : null,
-    }
-  } catch (err) {
-    if (mine === diffSeq) diffCache.value = { ...diffCache.value, [path]: null }
-  }
-}
+// 未提交差异：行级标记与改动块菜单都在组合式函数里。
+const {
+  cache: diffCache,
+  menu: diffMenu,
+  load: loadDiff,
+  openHunk: openDiffHunk,
+  restore: restoreHunk,
+} = useBrowseDiff({
+  ws: () => props.ws,
+  activePath,
+  editorOf,
+  flash,
+  markSynced: (path) => diskSync.markSynced(path),
+  refreshDiagnostics,
+})
 
-function openDiffHunk(payload) {
-  if (!payload || !payload.hunk) return
-  diffMenu.x = Math.max(0, Math.min(payload.x, window.innerWidth - 340))
-  diffMenu.y = Math.max(0, Math.min(payload.y, window.innerHeight - 260))
-  diffMenu.path = payload.path
-  diffMenu.hunk = payload.hunk
-  diffMenu.original = hunkOriginal(payload.hunk)
-  diffMenu.busy = false
-  diffMenu.on = true
-}
-
-async function restoreHunk() {
-  if (!diffMenu.path || !diffMenu.hunk || diffMenu.busy) return
-  diffMenu.busy = true
-  try {
-    await api.restoreHunk(props.ws.id, diffMenu.path, diffMenu.hunk.text)
-    diffMenu.on = false
-    const editor = editorOf(diffMenu.path)
-    if (editor && editor.dirty) {
-      // 草稿里还有没保存的改动，不能拿磁盘内容盖掉它。
-      flash('已还原磁盘上的这块改动；编辑器里的草稿没保存，未重新载入')
-    } else {
-      flash('已还原这块改动')
-      if (editor) {
-        await editor.reload()
-        diskSync.markSynced(diffMenu.path)
-      }
-    }
-    await loadDiff(diffMenu.path)
-    refreshDiagnostics(diffMenu.path)
-  } catch (err) {
-    flash(`还原失败：${err && err.message ? err.message : '服务端没有响应'}`)
-  } finally {
-    diffMenu.busy = false
-  }
-}
 // 左侧目录树的宽度随分隔条拖动改变，双击分隔条还原。
 const splitRef = ref(null)
 const { size: treeWidth, resizing, start: startSplit, reset: resetSplit } = useSplitPane({
@@ -1169,77 +843,16 @@ const rowClass = (node) => ({
 const treeTexts = { truncated: '这一层文件太多，只列了前面一部分。' }
 
 // 悬浮 1.5 秒显示基础信息：停在同一行不重置计时，换行或移出目录树就取消。
-const HOVER_DELAY = 1500
-const HOVER_TYPE = { file: '文件', dir: '目录', link: '符号链接' }
-const hoverInfo = reactive({ on: false, loading: false, error: '', x: 0, y: 0, rows: [] })
-let hoverTimer = 0
-let hoverSeq = 0
-let hoverPath = ''
-// 卡片跟手：位置按鼠标指针算，出现后继续跟着走。
-const hoverPoint = { x: 0, y: 0 }
-
-// 贴着指针右下摆；右边或下边放不开就翻到另一侧，再夹进窗口。
-function placeHover(x, y) {
-  const width = 280
-  const height = 200
-  hoverInfo.x = x + 16 + width > window.innerWidth ? Math.max(8, x - width - 16) : x + 16
-  hoverInfo.y = y + 18 + height > window.innerHeight ? Math.max(8, y - height - 18) : y + 18
-}
-
-function cancelHover() {
-  clearTimeout(hoverTimer)
-  hoverTimer = 0
-  hoverPath = ''
-  hoverInfo.on = false
-}
-
-function onRowHover(event) {
-  const row = event.target instanceof Element ? event.target.closest('.row[data-path]') : null
-  if (!row) {
-    cancelHover()
-    return
-  }
-  hoverPoint.x = event.clientX
-  hoverPoint.y = event.clientY
-  const path = row.dataset.path || ''
-  if (!path || path === hoverPath) return
-  cancelHover()
-  hoverPath = path
-  hoverTimer = setTimeout(() => showHover(path), HOVER_DELAY)
-}
-
-function onRowMove(event) {
-  hoverPoint.x = event.clientX
-  hoverPoint.y = event.clientY
-  if (hoverInfo.on) placeHover(hoverPoint.x, hoverPoint.y)
-}
-
-async function showHover(path) {
-  const mine = ++hoverSeq
-  hoverInfo.on = true
-  hoverInfo.loading = true
-  hoverInfo.error = ''
-  hoverInfo.rows = []
-  placeHover(hoverPoint.x, hoverPoint.y)
-  try {
-    const data = await api.stat(props.ws.id, path)
-    if (mine !== hoverSeq) return
-    hoverInfo.rows = [
-      { label: '名称', value: data.name },
-      { label: '类型', value: HOVER_TYPE[data.type] || data.type },
-      { label: '大小', value: data.size == null ? '—' : formatBytes(data.size) },
-      { label: '修改时间', value: formatTimestamp(data.mtime, { unit: 's', fallback: '—' }) },
-      { label: '路径', value: data.abs, mono: true },
-    ]
-  } catch (err) {
-    if (mine === hoverSeq) hoverInfo.error = err.message
-  } finally {
-    if (mine === hoverSeq) hoverInfo.loading = false
-  }
-}
+const {
+  info: hoverInfo,
+  onRowHover,
+  onRowMove,
+  cancel: cancelHover,
+  dispose: disposeHover,
+} = useBrowseHover({ wsId: () => props.ws.id })
 
 onBeforeUnmount(() => {
-  clearTimeout(hoverTimer)
+  disposeHover()
   cancelTabDrag()
 })
 
@@ -1583,17 +1196,13 @@ watch(
 
 function openGotoLine() {
   if (!activePath.value) return
-  Object.assign(lineAsk, { on: true, value: String(caret.line || 1), error: '' })
+  gotoOpen.value = true
 }
 
-async function submitGotoLine() {
+async function submitGotoLine(line) {
   const tab = activeTab.value
-  const line = Number.parseInt(String(lineAsk.value).trim(), 10)
-  if (!tab || !Number.isFinite(line) || line < 1) {
-    lineAsk.error = '给一个从 1 开始的行号'
-    return
-  }
-  lineAsk.on = false
+  if (!tab) return
+  gotoOpen.value = false
   await show(tab, line)
 }
 
@@ -1646,7 +1255,7 @@ async function openLocation(loc, origin = null) {
   const from = origin || defAsk.origin
   defAsk.origin = null
   defAsk.on = false
-  if (from) recordNavigation(from)
+  if (from) navigation.record(from)
   await show(
     { path: loc.path, name: loc.path.split('/').pop(), type: 'file' },
     (loc.line || 0) + 1,
@@ -1741,6 +1350,12 @@ const {
   reveal: (dir) => treeRef.value?.reveal(dir),
   reload: (dir) => treeRef.value?.reloadDir(dir),
 })
+
+// 名字对话框只负责输入；写回 ask 之后仍走组合函数里的校验与提交。
+function onNameSubmit(value) {
+  nameAsk.value = value
+  submitName()
+}
 
 // 目录树右键：上传与属性留在本组件，其余动作照旧交给组合式函数。
 function onTreeAction(payload) {
@@ -1931,87 +1546,19 @@ const diskSync = useBrowseDiskSync({
 })
 const { activateTab } = diskSync
 
-// 页签按住后挪动超过 4px 就开始拖动，松开时按落点换位置；原地点仍是切换。
-const tabDrag = reactive({ active: false, path: '', drop: -1 })
-let tabPress = null
-let suppressTabClick = false
-
-function onTabClick(tab) {
-  if (suppressTabClick) {
-    suppressTabClick = false
-    return
-  }
-  activateTab(tab)
-}
-
-function onTabPointerDown(tab, event) {
-  if (event.button !== 0 || event.target.closest('.tab-close')) return
-  cancelTabDrag()
-  tabPress = { path: tab.path, x: event.clientX, y: event.clientY }
-  window.addEventListener('pointermove', onTabPointerMove)
-  window.addEventListener('pointerup', onTabPointerUp, { once: true })
-}
-
-function startTabDrag(x) {
-  if (!tabPress) return
-  tabDrag.active = true
-  tabDrag.path = tabPress.path
-  tabDrag.drop = tabs.value.findIndex((item) => item.path === tabPress.path)
-  document.body.classList.add('browse-tab-dragging')
-  updateTabDrop(x)
-}
-
-function onTabPointerMove(event) {
-  if (!tabPress) return
-  if (!tabDrag.active) {
-    // 挪出一点距离就直接进入拖动，不用等长按。
-    const moved = Math.abs(event.clientX - tabPress.x) + Math.abs(event.clientY - tabPress.y)
-    if (moved <= 4) return
-    startTabDrag(event.clientX)
-  }
-  event.preventDefault()
-  updateTabDrop(event.clientX)
-}
-
-function updateTabDrop(x) {
-  const nodes = tabbarRef.value ? [...tabbarRef.value.querySelectorAll('.tab')] : []
-  let drop = nodes.length
-  for (const [index, node] of nodes.entries()) {
-    const rect = node.getBoundingClientRect()
-    if (x < rect.left + rect.width / 2) {
-      drop = index
-      break
-    }
-  }
-  tabDrag.drop = drop
-}
-
-function onTabPointerUp() {
-  const active = tabDrag.active
-  const from = tabDrag.path
-  const drop = tabDrag.drop
-  cancelTabDrag()
-  if (!active) return
-  // 松开后浏览器还会补一个 click，别让它再切一次页签。
-  suppressTabClick = true
-  setTimeout(() => {
-    suppressTabClick = false
-  }, 0)
-  const index = tabs.value.findIndex((item) => item.path === from)
-  if (index < 0 || drop < 0) return
-  const target = drop > index ? drop - 1 : drop
-  if (target !== index) moveTab(from, target)
-}
-
-function cancelTabDrag() {
-  tabPress = null
-  tabDrag.active = false
-  tabDrag.path = ''
-  tabDrag.drop = -1
-  document.body.classList.remove('browse-tab-dragging')
-  window.removeEventListener('pointermove', onTabPointerMove)
-  window.removeEventListener('pointerup', onTabPointerUp)
-}
+// 页签拖拽的按住、落点与切换都在组合式函数里。
+const tabDragApi = useBrowseTabDrag({
+  tabs,
+  tabbar: tabbarRef,
+  activate: activateTab,
+  move: moveTab,
+})
+const {
+  drag: tabDrag,
+  onClick: onTabClick,
+  onPointerDown: onTabPointerDown,
+  cancel: cancelTabDrag,
+} = tabDragApi
 
 // 上传：选文件或拖进来，逐个传，各自显示进度；同名文件逐个问要不要覆盖。
 const {
@@ -2214,93 +1761,9 @@ onBeforeUnmount(() => {
 .upload-state.failed {
   color: rgb(var(--v-theme-error));
 }
-.props-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.props-row {
-  display: flex;
-  gap: 12px;
-  font-size: 0.84rem;
-}
-.props-key {
-  flex: 0 0 72px;
-  color: rgb(var(--v-theme-on-surface-variant));
-}
-.props-val {
-  flex: 1 1 auto;
-  min-width: 0;
-  word-break: break-all;
-}
-.up-conflict {
-  margin: 0;
-  font-family: var(--bash-font-mono);
-  font-size: 0.84rem;
-  word-break: break-all;
-}
 .busy {
   flex: 0 0 auto;
   margin-right: 4px;
-}
-.problem-stats {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 8px;
-  font-size: 0.78rem;
-  color: rgb(var(--v-theme-on-surface-variant));
-}
-.problem-stat {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-.problem-stat.error {
-  color: rgb(var(--v-theme-error));
-}
-.problem-stat.warning {
-  color: rgb(var(--v-theme-warning));
-}
-.problem-stat.info {
-  color: rgb(var(--v-theme-info));
-}
-.def-list {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-height: 0;
-  overflow: auto;
-}
-.def-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 8px;
-  border: 0;
-  border-radius: 6px;
-  background: none;
-  color: inherit;
-  font-size: 0.8rem;
-  text-align: left;
-  cursor: pointer;
-}
-.def-item:hover,
-.def-item.active {
-  background: rgba(var(--v-theme-primary), 0.12);
-}
-.def-path {
-  flex: 1 1 auto;
-  min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.def-line {
-  flex: 0 0 auto;
-  font-size: 0.74rem;
-  color: rgb(var(--v-theme-on-surface-variant));
 }
 .statusbar {
   flex: 0 0 auto;
@@ -2331,10 +1794,6 @@ onBeforeUnmount(() => {
 .cell.muted {
   color: rgb(var(--v-theme-warning));
 }
-.dialog-filter {
-  flex: 0 0 auto;
-  margin-bottom: 8px;
-}
 .problems-btn {
   min-width: 0;
   padding: 0 8px;
@@ -2359,14 +1818,6 @@ onBeforeUnmount(() => {
   white-space: pre-wrap;
   word-break: break-word;
   font-size: 0.76rem;
-}
-.hover-text {
-  margin: 0;
-  white-space: pre-wrap;
-  word-break: break-word;
-  font-size: 0.8rem;
-  overflow: auto;
-  min-height: 0;
 }
 .sym-menu {
   position: fixed;
@@ -2672,23 +2123,6 @@ body.browse-tab-dragging .tab {
   display: flex;
   flex-direction: column;
 }
-.preview-bar {
-  display: flex;
-  justify-content: flex-end;
-  padding: 4px 8px;
-}
-.preview-act {
-  padding: 2px 8px;
-  border: 1px solid rgba(var(--v-theme-on-surface), 0.16);
-  border-radius: 4px;
-  background: rgb(var(--v-theme-surface));
-  color: inherit;
-  font-size: 0.72rem;
-  cursor: pointer;
-}
-.preview-act:hover {
-  background: rgba(var(--v-theme-primary), 0.12);
-}
 .tree {
   width: var(--tree-width, 300px);
   flex: 0 0 var(--tree-width, 300px);
@@ -2725,21 +2159,6 @@ body.browse-tab-dragging .tab {
   color: rgb(var(--v-theme-on-surface-variant));
 }
 .hint.bad {
-  color: rgb(var(--v-theme-error));
-}
-.ask-path {
-  margin: 0 0 8px;
-  font-size: 0.82rem;
-  word-break: break-all;
-}
-.ask-hint {
-  margin: 0;
-  font-size: 0.82rem;
-  color: rgb(var(--v-theme-on-surface-variant));
-}
-.ask-error {
-  margin: 8px 0 0;
-  font-size: 0.82rem;
   color: rgb(var(--v-theme-error));
 }
 

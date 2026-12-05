@@ -17,6 +17,8 @@ export default defineToolConfig({
   fallback: 'http://127.0.0.1:8771',
   dedupe: [
     'vue',
+    // 插件自带 Vuetify 时也解析到主应用这一份，注入上下文才是同一个。
+    'vuetify',
     '@vueuse/core',
     '@xterm/xterm',
     '@xterm/addon-fit',

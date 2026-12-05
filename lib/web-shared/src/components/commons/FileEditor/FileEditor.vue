@@ -15,6 +15,8 @@
       :size="size"
     >
       <template #actions>
+        <!-- 调用方在文件头里补自己的动作，比如切回预览视图。 -->
+        <slot name="head-actions" />
         <v-btn-toggle
           v-if="modes.length > 1"
           :model-value="mode"

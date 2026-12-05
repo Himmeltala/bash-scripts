@@ -2,51 +2,101 @@
  * @Author: Himmeltala
  * @Date: 2026-12-05 23:30:00
  * @LastEditors: Himmeltala
- * @LastEditTime: 2026-12-05 23:30:00
+ * @LastEditTime: 2026-12-06 03:10:00
  * @FilePath: \lib\exts\idex\archive-ext\src\ArchivePreview.vue
- * @Description: 归档预览：左列条目树，右侧看文本、图片或二进制提示。
+ * @Description: 归档预览：左列条目树，右侧看文本、图片或二进制提示；界面用插件自带的 Vuetify。
 -->
 <template>
   <div class="ar-pane">
-    <div class="ar-side">
-      <div class="ar-meta">
+    <aside class="ar-side">
+      <div class="ar-side-head">
+        <v-icon size="16" icon="mdi-archive-outline" />
         <span class="ar-name" :title="name">{{ name }}</span>
-        <span v-if="loaded">{{ entries.length }} 项</span>
-        <button type="button" class="ar-act" @click="emit('source')">查看源码</button>
+        <v-chip v-if="loaded" size="x-small" variant="tonal">{{ entries.length }}</v-chip>
+        <v-btn size="x-small" variant="text" color="primary" @click="emit('source')">查看源码</v-btn>
       </div>
-      <div v-if="loading" class="ar-tip">正在读归档…</div>
-      <div v-else-if="error" class="ar-tip bad">{{ error }}</div>
-      <div v-else class="ar-tree">
-        <p v-if="truncated" class="ar-warn">只列出前 {{ entries.length }} 项，包更大</p>
-        <button
-          v-for="row in rows"
-          :key="row.node.path"
-          type="button"
-          class="ar-row"
-          :class="{ dir: row.node.dir, on: active === row.node.path }"
-          :style="{ paddingLeft: `${8 + row.depth * 12}px` }"
-          :title="row.node.path"
-          @click="onRow(row.node)"
-        >
-          <v-icon size="14" :class="{ caret: row.node.dir, folded: collapsed.has(row.node.path) }">
-            {{ row.node.dir ? 'mdi-chevron-down' : 'mdi-file-outline' }}
-          </v-icon>
-          <span class="ar-row-name">{{ row.node.name }}</span>
-          <span v-if="!row.node.dir" class="ar-size">{{ formatBytes(row.node.size) }}</span>
-        </button>
+      <div class="ar-filter">
+        <v-text-field
+          v-model="query"
+          density="compact"
+          variant="plain"
+          hide-details
+          prepend-inner-icon="mdi-magnify"
+          placeholder="筛选条目"
+          clearable
+        />
       </div>
-    </div>
 
-    <div class="ar-view">
-      <div v-if="!active" class="ar-tip">从左边选一个条目。</div>
-      <div v-else-if="entryLoading" class="ar-tip">正在读条目…</div>
-      <div v-else-if="entryError" class="ar-tip bad">{{ entryError }}</div>
+      <div v-if="loading" class="ar-center">
+        <v-progress-circular indeterminate size="22" width="2" />
+        <span>正在读归档…</span>
+      </div>
+      <v-alert v-else-if="error" type="error" variant="tonal" density="compact" class="ar-alert">
+        {{ error }}
+      </v-alert>
+      <div v-else class="ar-tree">
+        <v-alert v-if="truncated" type="warning" variant="tonal" density="compact" class="ar-alert">
+          只列出前 {{ entries.length }} 项，包更大
+        </v-alert>
+        <v-empty-state
+          v-if="!rows.length"
+          icon="mdi-filter-outline"
+          title="没有匹配条目"
+          text="换个词再筛一次。"
+          class="ar-empty"
+        />
+        <v-list v-else density="compact" nav class="ar-list">
+          <v-list-item
+            v-for="row in rows"
+            :key="row.node.path"
+            :active="!row.node.dir && active === row.node.path"
+            :style="{ paddingLeft: `${8 + row.depth * 14}px` }"
+            @click="onRow(row.node)"
+          >
+            <template #prepend>
+              <v-icon
+                size="16"
+                :icon="
+                  row.node.dir
+                    ? collapsed.has(row.node.path)
+                      ? 'mdi-chevron-right'
+                      : 'mdi-chevron-down'
+                    : 'mdi-file-outline'
+                "
+              />
+            </template>
+            <v-list-item-title class="ar-title" :title="row.node.path">{{ row.node.name }}</v-list-item-title>
+            <template #append>
+              <span v-if="!row.node.dir" class="ar-size">{{ formatBytes(row.node.size) }}</span>
+            </template>
+          </v-list-item>
+        </v-list>
+      </div>
+    </aside>
+
+    <section class="ar-view">
+      <v-empty-state
+        v-if="!active"
+        icon="mdi-archive-outline"
+        title="从左边选一个条目"
+        text="文本看内容，图片直接渲染，其余给出大小。"
+        class="ar-empty"
+      />
+      <div v-else-if="entryLoading" class="ar-center">
+        <v-progress-circular indeterminate size="22" width="2" />
+        <span>正在读条目…</span>
+      </div>
+      <v-alert v-else-if="entryError" type="error" variant="tonal" density="compact" class="ar-alert">
+        {{ entryError }}
+      </v-alert>
       <template v-else-if="entry">
-        <div class="ar-view-meta">
+        <div class="ar-view-head">
+          <v-icon size="16" icon="mdi-file-outline" />
           <span class="ar-name" :title="active">{{ active }}</span>
-          <span>{{ formatBytes(entry.size) }}</span>
-          <span v-if="entryMtime">{{ formatTime(entryMtime) }}</span>
+          <v-chip size="x-small" variant="tonal">{{ formatBytes(entry.size) }}</v-chip>
+          <span v-if="entryMtime" class="ar-time">{{ formatTime(entryMtime) }}</span>
         </div>
+
         <div v-if="entry.kind === 'text'" class="ar-code">
           <div v-for="(line, index) in codeLines" :key="index" class="ar-line">
             <span class="ar-no">{{ index + 1 }}</span>
@@ -55,19 +105,40 @@
           <p v-if="textCut" class="ar-warn">文本太长，只显示前 {{ MAX_RENDER_LINES }} 行</p>
         </div>
         <div v-else-if="entry.kind === 'image'" class="ar-image">
-          <img :src="entry.dataUrl" :alt="active" />
+          <v-img :src="entry.dataUrl" :alt="active" contain class="ar-img" />
         </div>
-        <div v-else-if="entry.kind === 'too-large'" class="ar-tip">
+        <v-alert
+          v-else-if="entry.kind === 'too-large'"
+          type="warning"
+          variant="tonal"
+          density="compact"
+          class="ar-alert"
+        >
           条目有 {{ formatBytes(entry.size) }}，超过 {{ formatBytes(entry.limit) }} 的预览上限。
-        </div>
-        <div v-else class="ar-tip">二进制条目，不能当文本看；有 {{ formatBytes(entry.size) }}。</div>
+        </v-alert>
+        <v-alert v-else type="info" variant="tonal" density="compact" class="ar-alert">
+          二进制条目，不能当文本看；有 {{ formatBytes(entry.size) }}。
+        </v-alert>
       </template>
-    </div>
+    </section>
   </div>
 </template>
 
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
+import {
+  VAlert,
+  VBtn,
+  VChip,
+  VEmptyState,
+  VIcon,
+  VImg,
+  VList,
+  VListItem,
+  VListItemTitle,
+  VProgressCircular,
+  VTextField,
+} from 'vuetify/components'
 import { buildTree, flattenTree } from './archiveTree.js'
 
 const props = defineProps({
@@ -86,7 +157,7 @@ const loading = ref(true)
 const error = ref('')
 const truncated = ref(false)
 const entries = ref([])
-const tree = ref([])
+const query = ref('')
 const collapsed = ref(new Set())
 const active = ref('')
 const entry = ref(null)
@@ -112,6 +183,13 @@ const wsId = computed(() => {
   }
 })
 
+// 筛选只影响列出来的条目；选中项与右侧内容保持不动。
+const visibleEntries = computed(() => {
+  const text = query.value.trim().toLowerCase()
+  if (!text) return entries.value
+  return entries.value.filter((item) => String(item.name).toLowerCase().includes(text))
+})
+const tree = computed(() => buildTree(visibleEntries.value))
 const rows = computed(() => flattenTree(tree.value, collapsed.value))
 const loaded = computed(() => !loading.value && !error.value)
 const codeLines = computed(() => {
@@ -137,12 +215,10 @@ async function loadList() {
     if (data.error) {
       error.value = data.error
       entries.value = []
-      tree.value = []
       return
     }
     entries.value = Array.isArray(data.entries) ? data.entries : []
     truncated.value = !!data.truncated
-    tree.value = buildTree(entries.value)
     // 选中的条目被新的上限截掉时回到空视图。
     if (active.value && !entries.value.some((item) => item.name === active.value)) {
       active.value = ''
@@ -239,15 +315,13 @@ watch(maxTextKB, () => {
   flex-direction: column;
   border-right: 1px solid rgba(var(--v-theme-on-surface), 0.12);
 }
-.ar-meta,
-.ar-view-meta {
+.ar-side-head,
+.ar-view-head {
   flex: 0 0 auto;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   padding: 6px 10px;
-  font-size: 0.76rem;
-  color: rgb(var(--v-theme-on-surface-variant));
   border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.08);
 }
 .ar-name {
@@ -256,61 +330,36 @@ watch(maxTextKB, () => {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: rgb(var(--v-theme-on-surface));
+  font-size: 0.8rem;
 }
-.ar-act {
+.ar-filter {
   flex: 0 0 auto;
-  border: 0;
-  background: none;
-  padding: 0;
-  color: rgb(var(--v-theme-primary));
-  font-size: 0.76rem;
-  cursor: pointer;
+  padding: 2px 8px;
+  border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.06);
 }
 .ar-tree {
   flex: 1 1 auto;
   min-height: 0;
   overflow: auto;
-  padding: 4px 4px 8px 0;
 }
-.ar-row {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  width: 100%;
-  padding: 3px 8px;
-  border: 0;
-  border-radius: 4px;
+.ar-list {
   background: none;
-  color: inherit;
+}
+.ar-list :deep(.v-list-item) {
+  min-height: 26px;
+  border-radius: 4px;
+}
+.ar-title {
   font-size: 0.78rem;
-  text-align: left;
-  cursor: pointer;
-}
-.ar-row:hover {
-  background: rgba(var(--v-theme-on-surface), 0.06);
-}
-.ar-row.on {
-  background: rgba(var(--v-theme-primary), 0.12);
-  color: rgb(var(--v-theme-primary));
-}
-.ar-row-name {
-  flex: 1 1 auto;
-  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.ar-row .caret {
-  transition: transform 0.12s ease;
-}
-.ar-row .caret.folded {
-  transform: rotate(-90deg);
-}
-.ar-size {
+.ar-size,
+.ar-time {
   flex: 0 0 auto;
-  color: rgb(var(--v-theme-on-surface-variant));
   font-size: 0.7rem;
+  color: rgb(var(--v-theme-on-surface-variant));
 }
 .ar-view {
   flex: 1 1 auto;
@@ -320,13 +369,24 @@ watch(maxTextKB, () => {
   flex-direction: column;
   overflow: auto;
 }
-.ar-view-meta {
-  border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.08);
+.ar-center {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 16px;
+  font-size: 0.82rem;
+  color: rgb(var(--v-theme-on-surface-variant));
+}
+.ar-alert {
+  margin: 8px;
 }
 .ar-code {
   flex: 1 1 auto;
   min-height: 0;
   padding: 6px 0;
+  overflow: auto;
   font-family: 'JetBrains Mono', Consolas, monospace;
   font-size: 0.78rem;
   line-height: 1.25;
@@ -353,27 +413,23 @@ watch(maxTextKB, () => {
 }
 .ar-image {
   flex: 1 1 auto;
+  min-height: 0;
   padding: 12px;
   display: flex;
   justify-content: center;
   align-items: flex-start;
   overflow: auto;
 }
-.ar-image img {
+.ar-img {
   max-width: 100%;
-  object-fit: contain;
-}
-.ar-tip {
-  padding: 16px;
-  font-size: 0.82rem;
-  color: rgb(var(--v-theme-on-surface-variant));
-}
-.ar-tip.bad,
-.ar-warn {
-  color: rgb(var(--v-theme-error));
+  max-height: 100%;
 }
 .ar-warn {
-  margin: 4px 10px 6px;
+  margin: 6px 12px;
   font-size: 0.72rem;
+  color: rgb(var(--v-theme-warning));
+}
+.ar-empty {
+  padding: 24px;
 }
 </style>
