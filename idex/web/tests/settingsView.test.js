@@ -14,6 +14,7 @@ import {
   groupModified,
   groupSettings,
   matchesSetting,
+  navTree,
   parseQuery,
 } from '../src/features/settings/lib/settingsView.js'
 import { runTypeVisible } from '../src/features/settings/lib/runTypes.js'
@@ -68,6 +69,29 @@ test('分组按首次出现排序，组内保持登记顺序', () => {
   const groups = groupSettings(SCHEMA)
   assert.deepEqual(groups.map((group) => group.title), ['终端', '编辑器', '顶栏'])
   assert.deepEqual(groups[0].items.map((item) => item.key), ['terminal.font_size', 'terminal.line_height'])
+})
+
+test('导航顶层只有系统与扩展，扩展分类可嵌套任意层，同层无子分类的排前面', () => {
+  const schema = [
+    { key: 'editor.theme', group: '编辑器' },
+    { key: 'ext.csv.header', group: 'CSV 表格', groupPath: ['扩展', 'CSV 表格'] },
+    { key: 'ext.java.enabled', group: 'Java', groupPath: ['扩展', '语言', 'Java'] },
+    { key: 'ext.prettier.semi', group: 'Prettier', groupPath: ['扩展', 'Prettier'] },
+    { key: 'ext.python.enabled', group: 'Python', groupPath: ['扩展', '语言', 'Python'] },
+    { key: 'ext.todo.limit', group: '待办', groupPath: ['扩展', '待办'] },
+  ]
+  const roots = navTree(schema)
+  assert.deepEqual(roots.map((node) => node.title), ['系统', '扩展'])
+  assert.deepEqual(roots[0].children.map((node) => node.title), ['编辑器'])
+
+  const extension = roots[1]
+  // Prettier 与待办声明在语言之后，但没有子分类，排到「语言」前面。
+  assert.deepEqual(extension.children.map((node) => node.title), ['CSV 表格', 'Prettier', '待办', '语言'])
+  // 分类节点没有 group，只有叶子分类能选中。
+  assert.equal(extension.children[0].group.items[0].key, 'ext.csv.header')
+  const language = extension.children[3]
+  assert.deepEqual(language.children.map((node) => node.title), ['Java', 'Python'])
+  assert.equal(language.children[1].group.items[0].key, 'ext.python.enabled')
 })
 
 test('分类是否有修改', () => {

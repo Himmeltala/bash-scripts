@@ -131,6 +131,18 @@ function serverSettingRows(schema) {
   return rows.concat([...declared.values()])
 }
 
+// 分类路径：去空白、丢掉非字符串与空段；一层都没有就用扩展名。
+function settingCategory(value, fallback) {
+  const parts = Array.isArray(value) ? value : [value]
+  const path = []
+  for (const part of parts) {
+    if (typeof part !== 'string') continue
+    const text = part.trim()
+    if (text) path.push(text)
+  }
+  return path.length ? path : [fallback]
+}
+
 // 已安装扩展的设置项摊平成登记表。
 export function extensionSettingRows(catalog, installed, warn = null) {
   const set = new Set(installed || [])
@@ -140,6 +152,8 @@ export function extensionSettingRows(catalog, installed, warn = null) {
     const settings = item.extension && item.extension.settings
     if (!settings || !Array.isArray(settings.schema)) continue
     const server = typeof settings.server === 'string' ? settings.server.trim() : ''
+    // 分类路径由插件声明：字符串一层，数组可嵌套任意层；缺省或写坏就用扩展名。
+    const category = settingCategory(settings.category, item.name)
     const declared = []
     for (const row of settings.schema) {
       if (!validSettingRow(row)) {
@@ -159,7 +173,8 @@ export function extensionSettingRows(catalog, installed, warn = null) {
         key: extensionSettingKey(item.id, row.key),
         extensionKey: row.key,
         label: row.label || row.key,
-        group: settings.group || item.name,
+        group: category[category.length - 1],
+        groupPath: ['扩展', ...category],
         icon: settings.icon || 'mdi-puzzle-outline',
         extensionId: item.id,
         server,

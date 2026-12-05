@@ -20,34 +20,29 @@
 
     <div class="layout">
       <nav class="nav">
-        <button
-          v-for="group in navGroups"
-          :key="group.title"
-          type="button"
-          class="nav-item"
-          :class="{ active: !searching && activeGroup === group.title }"
-          @click="pickGroup(group.title)"
-        >
-          <v-icon size="16">{{ group.icon }}</v-icon>
-          <span class="nav-text">{{ group.title }}</span>
-          <span v-if="group.dirty" class="dot" title="这一类有未保存的修改" />
-        </button>
-        <!-- 扩展设置排在系统设置之后，用一条分隔线隔开。 -->
-        <template v-if="!searching && extensionNavGroups.length">
-          <div class="nav-divider" role="separator">
-            <span>扩展</span>
-          </div>
+        <template v-for="row in navRows" :key="row.node.key">
           <button
-            v-for="group in extensionNavGroups"
-            :key="group.title"
+            v-if="row.node.group"
             type="button"
             class="nav-item"
-            :class="{ active: activeGroup === group.title }"
-            @click="pickGroup(group.title)"
+            :class="{ active: !searching && activeGroup === row.node.key }"
+            :style="{ paddingLeft: `${10 + row.depth * 12}px` }"
+            @click="pickGroup(row.node)"
           >
-            <v-icon size="16">{{ group.icon }}</v-icon>
-            <span class="nav-text">{{ group.title }}</span>
-            <span v-if="group.dirty" class="dot" title="这一类有未保存的修改" />
+            <v-icon size="16">{{ row.icon }}</v-icon>
+            <span class="nav-text">{{ row.node.title }}</span>
+            <span v-if="row.dirty" class="dot" title="这一类有未保存的修改" />
+          </button>
+          <button
+            v-else
+            type="button"
+            class="area-head"
+            :style="{ paddingLeft: `${4 + row.depth * 12}px` }"
+            :aria-expanded="!groupCollapsed(row.node)"
+            @click="toggleGroup(row.node)"
+          >
+            <v-icon size="14">{{ groupCollapsed(row.node) ? 'mdi-chevron-right' : 'mdi-chevron-down' }}</v-icon>
+            <span class="area-text">{{ row.node.title }}</span>
           </button>
         </template>
       </nav>
@@ -125,7 +120,7 @@ import { FloatingDialog } from '@bash-scripts/web-shared/feedbacks'
 import { toast } from '../../../utils/notice'
 import { useSettingsStore } from '../../../stores/settings'
 import { groupIcon } from '../lib/sections'
-import { filterSettings, groupModified, groupSettings } from '../lib/settingsView'
+import { filterSettings, groupKeyOf, groupModified, groupSettings, navTree } from '../lib/settingsView'
 import { EmptyState } from '@bash-scripts/web-shared/layouts'
 import SettingsRow from './SettingsRow.vue'
 
@@ -150,30 +145,84 @@ watch(open, (on) => {
 const dirtySet = computed(() => new Set(settings.dirtyKeys))
 const searching = computed(() => !!query.value.trim() || onlyModified.value)
 
-// 导航分类来自登记表；每类带一个「有修改」的小点。
-// 一个扩展一个分类，排在系统分类后面。
-const allNavGroups = computed(() =>
-  groupSettings(settings.schema).map((group) => ({
-    title: group.title,
-    // 扩展分类可自带图标，其余用登记表的。
-    icon: group.items[0]?.icon || groupIcon(group.title),
-    extension: !!group.items[0]?.extensionId,
-    dirty: groupModified(group, dirtySet.value),
-  })),
-)
-const navGroups = computed(() => allNavGroups.value.filter((group) => !group.extension))
-const extensionNavGroups = computed(() => allNavGroups.value.filter((group) => group.extension))
+// 导航是树：顶层只有系统与扩展，扩展下的分类层级不限。折叠状态只记在带子节点的节点上。
+const tree = computed(() => navTree(settings.schema))
+const leafKeys = computed(() => {
+  const keys = []
+  const walk = (nodes) => {
+    for (const node of nodes) {
+      if (node.group) keys.push(node.key)
+      else walk(node.children)
+    }
+  }
+  walk(tree.value)
+  return keys
+})
 
 watch(
-  allNavGroups,
-  (groups) => {
-    if (!activeGroup.value && groups.length) activeGroup.value = groups[0].title
-    if (activeGroup.value && !groups.some((g) => g.title === activeGroup.value)) {
-      activeGroup.value = groups[0]?.title || ''
+  leafKeys,
+  (keys) => {
+    if (!activeGroup.value && keys.length) activeGroup.value = keys[0]
+    if (activeGroup.value && !keys.includes(activeGroup.value)) {
+      activeGroup.value = keys[0] || ''
     }
   },
   { immediate: true },
 )
+
+function flattenTree(nodes, collapsed, depth = 0, out = []) {
+  for (const node of nodes) {
+    out.push({ node, depth })
+    if (node.children.length && !collapsed.has(node.key)) {
+      flattenTree(node.children, collapsed, depth + 1, out)
+    }
+  }
+  return out
+}
+
+// 搜索时一律展开，免得结果藏在收起的分组里。
+const navRows = computed(() => {
+  const collapsed = searching.value ? new Set() : collapsedGroups.value
+  return flattenTree(tree.value, collapsed).map(({ node, depth }) => ({
+    node,
+    depth,
+    icon: node.group ? node.group.items[0]?.icon || groupIcon(node.title) : '',
+    dirty: node.group ? groupModified(node.group, dirtySet.value) : false,
+  }))
+})
+
+const COLLAPSED_KEY = 'idex.settings.collapsedGroups'
+const collapsedGroups = ref(readCollapsedGroups())
+
+function readCollapsedGroups() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(COLLAPSED_KEY) || '[]')
+    return new Set(Array.isArray(raw) ? raw.filter((item) => typeof item === 'string') : [])
+  } catch {
+    return new Set()
+  }
+}
+
+function saveCollapsed(next) {
+  collapsedGroups.value = next
+  try {
+    localStorage.setItem(COLLAPSED_KEY, JSON.stringify([...next]))
+  } catch {
+    // 存储满了也不影响这次会话里的展开状态。
+  }
+}
+
+function groupCollapsed(node) {
+  return !searching.value && collapsedGroups.value.has(node.key)
+}
+
+function toggleGroup(node) {
+  if (searching.value) return
+  const next = new Set(collapsedGroups.value)
+  if (next.has(node.key)) next.delete(node.key)
+  else next.add(node.key)
+  saveCollapsed(next)
+}
 
 // 搜索或「只看已修改」时跨分类平铺；否则只显示当前分类。
 const visibleGroups = computed(() => {
@@ -181,18 +230,23 @@ const visibleGroups = computed(() => {
     dirty: dirtySet.value,
     onlyModified: onlyModified.value,
   })
-  if (searching.value) return groupSettings(list)
-  const one = list.filter((item) => (item.group || '其他') === activeGroup.value)
-  return groupSettings(one)
+  const groups = groupSettings(list)
+  if (searching.value) return groups
+  return groups.filter((group) => group.key === activeGroup.value)
 })
 
-
-function pickGroup(title) {
-  activeGroup.value = title
+function pickGroup(node) {
+  activeGroup.value = node.key
   if (searching.value) {
     query.value = ''
     onlyModified.value = false
   }
+  // 搜索结果里的分类可能落在收起的分组下，把它到根的整条路径都展开。
+  const next = new Set(collapsedGroups.value)
+  for (let end = 1; end <= node.path.length; end++) {
+    next.delete(groupKeyOf(node.path.slice(0, end)))
+  }
+  if (next.size !== collapsedGroups.value.size) saveCollapsed(next)
 }
 
 function resetAll() {
@@ -223,9 +277,13 @@ async function save() {
 }
 .nav {
   flex: 0 0 228px;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   gap: 2px;
+  /* 分类多时自己滚，不越过底边；右侧分隔线按整列高度画，不随内容走。 */
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 4px 8px 4px 0;
   border-right: 1px solid rgba(var(--v-theme-on-surface), 0.12);
 }
@@ -242,21 +300,25 @@ async function save() {
   text-align: left;
   cursor: pointer;
 }
-.nav-divider {
+.area-head {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin: 8px 10px 2px;
+  gap: 4px;
+  margin: 8px 10px 2px 0;
+  padding: 0;
+  border: 0;
+  background: none;
   color: rgba(var(--v-theme-on-surface), 0.45);
   font-size: 0.7rem;
   letter-spacing: 0.04em;
+  text-align: left;
+  cursor: pointer;
 }
-.nav-divider::before,
-.nav-divider::after {
-  content: '';
+.area-head:hover {
+  color: rgba(var(--v-theme-on-surface), 0.7);
+}
+.area-text {
   flex: 1 1 auto;
-  height: 1px;
-  background: rgba(var(--v-theme-on-surface), 0.12);
 }
 .nav-item:hover {
   background: rgba(var(--v-theme-on-surface), 0.06);

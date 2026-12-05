@@ -133,7 +133,8 @@ export interface Extension {
   defaultEnabled?: boolean
   permissions?: ('files' | 'network' | 'clipboard' | 'shell' | string)[]
   settings?: {
-    group?: string
+    /** 设置弹窗左侧「扩展」下的分类路径：字符串一层，数组可嵌套任意层；缺省用扩展名。 */
+    category?: string | string[]
     icon?: string
     /** 绑定语言服务器 id；分类自动带启用、命令、参数、初始化选项与环境变量五项。 */
     server?: string

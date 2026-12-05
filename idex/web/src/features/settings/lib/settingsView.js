@@ -37,16 +37,27 @@ export function filterSettings(schema, text, options = {}) {
   })
 }
 
-// 按分类分组，组内保持登记表的顺序；分组顺序按首次出现决定。
+// 一行所在的分类路径：系统登记表写成「系统 + 分类」，扩展行自带含「扩展」的完整路径。
+export function groupPathOf(item) {
+  if (item && Array.isArray(item.groupPath) && item.groupPath.length) return item.groupPath
+  return ['系统', (item && item.group) || '其他']
+}
+
+export function groupKeyOf(path) {
+  return path.join('\u0000')
+}
+
+// 按分类路径分组，组内保持登记表的顺序；分组顺序按首次出现决定。
 export function groupSettings(schema) {
   const groups = []
   const index = new Map()
   for (const item of schema || []) {
-    const title = item.group || '其他'
-    let group = index.get(title)
+    const path = groupPathOf(item)
+    const key = groupKeyOf(path)
+    let group = index.get(key)
     if (!group) {
-      group = { title, items: [] }
-      index.set(title, group)
+      group = { key, title: path[path.length - 1], path, items: [] }
+      index.set(key, group)
       groups.push(group)
     }
     group.items.push(item)
@@ -57,4 +68,34 @@ export function groupSettings(schema) {
 // 分类里是否有一项已修改，左侧导航用来点一个小圆点。
 export function groupModified(group, dirty) {
   return (group.items || []).some((item) => dirty.has(item.key))
+}
+
+// 同一层里没有子分类的先排，有子分类的排后面；同类之间保持出现顺序。
+function leavesFirst(nodes) {
+  nodes.sort((left, right) => (left.children.length ? 1 : 0) - (right.children.length ? 1 : 0))
+  for (const node of nodes) leavesFirst(node.children)
+  return nodes
+}
+
+// 左侧导航树：顶层只有系统与扩展，扩展下的分类可嵌套任意层；同一段路径只建一个节点。
+export function navTree(schema) {
+  const roots = []
+  const nodes = new Map()
+  for (const group of groupSettings(schema)) {
+    const path = []
+    for (const title of group.path) {
+      path.push(title)
+      const key = groupKeyOf(path)
+      let node = nodes.get(key)
+      if (!node) {
+        node = { key, title, path: [...path], children: [] }
+        nodes.set(key, node)
+        const parent = nodes.get(groupKeyOf(path.slice(0, -1)))
+        if (parent) parent.children.push(node)
+        else roots.push(node)
+      }
+    }
+    nodes.get(groupKeyOf(group.path)).group = group
+  }
+  return leavesFirst(roots)
 }

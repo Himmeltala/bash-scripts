@@ -25,7 +25,7 @@ function catalog() {
       name: 'Prettier 格式化',
       extension: {
         settings: {
-          group: 'Prettier',
+          category: 'Prettier',
           icon: 'mdi-code-json',
           schema: [
             { key: 'semi', type: 'bool', default: true },
@@ -50,6 +50,8 @@ test('不合法设置行被丢掉，合法的补上分类与图标', () => {
   assert.equal(rows.length, 1)
   assert.equal(rows[0].key, 'extension.prettier.semi')
   assert.equal(rows[0].group, 'Prettier')
+  // 扩展分类路径的顶层固定是「扩展」。
+  assert.deepEqual(rows[0].groupPath, ['扩展', 'Prettier'])
   assert.equal(rows[0].icon, 'mdi-code-json')
   assert.equal(rows[0].extensionId, 'prettier')
   assert.equal(warnings.length, 3)
@@ -57,6 +59,37 @@ test('不合法设置行被丢掉，合法的补上分类与图标', () => {
 
 test('没安装的扩展不贡献设置项', () => {
   assert.deepEqual(extensionSettingRows(catalog(), []), [])
+})
+
+test('分类路径取自插件声明：字符串一层，数组可嵌套，非法值回落扩展名', () => {
+  const rows = extensionSettingRows(
+    [
+      {
+        id: 'lang',
+        name: '语言：X',
+        extension: {
+          settings: {
+            category: [' 语言 ', '', 'X'],
+            schema: [{ key: 'enabled', type: 'bool', default: true }],
+          },
+        },
+      },
+      {
+        id: 'bad',
+        name: '坏值',
+        extension: {
+          settings: {
+            category: 42,
+            schema: [{ key: 'flag', type: 'bool', default: true }],
+          },
+        },
+      },
+    ],
+    ['lang', 'bad'],
+  )
+  assert.deepEqual(rows[0].groupPath, ['扩展', '语言', 'X'])
+  assert.equal(rows[0].group, 'X')
+  assert.deepEqual(rows[1].groupPath, ['扩展', '坏值'])
 })
 
 test('设置组绑定语言服务器时，自动带齐标准项与服务器 id', () => {
