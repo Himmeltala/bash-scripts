@@ -36,7 +36,6 @@ htmlcov/
 lib/web-shared/dist/
 llmx/web/dist/
 idex/web/dist/
-netx/lib/netx/static/
 
 # Node 依赖、日志与构建缓存
 node_modules/

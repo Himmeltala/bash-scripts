@@ -59,7 +59,7 @@ resolve_bash_tui() {
 }
 
 install_bash_tui() {
-  local dest="$INSTALL_DIR/vendor/bash-tui"
+  local dest="${1:-$INSTALL_DIR}/vendor/bash-tui"
   info "安装 bash-tui $BASH_TUI_REF_RESOLVED 到 $dest"
   copy_tree "$BASH_TUI_SRC_DIR" "$dest"
 }

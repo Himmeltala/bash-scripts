@@ -1,6 +1,6 @@
 # web-shared
 
-idex、llmx、netx 共用的 Vue 组件、组合式函数与主题，作为 `file:` 依赖引入。
+idex、llmx 共用的 Vue 组件、组合式函数与主题，作为 `file:` 依赖引入。
 
 ## 编译
 

@@ -18,7 +18,15 @@ from vcs_summary import (
     detect_vcs,
 )
 
-from settings_schema import SETTINGS_BY_KEY, clean_value, defaults_flat, schema_payload, values_flat
+from settings_schema import (
+    SETTINGS_BY_KEY,
+    clean_extension_value,
+    clean_value,
+    defaults_flat,
+    is_extension_key,
+    schema_payload,
+    values_flat,
+)
 
 
 def clean_tools(tools):
@@ -199,10 +207,18 @@ class Settings:
         errors = []
         for key, raw in body["values"].items():
             setting = SETTINGS_BY_KEY.get(key)
-            if setting is None:
-                errors.append(f"未知设置：{key}")
+            if setting is not None:
+                patch[key] = clean_value(setting, raw)
                 continue
-            patch[key] = clean_value(setting, raw)
+            # 扩展设置的类型由插件声明，服务端只做存盘前的轻量校验。
+            if is_extension_key(key):
+                ok, value = clean_extension_value(raw)
+                if ok:
+                    patch[key] = value
+                else:
+                    errors.append(f"扩展设置值不合法：{key}")
+                continue
+            errors.append(f"未知设置：{key}")
         if errors:
             raise ApiError(400, "；".join(errors))
         with self.lock:

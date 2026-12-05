@@ -1250,6 +1250,26 @@ class SearchSettings(unittest.TestCase):
         self.assertEqual(gitmod.Settings(str(path)).values()["editor.theme"], "auto")
         self.assertTrue(gitmod.Settings(str(path)).values()["editor.minimap"])
 
+    def test_extension_settings_persist_and_unknown_keys_rejected(self):
+        path = self.base / "settings.json"
+        store = gitmod.Settings(str(path))
+        store.update({"values": {
+            "extension.csv.maxRows": 2000,
+            "extension.csv.header": False,
+            "extension.todo.markers@ws1": "TODO,FIXME",
+        }})
+        got = gitmod.Settings(str(path)).values()
+        self.assertEqual(got["extension.csv.maxRows"], 2000)
+        self.assertFalse(got["extension.csv.header"])
+        self.assertEqual(got["extension.todo.markers@ws1"], "TODO,FIXME")
+
+        # 坏值整份拒绝，已存的值不动。
+        with self.assertRaises(gitmod.ApiError):
+            store.update({"values": {"extension.csv.maxRows": {"nested": 1}}})
+        self.assertEqual(gitmod.Settings(str(path)).values()["extension.csv.maxRows"], 2000)
+        with self.assertRaises(gitmod.ApiError):
+            store.update({"values": {"not.extension.key": 1}})
+
     def test_terminal_settings_defaults_and_clamp(self):
         path = self.base / "settings.json"
         store = gitmod.Settings(str(path))

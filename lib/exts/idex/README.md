@@ -31,7 +31,7 @@ lib/exts/idex/
 - 所有插件在构建期收编，`install.sh` 会给每个 `*-ext` 装依赖并打包；`_template` 不参与。
 - 安装状态只存本机 `idex.extensions.installed`，未记录时按 `defaultEnabled`。
 - 「安装」「卸载」只是启停：不下载代码、不增删依赖、不删插件目录；停用后不接贡献点、不 `activate`，后端也不注册。
-- 设置值保留在本机，重装后恢复。
+- 设置值存服务端 `settings.json`，重装后恢复。
 - 当前不支持运行时从外部安装插件。
 
 ## 贡献点
@@ -49,11 +49,11 @@ lib/exts/idex/
 | `editor.themes` | 编辑器配色 |
 | `editor.viewers` | 文件预览器 |
 | `ui.fileIcons` | 资源管理器文件图标 |
-| `dock.views` | 底部 Dock 视图 |
+| `dock.views` | 底部 Dock 视图；组件拿 `wsId` 与 `services` |
 | `statusbar.items` | 资源管理器状态栏 |
 | `commands` / `keybindings` | 命令面板与全局快捷键 |
 
-各贡献点的字段见 `extension-api.d.ts` 与 `_template/src/index.js`。
+各贡献点的字段见 `extension-api.d.ts` 与 `_template/src/index.js`；候选插件与待补的扩展点见 `idex/docs/插件路线图.md`。
 
 ## 后端贡献点
 

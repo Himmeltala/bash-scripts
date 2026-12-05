@@ -215,6 +215,7 @@
                 :name="tab.name"
                 :path="tab.path"
                 :size="tab.size"
+                :settings="viewerSettings(tab.path)"
                 @source="toggleSource(tab.path)"
               />
               <EmptyState
@@ -751,11 +752,7 @@ import { sharesParent, togglePath } from '../lib/browseSelection'
 import { SYMBOL_MENU, TAB_MENU } from '../lib/browseMenus'
 import { editorHost, extensionHost } from '../../extensions/index.js'
 import { iconResolver } from '../../extensions/lib/fileIcons.js'
-import {
-  clearExtensionServices,
-  extensionServices,
-  setExtensionServices,
-} from '../../extensions/lib/services.js'
+import { extensionServices } from '../../extensions/lib/services.js'
 import { runEditorCommand } from '../../editor/core/commandBridge.js'
 import { matchesBinding } from '../../settings/lib/shortcuts'
 import { SEVERITY_ICONS } from '../../editor/core/diagnostics'
@@ -820,14 +817,27 @@ const {
 // 预览器来自扩展；同一个扩展的组件只创建一次。
 const viewerCache = new Map()
 
-function viewerOf(path) {
+function viewerEntryOf(path) {
   if (!path) return null
-  return extensionHost.point('editor.viewers', extensions.installed).find((item) => {
-    if (!item || typeof item.load !== 'function') return false
-    return typeof item.test === 'function'
-      ? !!item.test(path)
-      : (item.extensions || []).includes(extensionOf(path))
-  }) || null
+  return (
+    extensionHost.contributions('editor.viewers', extensions.installed).find(({ value }) => {
+      if (!value || typeof value.load !== 'function') return false
+      return typeof value.test === 'function'
+        ? !!value.test(path)
+        : (value.extensions || []).includes(extensionOf(path))
+    }) || null
+  )
+}
+
+function viewerOf(path) {
+  const entry = viewerEntryOf(path)
+  return entry ? entry.value : null
+}
+
+// 预览器组件也能读自己扩展的设置：按扩展 id 给一份只读入口。
+function viewerSettings(path) {
+  const entry = viewerEntryOf(path)
+  return entry ? settings.settingsFor(entry.extension.id) : undefined
 }
 
 function viewerComponent(item) {
@@ -2013,7 +2023,6 @@ const {
 
 // 回来时把树摊回原来的层次，读出停着的那一个页签，草稿跟着放回去；其余页签等点开再读。
 // 浏览页给扩展的常用能力：发提示、按行打开文件。
-const PANEL_SERVICES = ['notify', 'openFile']
 
 // 状态栏上的扩展条目，点一下执行自己的命令。
 const statusbarItems = computed(() =>
@@ -2031,11 +2040,6 @@ function runStatusbarItem(item) {
 }
 
 onMounted(async () => {
-  setExtensionServices({
-    notify: (text, color = 'info') => toast(String(text ?? ''), color),
-    openFile: (path, line = 0) =>
-      show({ path, name: String(path).split('/').pop(), type: 'file' }, Number(line) || 0),
-  })
   window.addEventListener('keydown', onPanelKey)
   window.addEventListener('mousedown', onNavMouse, true)
   window.addEventListener('mouseup', onNavMouse, true)
@@ -2064,7 +2068,6 @@ function rememberSession() {
 
 onBeforeUnmount(() => {
   rememberSession()
-  clearExtensionServices(PANEL_SERVICES)
   window.removeEventListener('keydown', onPanelKey)
   window.removeEventListener('mousedown', onNavMouse, true)
   window.removeEventListener('mouseup', onNavMouse, true)

@@ -62,6 +62,7 @@ export interface DockView {
   icon?: string
   placement?: 'bottom' | 'top' | 'left' | 'right'
   available?: (ws: unknown) => boolean
+  /** 组件拿 wsId、services（notify、openFile 等）与 settings（本扩展的设置入口）。 */
   load: () => Promise<unknown>
 }
 
@@ -92,6 +93,7 @@ export interface ViewerView {
   source?: 'raw' | 'preview'
   extensions?: string[]
   test?: (path: string) => boolean
+  /** 组件拿 url、name、path、size 与 settings（本扩展的设置入口）几个 prop。 */
   load: () => Promise<unknown>
 }
 

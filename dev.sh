@@ -37,20 +37,8 @@ case "$tool" in
         python3 -m llmx web --host "$dev_host" --port "$backend_port" --allow-write
     }
     ;;
-  netx)
-    vite_port=${vite_port:-5175}
-    web_dir="$repo/netx/web"
-    static="$repo/netx/lib/netx/static"
-    origin_var=NETX_WEB_ORIGIN
-    backend_port=${DEV_BACKEND_PORT:-8400}
-    watch_dirs=("$repo/netx/lib" "$repo/lib/py-shared")
-    start_backend() {
-      PYTHONPATH="$repo/netx/lib${PYTHONPATH:+:$PYTHONPATH}" \
-        python3 -m netx web --host "$dev_host" --port "$backend_port" --allow-write
-    }
-    ;;
   *)
-    printf '用法: %s [idex|llmx|netx]\n' "$(basename "$0")" >&2
+    printf '用法: %s [idex|llmx]\n' "$(basename "$0")" >&2
     exit 2
     ;;
 esac

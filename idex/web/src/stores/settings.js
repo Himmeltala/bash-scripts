@@ -9,8 +9,8 @@
 
 import { defineStore } from 'pinia'
 import { computed, reactive, ref } from 'vue'
-import { useLocalStorage } from '@vueuse/core'
 import { api } from '../utils/api'
+import { toast } from '../utils/notice'
 import { extensionState } from '../features/extensions/index.js'
 import {
   normalizeSettingValue,
@@ -31,8 +31,6 @@ export const useSettingsStore = defineStore('settings', () => {
   // 已安装扩展也贡献设置项。
   const serverSchema = ref([])
   const extensions = useExtensionsStore()
-  // 扩展设置只存本机。
-  const extensionValues = useLocalStorage('idex.extensions.settings', {})
 
   const extensionRows = computed(() => extensionSettingRows(extensionState.catalog, extensions.installed))
   // 所有已安装扩展的设置按扩展 id 收拢，整份同步给后端；后端按约定键处理语言服务器。
@@ -65,7 +63,7 @@ export const useSettingsStore = defineStore('settings', () => {
     const item = byKey.value.get(key)
     if (item && item.extensionId) {
       return extensionSettingValue(
-        extensionValues.value,
+        values.value,
         item.extensionId,
         { ...item, key: item.extensionKey || item.key },
         extensionWorkspace(),
@@ -80,7 +78,17 @@ export const useSettingsStore = defineStore('settings', () => {
     return key in draft
   }
 
-  // 扩展设置立即生效，不进服务端保存。
+  // 扩展视图组件用：按扩展 id 读它自己那几项，值变化时跟着响应。
+  // 同一个扩展复用一份入口，别让父组件每次渲染都换引用。
+  const settingsAccessors = new Map()
+  function settingsFor(id) {
+    if (!settingsAccessors.has(id)) {
+      settingsAccessors.set(id, { get: (key) => get(`extension.${id}.${key}`) })
+    }
+    return settingsAccessors.get(id)
+  }
+
+  // 扩展设置也走后端：立刻写一次服务端，失败把界面上的值退回去。
   function set(key, value) {
     const item = byKey.value.get(key)
     if (item && item.extensionId) {
@@ -89,10 +97,19 @@ export const useSettingsStore = defineStore('settings', () => {
         { ...item, key: item.extensionKey || item.key },
         extensionWorkspace(),
       )
-      extensionValues.value = {
-        ...(extensionValues.value || {}),
-        [full]: normalizeSettingValue(item, value),
-      }
+      const next = normalizeSettingValue(item, value)
+      const before = values.value[full]
+      if (JSON.stringify(before) === JSON.stringify(next)) return
+      values.value = { ...values.value, [full]: next }
+      api.saveSettingValues({ [full]: next }).catch((err) => {
+        if (JSON.stringify(values.value[full]) === JSON.stringify(next)) {
+          const copy = { ...values.value }
+          if (before === undefined) delete copy[full]
+          else copy[full] = before
+          values.value = copy
+        }
+        toast(err && err.message ? err.message : '扩展设置保存失败', 'error')
+      })
       return
     }
     if (!isDirty(key) && JSON.stringify(value) === JSON.stringify(get(key))) return
@@ -168,6 +185,7 @@ export const useSettingsStore = defineStore('settings', () => {
     dirtyCount,
     get,
     isDirty,
+    settingsFor,
     set,
     reset,
     resetToDefault,

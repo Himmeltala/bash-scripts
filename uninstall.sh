@@ -72,7 +72,7 @@ remove_install_dir() {
   fi
 }
 
-# 清 .bashrc 的 PATH 设置，连同标记行前旧版遗留的空行。install.sh 有同样一份。
+# 清 .bashrc 的 PATH 设置，连同标记行前的连续空行。install.sh 有同样一份。
 remove_path_setting() {
   if [[ ! -f "$RC_FILE" ]]; then
     info "  $RC_FILE 不在，跳过"
@@ -99,7 +99,7 @@ remove_path_setting() {
         if (skip_next) { skip_next = 0; continue }
         if (line[i] == mark) {
           while (n > 0 && out[n] ~ /^[[:space:]]*$/) n--
-          if (i < NR && line[i + 1] ~ /^(\[\[|export PATH=)/) skip_next = 1
+          if (i < NR && line[i + 1] ~ /^\[\[/) skip_next = 1
           continue
         }
         out[++n] = line[i]

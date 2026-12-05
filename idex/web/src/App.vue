@@ -149,6 +149,7 @@ import { useCommandsStore } from './stores/commands'
 import { useExtensionsStore } from './stores/extensions'
 import { extensionCommands, extensionHost } from './features/extensions/index.js'
 import { setExtensionWorkspace } from './features/extensions/lib/scope.js'
+import { setExtensionServices } from './features/extensions/lib/services.js'
 import CommandPalette from './features/extensions/components/CommandPalette.vue'
 import QuickOpen from './features/browse/components/QuickOpen.vue'
 import { rememberTheme } from './plugins/vuetify'
@@ -196,6 +197,16 @@ const extensions = useExtensionsStore()
 const commandOpen = ref(false)
 // 快速打开是全局的：任何页签下按 Ctrl+P 都能打开，选完文件再切到资源管理器。
 const quickOpen = ref(false)
+// 扩展能力全局注册一次：换页签、关掉资源管理器后，Dock 视图与扩展命令照样能用。
+setExtensionServices({
+  notify: (text, color = 'info') => toast(String(text ?? ''), color),
+  openFile: (path, line = 0) => {
+    const target = String(path || '')
+    if (!target) return
+    preferences.activeTab = 'browse'
+    preferences.pendingOpen = { path: target, line: Number(line) || 0, seq: Date.now() }
+  },
+})
 // 内置命令：快速打开的 > 模式先列这一批，再接扩展提供的命令。
 const commands = useCommandsStore()
 commands.register([

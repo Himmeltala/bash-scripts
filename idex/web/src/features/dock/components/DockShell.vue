@@ -75,6 +75,12 @@
           <component
             :is="currentView"
             :ws-id="wsId"
+            :services="activeContributed ? services : undefined"
+            :settings="
+              activeContributed && activeEntry
+                ? settings.settingsFor(activeEntry.extension.id)
+                : undefined
+            "
             @close-dock="dock.open = false"
           />
         </div>
@@ -88,6 +94,7 @@ import { computed, defineAsyncComponent, onBeforeUnmount, provide, ref, watch } 
 import { SplitHandle } from '@bash-scripts/web-shared/layouts'
 import { DEFAULT_DOCK_HEIGHT, DEFAULT_DOCK_WIDTH, useDockStore } from '../../../stores/dock'
 import { useExtensionsStore } from '../../../stores/extensions'
+import { useSettingsStore } from '../../../stores/settings'
 import { extensionHost } from '../../extensions/index.js'
 import { EXTENSION_SERVICES_KEY, extensionServices } from '../../extensions/lib/services.js'
 import { DOCK_VIEWS } from '../lib/views'
@@ -101,14 +108,26 @@ const props = defineProps({
 
 const dock = useDockStore()
 const extensions = useExtensionsStore()
-// 扩展也能往 Dock 放视图，形状同 DOCK_VIEWS。
-const contributed = computed(() =>
+const settings = useSettingsStore()
+// 扩展也能往 Dock 放视图，形状同 DOCK_VIEWS；条目上带着所属扩展，视图要用它读设置。
+const contributedEntries = computed(() =>
   extensionHost
-    .point('dock.views', extensions.installed)
+    .contributions('dock.views', extensions.installed)
     // 再挡一次坏条目。
-    .filter((item) => item && item.id && item.title && typeof item.load === 'function'),
+    .filter(
+      ({ value }) => value && value.id && value.title && typeof value.load === 'function',
+    ),
 )
-// 扩展视图用 inject(EXTENSION_SERVICES_KEY) 拿 idex 能力。
+const contributed = computed(() => contributedEntries.value.map(({ value }) => value))
+const activeEntry = computed(() =>
+  contributedEntries.value.find(({ value }) => value.id === dock.view),
+)
+// 扩展视图用 inject(EXTENSION_SERVICES_KEY) 拿 idex 能力；新写的视图也可以直接用 services prop。
+const services = extensionServices()
+// services 只给扩展视图；内置视图没有这个 prop，别落成多余的 DOM 属性。
+const activeContributed = computed(() =>
+  contributed.value.some((item) => item.id === dock.view),
+)
 provide(EXTENSION_SERVICES_KEY, extensionServices)
 const allViews = computed(() => [...DOCK_VIEWS, ...contributed.value])
 const views = computed(() =>

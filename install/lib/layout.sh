@@ -35,10 +35,55 @@ path_line() {
   printf '[[ ":$PATH:" == *":%s:"* ]] || export PATH="%s:$PATH"\n' "$dir" "$dir"
 }
 
-install_tree() {
+# 源码与安装目录不能相同或互相包含：清理旧安装目录时会把源码删掉，或拷贝时读到一半。
+assert_source_not_install() {
+  local src dst
+  src=$(cd "$SRC_DIR" 2>/dev/null && pwd -P) || die "源码目录不存在：$SRC_DIR"
+  dst="${INSTALL_DIR%/}"
+  # 安装目录可能是软链；存在时取真身再比，避免绕过下面的字符串检查。
+  [[ -d "$dst" ]] && dst=$(cd "$dst" 2>/dev/null && pwd -P) || true
+  if [[ -z "$src" || -z "$dst" || "$src" == "$dst" ]]; then
+    die "源码目录与安装目录相同：$src；请从仓库检出运行，不要运行安装副本里的 install.sh"
+  fi
+  case "$src/" in
+    "$dst"/*) die "源码目录在安装目录里面：$src，先换到仓库检出再装" ;;
+  esac
+  case "$dst/" in
+    "$src"/*) die "安装目录在源码目录里面：$dst，换一个安装目录" ;;
+  esac
+}
+
+# 先把新版本拷到旁边的暂存目录，切换成功前不动旧安装。
+stage_tree() {
   local src=$1
-  info "安装源码到 $INSTALL_DIR"
-  copy_tree "$src" "$INSTALL_DIR"
+  STAGE_DIR="$INSTALL_DIR.new"
+  info "准备安装目录 $STAGE_DIR"
+  copy_tree "$src" "$STAGE_DIR"
+}
+
+# 旧目录改成 .old 备份，新目录换到正式位置；换失败把旧的放回去。
+swap_into_place() {
+  local old="$INSTALL_DIR.old"
+  assert_install_dir_safe
+  rm -rf "$old"
+  if [[ -d "$INSTALL_DIR" ]]; then
+    mv "$INSTALL_DIR" "$old" || die "备份旧安装目录失败：$INSTALL_DIR"
+  fi
+  if ! mv "$STAGE_DIR" "$INSTALL_DIR"; then
+    [[ -d "$old" ]] && mv "$old" "$INSTALL_DIR"
+    die "切换新安装目录失败，旧版本已放回"
+  fi
+  rm -rf "$old"
+  STAGE_DIR=''
+}
+
+# 旧目录可以删的前提：名字是本项目，或里面确实有各工具的 bin。
+assert_install_dir_safe() {
+  if [[ -d "$INSTALL_DIR" ]] \
+    && [[ "$(basename "$INSTALL_DIR")" != 'bash-scripts' ]] \
+    && ! has_bin_dirs "$INSTALL_DIR"; then
+    die "$INSTALL_DIR 不像本项目安装目录（名字不是 bash-scripts、无 */bin 目录），确认路径"
+  fi
 }
 
 
@@ -61,7 +106,7 @@ remove_links() {
   ((removed > 0)) || info '  没有指向本项目的旧软链'
 }
 
-# 清 .bashrc 的 PATH 设置，连同标记行前旧版遗留的空行。uninstall.sh 有同样一份。
+# 清 .bashrc 的 PATH 设置，连同标记行前的连续空行。uninstall.sh 有同样一份。
 remove_path_setting() {
   local rc="$HOME/.bashrc"
   if [[ ! -f "$rc" ]] || ! grep -qF "$MARK_LINE" "$rc"; then
@@ -79,7 +124,7 @@ remove_path_setting() {
         if (skip_next) { skip_next = 0; continue }
         if (line[i] == mark) {
           while (n > 0 && out[n] ~ /^[[:space:]]*$/) n--
-          if (i < NR && line[i + 1] ~ /^(\[\[|export PATH=)/) skip_next = 1
+          if (i < NR && line[i + 1] ~ /^\[\[/) skip_next = 1
           continue
         }
         out[++n] = line[i]
@@ -89,20 +134,6 @@ remove_path_setting() {
   ' "$rc" > "$tmp"
   cat "$tmp" > "$rc"
   rm -f "$tmp"
-}
-
-# 装前清掉旧软链、旧安装目录与 PATH 设置；管道安装没有 uninstall.sh，故在此重复实现。
-clean_previous() {
-  if [[ -d "$INSTALL_DIR" ]]; then
-    # 安装目录可由环境变量指到别处，删前先确认里面确实是本项目的东西，否则 rm -rf 会误删无关目录。
-    if [[ "$(basename "$INSTALL_DIR")" != 'bash-scripts' ]] && ! has_bin_dirs "$INSTALL_DIR"; then
-      die "$INSTALL_DIR 不像本项目安装目录（名字不是 bash-scripts、无 */bin 目录），确认路径"
-    fi
-    remove_links
-    info "清除上一次装的目录 $INSTALL_DIR"
-    rm -rf "$INSTALL_DIR"
-  fi
-  remove_path_setting
 }
 
 # 把各工具 bin 下的可执行文件软链到 BIN_DIR，不解引用，重复执行不会叠出备份文件。

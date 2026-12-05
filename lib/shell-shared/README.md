@@ -15,6 +15,6 @@ source lib/shell-shared/services/web-command.sh
 ## 测试
 
 ```bash
-bash mvnx/test/run.sh
+bash mvnx/tests/run.sh
 bash idex/tests/run.sh
 ```

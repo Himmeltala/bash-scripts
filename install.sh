@@ -34,6 +34,14 @@ info() { printf '%s\n' "$*"; }
 warn() { printf '警告: %s\n' "$*" >&2; }
 die() { printf '错误: %s\n' "$*" >&2; exit 1; }
 
+# 成功失败都走这里：下载临时目录与未切换的暂存目录都不留。
+cleanup_temp() {
+  local dir
+  for dir in "${STAGE_DIR:-}" "${DOWNLOAD_TMP:-}" "${BASH_TUI_DOWNLOAD_TMP:-}"; do
+    [[ -n "$dir" ]] && rm -rf "$dir"
+  done
+}
+
 usage() {
   cat <<'EOF'
 用法: install.sh [选项]
@@ -75,6 +83,7 @@ has_bin_dirs() {
 # 不用命令替换返回：子 shell 里的 DOWNLOAD_TMP 传不出来。
 SRC_DIR=''
 DOWNLOAD_TMP=''
+STAGE_DIR=''
 
 resolve_source() {
   local self=''
@@ -122,6 +131,7 @@ source_install_libs() {
 }
 
 main() {
+  trap cleanup_temp EXIT
   local deps='' deps_flag=0 list_only=0
   while (($#)); do
     case "$1" in
@@ -149,29 +159,26 @@ main() {
   if ((list_only)); then
     info '可选依赖:'
     list_deps
-    cleanup_download
     exit 0
   fi
   if ((deps_flag)); then
     [[ -n "${deps//[[:space:]]/}" ]] || die '--deps 后面要跟依赖名'
     install_deps "$deps"
-    cleanup_download
     exit 0
   fi
 
+  assert_source_not_install
   resolve_bash_tui
   build_web
 
-  clean_previous
-  install_tree "$SRC_DIR"
-  install_bash_tui
+  # 先拷到旁边的暂存目录，成功后才切换；旧版本在切换前一直可用。
+  stage_tree "$SRC_DIR"
+  install_bash_tui "$STAGE_DIR"
+  swap_into_place
+  remove_links
   link_bins
+  remove_path_setting
   ensure_path
-
-  cleanup_download
-  if [[ -n "${BASH_TUI_DOWNLOAD_TMP:-}" ]]; then
-    rm -rf "$BASH_TUI_DOWNLOAD_TMP"
-  fi
 
   info ''
   info '装好了。'

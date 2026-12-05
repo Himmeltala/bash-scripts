@@ -385,13 +385,38 @@ def clean_value(setting, value):
     return setting.default
 
 
+EXTENSION_PREFIX = "extension."
+
+
+def is_extension_key(key):
+    return isinstance(key, str) and key.startswith(EXTENSION_PREFIX) and len(key) > len(EXTENSION_PREFIX)
+
+
+def clean_extension_value(value):
+    """扩展设置的类型由插件前端声明，服务端只收能原样存盘的标量或字符串列表。"""
+    if isinstance(value, bool) or isinstance(value, (int, float)):
+        return True, value
+    if isinstance(value, str):
+        return (True, value) if len(value) <= 20000 else (False, None)
+    if isinstance(value, list) and len(value) <= 200:
+        if all(isinstance(item, str) and len(item) <= 1000 for item in value):
+            return True, list(value)
+    return False, None
+
+
 def values_flat(document):
-    """从存储取出扁平值：登记过的键一个不少，缺的与写坏的都按默认。"""
+    """从存储取出扁平值：登记过的键一个不少，缺的与写坏的都按默认；扩展键原样带回。"""
     stored = _stored(document)
     out = {}
     for setting in SETTINGS:
         raw = stored.get(setting.key)
         out[setting.key] = _copy(setting.default) if raw is None else clean_value(setting, raw)
+    for key, raw in stored.items():
+        if not is_extension_key(key):
+            continue
+        ok, value = clean_extension_value(raw)
+        if ok:
+            out[key] = value
     return out
 
 

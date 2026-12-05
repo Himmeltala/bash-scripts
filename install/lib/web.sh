@@ -36,7 +36,7 @@ build_web() {
   need_cmd node
   need_cmd npm
   # 插件各自带依赖，装在 lib/exts/idex/*-ext；有新的插件目录不用改这里。
-  local dirs=(lib/web-shared llmx/web idex/web netx/web)
+  local dirs=(lib/web-shared llmx/web idex/web)
   local ext
   for ext in "$SRC_DIR"/lib/exts/idex/*-ext; do
     [[ -d "$ext" ]] && dirs+=("${ext#"$SRC_DIR"/}")
