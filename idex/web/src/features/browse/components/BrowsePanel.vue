@@ -14,147 +14,23 @@
     @drop="onDropFiles"
   >
     <div ref="splitRef" class="body" :class="{ resizing }">
-      <aside
-        class="tree"
-        :style="{ '--tree-width': `${treeWidth}px` }"
-        @mouseover="onRowHover"
-        @mousemove="onRowMove"
-        @click.capture="onTreeClick"
-        @mouseleave="cancelHover"
-      >
-        <div class="tree-head">
-          <div v-if="!searchOpen" class="tree-tools-row">
-            <v-btn
-              icon="mdi-magnify"
-              size="x-small"
-              variant="text"
-              class="head-btn"
-              title="搜索（Ctrl+Shift+E）"
-              @click="openSearch()"
-            />
-            <v-spacer />
-            <v-btn
-              icon="mdi-collapse-all-outline"
-              size="x-small"
-              variant="text"
-              class="head-btn"
-              title="全部收起已展开的目录"
-              @click="collapseAll"
-            />
-          </div>
-          <v-text-field
-            v-else
-            ref="searchRef"
-            :model-value="query"
-            density="compact"
-            variant="solo-filled"
-            rounded="lg"
-            flat
-            hide-details
-            placeholder="搜索文件名或文件内容"
-            append-inner-icon="mdi-close"
-            class="search"
-            @click:append-inner="closeSearch()"
-            @update:model-value="query = $event ?? ''"
-            @keyup.enter="runSearch"
-            @keydown.esc="closeSearch"
-          >
-            <template #prepend-inner>
-              <span
-                class="mode-chip"
-                role="button"
-                :title="
-                  mode === 'name'
-                    ? '当前按文件名搜索，点击改为搜索文件内容'
-                    : '当前按文件内容搜索，点击改为按文件名'
-                "
-                @click.stop="toggleMode"
-              >
-                {{ mode === 'name' ? '文件名' : '内容' }}
-              </span>
-            </template>
-          </v-text-field>
-          <input ref="uploadInput" type="file" multiple hidden @change="onUploadPicked" />
-        </div>
-        <template v-if="searching">
-          <div class="result-head">
-            <span v-if="search.loading">正在搜索…</span>
-            <span v-else-if="search.error" class="bad">{{ search.error }}</span>
-            <span v-else>
-              {{ search.matches.length }} 条结果
-              <template v-if="search.truncated">，只列了前面一部分</template>
-            </span>
-          </div>
-          <div v-if="!search.loading && !search.error && !search.matches.length" class="search-empty">
-            <v-icon size="16">mdi-file-search-outline</v-icon>
-            <span>没有找到匹配的文件</span>
-          </div>
-          <div v-for="row in resultRows" :key="`${row.type}:${row.path}`" class="snode">
-            <div
-              class="srow"
-              :class="{
-                dir: row.type === 'dir',
-                file: row.type === 'file',
-                active: row.type === 'file' && activePath === row.path,
-              }"
-              :style="{ paddingLeft: `${6 + Math.min(row.depth, 4) * 12}px` }"
-              :title="row.path"
-              @click="onResultRow(row)"
-            >
-              <v-icon v-if="row.type === 'dir'" size="16" class="sicon">
-                {{ collapsedDirs.has(row.path) ? 'mdi-chevron-right' : 'mdi-chevron-down' }}
-              </v-icon>
-              <v-icon
-                v-else
-                size="16"
-                class="sicon"
-                :style="iconOf(row).color ? { color: iconOf(row).color } : null"
-              >
-                {{ iconOf(row).icon }}
-              </v-icon>
-              <span class="sname mono">{{ row.name }}</span>
-              <span v-if="row.type === 'file' && row.hits.length > 1" class="scount">
-                {{ row.hits.length }}
-              </span>
-            </div>
-            <div
-              v-for="hit in row.hits || []"
-              :key="hit.line"
-              class="shit"
-              :style="{ paddingLeft: `${20 + Math.min(row.depth, 4) * 12}px` }"
-              @click="openResultHit(row, hit)"
-            >
-              <span class="shit-line mono">{{ hit.line }}</span>
-              <span class="shit-text mono">{{ hit.text }}</span>
-            </div>
-          </div>
-        </template>
-        <FileTree
-          v-show="!searching"
-          :key="ws.id"
-          ref="treeRef"
-          :loader="loadLayer"
-          :root="rootNode"
-          :root-path="ws.root"
-          :download-of="downloadOf"
-          :row-class="rowClass"
-          :icon-of="treeIcon"
-          :extractable="extractablePath"
-          :selected="selectedPaths"
-          :selection-menu="selectionMenu"
-          selectable
-          pick-on-row-click
-          :texts="treeTexts"
-          editable
-          refreshable
-          movable
-          @pick="pick"
-          @action="onTreeAction"
-          @select="toggleNodeSelection"
-          @clear-selection="clearSelection"
-          @drag-start="onTreeDragStart"
-        />
-      </aside>
+      <BrowseTree
+        ref="treeRef"
+        :ws="ws"
+        :active-path="activePath"
+        :width="treeWidth"
+        :selected-paths="selectedPaths"
+        :selection-menu="selectionMenu"
+        :drag-on="dragOn"
+        :drop-dir="dropDir"
+        :icon-of="treeIcon"
+        @update:searching="searching = $event"
+        @pick="pick"
+        @action="onTreeAction"
+        @select="toggleNodeSelection"
+        @clear-selection="clearSelection"
+        @open="openHit"
+      />
 
       <SplitHandle axis="x" :active="resizing" @start="startSplit" @reset="resetSplit" />
 
@@ -285,18 +161,6 @@
     />
 
 
-    <!-- 悬浮 1.5 秒给的基础信息；位置跟着鼠标指针走，不挡操作。 -->
-    <div v-if="hoverInfo.on" class="hover-card" :style="{ left: `${hoverInfo.x}px`, top: `${hoverInfo.y}px` }">
-      <template v-if="hoverInfo.loading">正在读取…</template>
-      <template v-else-if="hoverInfo.error">{{ hoverInfo.error }}</template>
-      <template v-else>
-        <div v-for="row in hoverInfo.rows" :key="row.label" class="hover-row">
-          <span class="hover-key">{{ row.label }}</span>
-          <span class="hover-val" :class="{ mono: row.mono }">{{ row.value }}</span>
-        </div>
-      </template>
-    </div>
-
     <Transition name="upload-pop">
       <div v-if="uploads.length" class="upload-panel">
         <div class="upload-head">
@@ -386,15 +250,15 @@
 
 <script setup>
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
-import { storeToRefs } from 'pinia'
 import { api } from '../../../utils/api'
 import { useBrowseProps } from '../composables/useBrowseProps'
 import { useBrowseUploads } from '../composables/useBrowseUploads'
 import { useBrowseDiskSync } from '../composables/useBrowseDiskSync'
-import { FileEditor, FileTree, copyText, fileIcon } from '@bash-scripts/web-shared'
+import { FileEditor, copyText, fileIcon } from '@bash-scripts/web-shared'
 import { EmptyState, LoadingState, SplitHandle } from '@bash-scripts/web-shared/layouts'
 import { ContextMenu } from '@bash-scripts/web-shared/feedbacks'
 import './dialogs/dialogStyles.css'
+import BrowseTree from './BrowseTree.vue'
 import BrowseTabBar from './BrowseTabBar.vue'
 import BrowseStatusBar from './BrowseStatusBar.vue'
 import BrowsePane from './BrowsePane.vue'
@@ -426,10 +290,8 @@ import { useDiagnostics } from '../../editor/composables/useDiagnostics'
 import { useCodeIndex } from '../../editor/composables/useCodeIndex'
 import { handlerOf } from '../../editor/core/handlers/registry'
 import CodeEditorShell from '../../editor/components/CodeEditorShell.vue'
-import { useBrowseSearch } from '../composables/useBrowseSearch'
 import { useBrowseEditors } from '../composables/useBrowseEditors'
 import { useBrowseNavigation } from '../composables/useBrowseNavigation'
-import { useBrowseHover } from '../composables/useBrowseHover'
 import { useBrowseDiff } from '../composables/useBrowseDiff'
 import { useBrowseTabDrag } from '../composables/useBrowseTabDrag'
 import { useBrowseFiles } from '../composables/useBrowseFiles'
@@ -759,46 +621,12 @@ const settings = useSettingsStore()
 const extensions = useExtensionsStore()
 const editorSettings = useEditorSettings()
 const shortcuts = useShortcutBindings()
-const { searchMode: mode } = storeToRefs(preferences)
-const searchOpen = ref(false)
-const searchRef = ref(null)
-const {
-  query,
-  searching,
-  search,
-  collapsedDirs,
-  resultRows,
-  clearSearch,
-  toggleResultDir,
-  runSearch,
-} = useBrowseSearch({ wsId: () => props.ws.id, mode })
+const searching = ref(false)
 
 const rootName = computed(
   () => String(props.ws.root || '').replace(/\/+$/, '').split('/').pop() || '/',
 )
-const rootNode = computed(() => ({ name: rootName.value, path: '', type: 'dir' }))
-
-// 取数函数与行内状态由这一侧给，树的展开与缓存交给共用组件。
-const loadLayer = (path) => api.tree(props.ws.id, path)
-const downloadOf = (node) => api.downloadUrl(props.ws.id, node.path)
-const rowClass = (node) => ({
-  selected: node.type === 'file' && node.path === activePath.value,
-  // 拖拽时给落点目录描虚线，让人一眼看到文件会传进哪一层。
-  'drop-target': dragOn.value && node.type === 'dir' && node.path === dropDir.value,
-})
-const treeTexts = { truncated: '这一层文件太多，只列了前面一部分。' }
-
-// 悬浮 1.5 秒显示基础信息：停在同一行不重置计时，换行或移出目录树就取消。
-const {
-  info: hoverInfo,
-  onRowHover,
-  onRowMove,
-  cancel: cancelHover,
-  dispose: disposeHover,
-} = useBrowseHover({ wsId: () => props.ws.id })
-
 onBeforeUnmount(() => {
-  disposeHover()
   cancelTabDrag()
 })
 
@@ -824,16 +652,14 @@ async function locate(path) {
 }
 
 // 一键收起左树：只合上当前展开的目录，根那层留着，读过的目录还在缓存里。
-function collapseAll() {
-  treeRef.value?.collapseAll()
-}
-
 // 文件的取数与落盘留在这一侧，编辑器只认路径和文本。
 const loadFile = (path) => api.file(props.ws.id, path)
 const statFile = (path) => api.stat(props.ws.id, path)
 const saveFile = (path, text) => api.save(props.ws.id, path, text)
 
 const held = computed(() => (isHeldNode(activeTab.value) ? activeTab.value : null))
+// 「过大文件」占位上的下载按钮取原文件地址。
+const downloadOf = (node) => api.downloadUrl(props.ws.id, node.path)
 
 // 多选：Ctrl/Cmd 点行加入或移出；多选时右键换成压缩、下载、删除这一套菜单。
 const selectedPaths = ref([])
@@ -858,23 +684,8 @@ function toggleNodeSelection(node) {
   selectedPaths.value = togglePath(selectedPaths.value, path)
 }
 
-// 拖出资源管理器时带上绝对路径；拖的是多选里的一项就带上全部选中项。
-function onTreeDragStart(node, event) {
-  const path = String((node && node.path) || '')
-  if (!path) return
-  const root = String(props.ws.root || '').replace(/\/+$/, '')
-  const paths = selectedPaths.value.includes(path) ? selectedPaths.value : [path]
-  event.dataTransfer?.setData('text/plain', paths.map((rel) => `${root}/${rel}`).join('\n'))
-}
-
 function clearSelection() {
   if (selectedPaths.value.length) selectedPaths.value = []
-}
-
-// 不按 Ctrl 点树里的任何一行，都先清掉多选再走原来的打开/展开。
-function onTreeClick(event) {
-  if (event.ctrlKey || event.metaKey) return
-  clearSelection()
 }
 
 watch(
@@ -1103,43 +914,6 @@ function onPanelKey(event) {
   }
 }
 
-function openSearch() {
-  searchOpen.value = true
-  nextTick(() => {
-    const input = searchRef.value && searchRef.value.$el
-    const field = input && input.querySelector('input')
-    if (field) field.focus()
-  })
-}
-
-// 搜索范围做成输入框里的一枚按钮，换模式后把焦点放回输入框，查询会按新范围重搜。
-function toggleMode() {
-  mode.value = mode.value === 'name' ? 'content' : 'name'
-  nextTick(() => {
-    const field = searchRef.value && searchRef.value.$el
-    const input = field && field.querySelector('input')
-    if (input) input.focus()
-  })
-}
-
-// 关闭搜索行：清掉查询、回到目录树；Ctrl+F 再打开。
-function closeSearch() {
-  clearSearch()
-  searchOpen.value = false
-}
-
-// 全局快捷键只负责投递请求；切到资源管理器后由这里消费并打开搜索。
-watch(
-  () => preferences.pendingSearch,
-  (request) => {
-    if (!request) return
-    mode.value = request.mode
-    preferences.pendingSearch = null
-    openSearch()
-  },
-  { immediate: true },
-)
-
 function openGotoLine() {
   if (!activePath.value) return
   gotoOpen.value = true
@@ -1212,20 +986,6 @@ async function openLocation(loc, origin = null) {
 // 提示走全页共用的那条 snackbar，颜色沿用原来提示条的警示色。
 function flash(text) {
   toast(text, 'warning')
-}
-
-// 点目录行收起或展开，点文件行开到第一处命中，点命中行开到那一行。
-function onResultRow(row) {
-  if (row.type === 'dir') {
-    toggleResultDir(row.path)
-    return
-  }
-  const hit = row.hits[0]
-  openHit({ name: row.name, path: row.path, size: row.size, line: hit ? hit.line : 0 })
-}
-
-function openResultHit(row, hit) {
-  openHit({ name: row.name, path: row.path, size: row.size, line: hit.line })
 }
 
 function openHit(hit) {
@@ -1472,9 +1232,6 @@ const treeIcon = computed(() =>
   ),
 )
 
-function iconOf(hit) {
-  return treeIcon.value(hit.name)
-}
 
 // 外部变化的重读：事件合并、只重读展开的层、打开的文件只打标记，细节在同名组合式函数里。
 const diskSync = useBrowseDiskSync({
@@ -1602,36 +1359,6 @@ onBeforeUnmount(() => {
   flex-direction: column;
   flex: 1 1 auto;
   min-height: 0;
-}
-.hover-card {
-  position: fixed;
-  z-index: 30;
-  width: 280px;
-  max-height: 220px;
-  overflow: hidden;
-  padding: 8px 10px;
-  border-radius: 8px;
-  background: rgb(var(--v-theme-surface));
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22);
-  font-size: 0.76rem;
-  color: rgb(var(--v-theme-on-surface-variant));
-  pointer-events: none;
-}
-.hover-row {
-  display: flex;
-  gap: 8px;
-  line-height: 1.5;
-}
-.hover-key {
-  flex: 0 0 56px;
-}
-.hover-val {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: rgb(var(--v-theme-on-surface));
 }
 .panel :deep(.row.drop-target) {
   outline: 2px dashed rgb(var(--v-theme-primary));
@@ -1791,131 +1518,6 @@ onBeforeUnmount(() => {
   margin: 4px 6px;
   background: rgba(var(--v-theme-on-surface), 0.1);
 }
-.search {
-  width: 100%;
-}
-.mode-chip {
-  display: inline-flex;
-  align-items: center;
-  height: 22px;
-  margin-inline-end: 2px;
-  padding: 0 8px;
-  border-radius: 11px;
-  background: rgba(var(--v-theme-primary), 0.12);
-  color: rgb(var(--v-theme-primary));
-  font-size: 0.7rem;
-  font-weight: 600;
-  line-height: 1;
-  white-space: nowrap;
-  cursor: pointer;
-  user-select: none;
-}
-.mode-chip:hover {
-  background: rgba(var(--v-theme-primary), 0.18);
-}
-.result-head {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  padding: 8px 12px 6px;
-  border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.06);
-  background: rgb(var(--v-theme-surface));
-  font-size: 0.74rem;
-  color: rgb(var(--v-theme-on-surface-variant));
-}
-.result-head .bad {
-  color: rgb(var(--v-theme-error));
-}
-.search-empty {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 18px 10px;
-  font-size: 0.76rem;
-  color: rgb(var(--v-theme-on-surface-variant));
-}
-.snode {
-  padding: 0 4px;
-}
-.srow {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 26px;
-  padding: 3px 6px;
-  border-radius: 6px;
-  font-size: 0.78rem;
-  cursor: pointer;
-}
-.srow:hover {
-  background: rgba(var(--v-theme-on-surface), 0.06);
-}
-.srow.active {
-  background: rgba(var(--v-theme-primary), 0.14);
-}
-.srow.dir {
-  min-height: 23px;
-  padding-top: 1px;
-  padding-bottom: 1px;
-  font-size: 0.72rem;
-  font-weight: 500;
-  color: rgb(var(--v-theme-on-surface-variant));
-}
-.srow.dir .sicon {
-  opacity: 0.75;
-}
-.sicon {
-  flex: 0 0 auto;
-}
-.sname {
-  flex: 1 1 auto;
-  min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.scount {
-  flex: 0 0 auto;
-  min-width: 18px;
-  height: 16px;
-  padding: 0 5px;
-  border-radius: 8px;
-  background: rgba(var(--v-theme-on-surface), 0.08);
-  font-size: 0.64rem;
-  line-height: 16px;
-  text-align: center;
-  color: rgb(var(--v-theme-on-surface-variant));
-}
-.shit {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  margin: 1px 2px 1px 12px;
-  padding: 2px 8px 2px 6px;
-  border-left: 2px solid rgba(var(--v-theme-primary), 0.22);
-  border-radius: 0 6px 6px 0;
-  font-size: 0.72rem;
-  cursor: pointer;
-}
-.shit:hover {
-  background: rgba(var(--v-theme-on-surface), 0.06);
-}
-.shit-line {
-  flex: 0 0 auto;
-  min-width: 2.2em;
-  text-align: right;
-  color: rgb(var(--v-theme-on-surface-variant));
-  opacity: 0.8;
-}
-.shit-text {
-  flex: 1 1 auto;
-  min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  color: rgb(var(--v-theme-on-surface));
-}
 .body {
   flex: 1 1 auto;
   display: flex;
@@ -1936,36 +1538,6 @@ onBeforeUnmount(() => {
   flex: 1 1 auto;
   min-height: 0;
   display: flex;
-}
-.tree {
-  width: var(--tree-width, 300px);
-  flex: 0 0 var(--tree-width, 300px);
-  overflow: auto;
-  padding: 6px 4px;
-}
-.tree-head {
-  position: sticky;
-  top: 0;
-  z-index: 3;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin: -2px -4px 6px;
-  padding: 6px 8px;
-  background: rgb(var(--v-theme-surface));
-  border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.08);
-}
-.tree-tools-row {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  min-width: 0;
-}
-.head-btn {
-  opacity: 0.86;
-}
-.head-btn:hover {
-  opacity: 1;
 }
 .hint {
   margin: 16px;
