@@ -5,7 +5,8 @@
 # @FilePath: \idex\src\idex\web\routes_jvm.py
 # @Description: JVM 引擎的接口：状态、JDK、启停、重扫与日志。
 
-"""只做参数、工作区映射、权限与调用；工作区、目标与运行记录都在 engines.jvm 里。"""
+"""只做参数、工作区映射、权限与调用；工作区、目标与运行记录都在 engines.jvm 里。
+"""
 
 import os
 import threading
@@ -23,7 +24,8 @@ _WRITE_ROUTES = ("start", "stop", "restart", "update", "jdk", "rescan")
 
 
 class JvmRoutes(SSEMixin):
-    """路由表里 /jvm 一组接口的实现，靠 MRO 混进 Handler。"""
+    """路由表里 /jvm 一组接口的实现，靠 MRO 混进 Handler。
+    """
 
     jvm_app = None
 
@@ -34,7 +36,8 @@ class JvmRoutes(SSEMixin):
     _jvm_rescan_errors = {}
 
     def _require_local(self, what):
-        """读 JDK 与浏览目录会露出本机情况，默认只认本机；--allow-write 放开。"""
+        """读 JDK 与浏览目录会露出本机情况，默认只认本机；--allow-write 放开。
+        """
         if getattr(self, "allow_write", False):
             return
         if is_loopback_address(self.client_address[0]):
@@ -45,7 +48,8 @@ class JvmRoutes(SSEMixin):
         )
 
     def _jvm_ws(self, wid):
-        """idex 工作区 id → JVM 引擎工作区 id；没登记 JVM 的不让动。"""
+        """idex 工作区 id → JVM 引擎工作区 id；没登记 JVM 的不让动。
+        """
         tools = self.store.tools(wid) if wid else {}
         jvm = tools.get("jvm") if isinstance(tools, dict) else None
         engine_id = str((jvm or {}).get("id") or "").strip()
@@ -54,7 +58,8 @@ class JvmRoutes(SSEMixin):
         return engine_id
 
     def _jvm_rescan_target(self, wid):
-        """重扫用的引擎工作区 id、根目录与类型；没登记 JVM 的不让动。"""
+        """重扫用的引擎工作区 id、根目录与类型；没登记 JVM 的不让动。
+        """
         tools = self.store.tools(wid) if wid else {}
         jvm = tools.get("jvm") if isinstance(tools, dict) else None
         if not isinstance(jvm, dict):
@@ -75,7 +80,8 @@ class JvmRoutes(SSEMixin):
             }
 
     def _jvm_download(self, query, head=False):
-        """打包产物按运行号下发；文件位置只认引擎记下的那一个。和浏览页下载共用 _send_download。"""
+        """打包产物按运行号下发；文件位置只认引擎记下的那一个。和浏览页下载共用 _send_download。
+        """
         runid = str((query.get("run") or [""])[0])
         path = self.jvm_app.artifact_path(runid)
         if path is None:
@@ -133,7 +139,8 @@ class JvmRoutes(SSEMixin):
         raise ApiError(404, "没有这个接口：%s" % route)
 
     def _jvm_log_path(self, runid):
-        """运行号只能落在 App 的日志目录里，防止 ../ 读到别处的 *.log。"""
+        """运行号只能落在 App 的日志目录里，防止 ../ 读到别处的 *.log。
+        """
         try:
             logs = Path(self.jvm_app.logs).resolve()
             path = run_log_path(logs, runid)
@@ -146,7 +153,8 @@ class JvmRoutes(SSEMixin):
         return path
 
     def _jvm_log_page(self, query):
-        """日志分页；运行状态从 App 的运行表取，与旧 jvmx 的 _log_page 一致。"""
+        """日志分页；运行状态从 App 的运行表取，与旧 jvmx 的 _log_page 一致。
+        """
         runid = (query.get("run") or [""])[0]
         try:
             page = max(0, int((query.get("page") or ["0"])[0] or 0))
@@ -164,7 +172,8 @@ class JvmRoutes(SSEMixin):
         }
 
     def _jvm_rescan(self, wid):
-        """重扫工作区：引擎状态里没有就按根目录登记再后台扫描；tools.jvm.id 只证明 idex 映射，直接 scan 未知 id 会 404。"""
+        """重扫工作区：引擎状态里没有就按根目录登记再后台扫描；tools.jvm.id 只证明 idex 映射，直接 scan 未知 id 会 404。
+        """
         engine_id, root, kind = self._jvm_rescan_target(wid)
         known = self.jvm_app.store.find(engine_id) is not None
         if not known:
@@ -209,6 +218,7 @@ class JvmRoutes(SSEMixin):
         return {"ok": True, "started": True}
 
     def _jvm_log_stream(self, query):
-        """日志流按 App 的日志目录走；运行日志就在这底下。"""
+        """日志流按 App 的日志目录走；运行日志就在这底下。
+        """
         self.logs = str(self.jvm_app.logs)
         self._stream_log((query.get("run") or [""])[0])

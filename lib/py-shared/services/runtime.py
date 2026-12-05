@@ -14,7 +14,8 @@ from web import WebServer, guess_host, is_any, log
 
 
 def check_static(path):
-    """页面目录必须已经打包；缺 index.html 时打一行日志并返回 None。"""
+    """页面目录必须已经打包；缺 index.html 时打一行日志并返回 None。
+    """
     static = Path(path).resolve()
     if not (static / "index.html").is_file():
         log("缺 %s/index.html，前端还没打包" % static)
@@ -23,7 +24,8 @@ def check_static(path):
 
 
 def start_streams(*streams):
-    """状态与指标各一条后台线程，页面开几个都共用这一份。"""
+    """状态与指标各一条后台线程，页面开几个都共用这一份。
+    """
     for stream in streams:
         stream.start()
 

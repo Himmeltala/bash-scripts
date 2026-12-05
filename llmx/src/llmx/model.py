@@ -1,4 +1,5 @@
-"""统一的用量记录结构，三个数据源都折算成它。"""
+"""统一的用量记录结构，三个数据源都折算成它。
+"""
 
 from __future__ import annotations
 
@@ -8,7 +9,8 @@ from datetime import datetime
 
 @dataclass(frozen=True, slots=True)
 class Usage:
-    """一次请求的 token 拆分，和 DeepSeek 的计费口径对齐。"""
+    """一次请求的 token 拆分，和 DeepSeek 的计费口径对齐。
+    """
 
     input: int = 0
     cache_read: int = 0
@@ -23,7 +25,8 @@ class Usage:
 
 @dataclass(slots=True)
 class Record:
-    """一次已结算的模型请求。"""
+    """一次已结算的模型请求。
+    """
 
     source: str
     session: str

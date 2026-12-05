@@ -24,7 +24,8 @@ def _log(text):
 
 
 def _merge_options(base, extra):
-    """初始化选项按层合并，扩展作者只写要改的键。"""
+    """初始化选项按层合并，扩展作者只写要改的键。
+    """
     merged = dict(base)
     for name, value in extra.items():
         if isinstance(value, dict) and isinstance(merged.get(name), dict):
@@ -35,7 +36,8 @@ def _merge_options(base, extra):
 
 
 def _json_object(text):
-    """初始化选项是一段 JSON 文本；不是对象就当没写。"""
+    """初始化选项是一段 JSON 文本；不是对象就当没写。
+    """
     raw = str(text or "").strip()
     if not raw:
         return {}
@@ -48,7 +50,8 @@ def _json_object(text):
 
 
 def _env_pairs(text):
-    """环境变量一行一个 KEY=VALUE，空行与 # 开头忽略。"""
+    """环境变量一行一个 KEY=VALUE，空行与 # 开头忽略。
+    """
     pairs = {}
     for line in str(text or "").splitlines():
         line = line.strip()
@@ -62,7 +65,8 @@ def _env_pairs(text):
 
 
 class BackendHost:
-    """扫描 lib/exts/idex/*-ext/backend/index.py，把贡献点登记到对应注册表。"""
+    """扫描 lib/exts/idex/*-ext/backend/index.py，把贡献点登记到对应注册表。
+    """
 
     def __init__(self, root=None):
         self.root = Path(root) if root else Path(__file__).resolve().parents[4]
@@ -92,7 +96,8 @@ class BackendHost:
             self._event_subs.discard(box)
 
     def push_event(self, extension_id, event, data=None):
-        """扩展推一条事件给页面；没安装、名字不对或数据不能转 JSON 都丢掉。"""
+        """扩展推一条事件给页面；没安装、名字不对或数据不能转 JSON 都丢掉。
+        """
         if not isinstance(event, str) or not event or len(event) > 120:
             return False
         # 只认当前启用的扩展：没安装或已停用的不能往页面推。
@@ -277,7 +282,8 @@ class BackendHost:
             dispose()
 
     def _configure_server(self, key, entry, settings):
-        """把语言插件的设置合进服务器定义：可执行文件、额外参数、初始化选项与环境变量。"""
+        """把语言插件的设置合进服务器定义：可执行文件、额外参数、初始化选项与环境变量。
+        """
         configured = dict(entry)
         command = [str(item) for item in (configured.get("command") or ())]
         executable = str(settings.get("command") or "").strip()
@@ -300,7 +306,8 @@ class BackendHost:
         return configured
 
     def set_extension_settings(self, settings):
-        """前端把已安装扩展的设置整份同步过来；只有字符串键的字典项收下。"""
+        """前端把已安装扩展的设置整份同步过来；只有字符串键的字典项收下。
+        """
         clean = {}
         for extension_id, values in (settings or {}).items():
             if not isinstance(extension_id, str) or not extension_id or not isinstance(values, dict):
@@ -316,7 +323,8 @@ class BackendHost:
         return dict(self.extension_settings.get(extension_id) or {})
 
     def set_enabled(self, ids):
-        """前端把安装清单同步过来；None 表示不限制。"""
+        """前端把安装清单同步过来；None 表示不限制。
+        """
         self.enabled = None if ids is None else {item for item in ids if isinstance(item, str)}
         self._apply()
         return self.status()

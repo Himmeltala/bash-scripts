@@ -23,11 +23,13 @@ KIND_NAMES = {"model": "模型", "project": "项目", "api": "API"}
 
 
 class BudgetError(Exception):
-    """预算内容不合法或文件读写失败时抛出，消息直接展示给用户。"""
+    """预算内容不合法或文件读写失败时抛出，消息直接展示给用户。
+    """
 
 
 def budget_path(state: Path) -> Path:
-    """预算文件的位置：与账本同在缓存目录下。"""
+    """预算文件的位置：与账本同在缓存目录下。
+    """
     return state / "budgets.json"
 
 
@@ -50,7 +52,8 @@ def _number(value: object, where: str) -> float:
 
 
 def normalize(data: object) -> dict:
-    """校验并收窄成固定结构，0 表示不设上限。"""
+    """校验并收窄成固定结构，0 表示不设上限。
+    """
     if not isinstance(data, dict):
         raise BudgetError("预算需要写成一个对象")
     out: dict[str, object] = {

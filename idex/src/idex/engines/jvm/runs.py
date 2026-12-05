@@ -5,7 +5,8 @@
 # @FilePath: \idex\src\idex\engines\jvm\runs.py
 # @Description: 运行记录：起进程、整组停止、识别端口与状态，运行历史落在 runs.json。
 
-"""进程由 mvnx / gradlex 的 ``exec`` 拉起，日志写进 ``<缓存>/logs/<工作区>/<运行号>.log``，退出码由共享的 Sessions 写在日志旁。"""
+"""进程由 mvnx / gradlex 的 ``exec`` 拉起，日志写进 ``<缓存>/logs/<工作区>/<运行号>.log``，退出码由共享的 Sessions 写在日志旁。
+"""
 
 import os
 import re
@@ -32,7 +33,8 @@ PORT_URL = re.compile(r"https?://(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\]):([0
 
 
 def detect_port(path):
-    """从日志尾部找服务端口；找不到返回空串。只读末尾一块，日志再长也不整份重读。"""
+    """从日志尾部找服务端口；找不到返回空串。只读末尾一块，日志再长也不整份重读。
+    """
     try:
         with open(str(path), "rb") as fh:
             fh.seek(0, os.SEEK_END)
@@ -58,7 +60,8 @@ def detect_port(path):
 
 
 def error_text(path):
-    """日志里第一条错误，页面直接展示；按行读到就停，构建日志几十 MB 也不整份载入。"""
+    """日志里第一条错误，页面直接展示；按行读到就停，构建日志几十 MB 也不整份载入。
+    """
     try:
         with open(str(path), "r", encoding="utf-8", errors="replace") as fh:
             for line in fh:
@@ -72,7 +75,8 @@ def error_text(path):
 
 
 def find_artifact(run):
-    """打包成功后 target 里最能代表这次的 jar；跳过 original 与源码包。"""
+    """打包成功后 target 里最能代表这次的 jar；跳过 original 与源码包。
+    """
     base = Path(str(run.get("path") or "")) / str(run.get("module") or "") / "target"
     try:
         if not base.is_dir():
@@ -93,7 +97,8 @@ def find_artifact(run):
 
 
 def read_code(path):
-    """Sessions 写在日志旁边的退出码；还没写或不是数字时返回 None。"""
+    """Sessions 写在日志旁边的退出码；还没写或不是数字时返回 None。
+    """
     try:
         text = Path(str(path) + ".code").read_text(encoding="utf-8").strip()
         return int(text)
@@ -102,7 +107,8 @@ def read_code(path):
 
 
 class RunRegistry:
-    """运行记录与进程组；页面看到的状态都由这里推出来。"""
+    """运行记录与进程组；页面看到的状态都由这里推出来。
+    """
 
     def __init__(self, path, logs, grace=15.0):
         self.path = Path(path)
@@ -161,7 +167,8 @@ class RunRegistry:
             return [dict(item) for item in self.runs]
 
     def latest_map(self):
-        """每个服务只留最新一条运行，与 mvnx 网页「同一服务跑过多次」的口径一致。"""
+        """每个服务只留最新一条运行，与 mvnx 网页「同一服务跑过多次」的口径一致。
+        """
         out = {}
         with self.lock:
             for run in self.runs:
@@ -192,7 +199,8 @@ class RunRegistry:
             return [dict(run) for run in self.runs if run.get("status") in LIVE and run.get("ws") == ws_id]
 
     def create(self, workdir, argv, meta, env=None):
-        """起一条命令并记一条运行；日志目录按工作区 id 分。"""
+        """起一条命令并记一条运行；日志目录按工作区 id 分。
+        """
         runid = "%s.%d" % (meta["svc"], time.time_ns())
         log_path = run_log_path(self.logs, runid)
         try:
@@ -221,7 +229,8 @@ class RunRegistry:
         return runid
 
     def stop(self, runid):
-        """先标记停止中并立即回话，真正的收进程放后台，别让请求等满 grace。"""
+        """先标记停止中并立即回话，真正的收进程放后台，别让请求等满 grace。
+        """
         with self.lock:
             run = next((item for item in self.runs if item.get("id") == runid), None)
             if run is None or run.get("status") not in LIVE:
@@ -239,7 +248,8 @@ class RunRegistry:
         return True
 
     def _reap(self, runid, pid):
-        """后台把进程组收干净，再把记录落成已停止。"""
+        """后台把进程组收干净，再把记录落成已停止。
+        """
         self.sessions.kill_group(pid, grace=self.grace)
         with self.lock:
             for item in self.runs:
@@ -258,7 +268,8 @@ class RunRegistry:
         return None
 
     def wait_stopped(self, runid, timeout=None):
-        """等某条记录彻底停下；重启要等旧进程退干净才能占回端口。"""
+        """等某条记录彻底停下；重启要等旧进程退干净才能占回端口。
+        """
         deadline = time.monotonic() + (self.grace + 5 if timeout is None else timeout)
         while time.monotonic() < deadline:
             with self.lock:
@@ -269,7 +280,8 @@ class RunRegistry:
         return False
 
     def stop_workspace(self, ws_id):
-        """移出工作区前把还在跑的进程停干净。"""
+        """移出工作区前把还在跑的进程停干净。
+        """
         for run in self.live_ws(ws_id):
             try:
                 self.stop(run["id"])
@@ -282,7 +294,8 @@ class RunRegistry:
             self._save()
 
     def advance(self):
-        """收拾在跑的记录：进程活着就找端口，没了就按退出码落状态；文件操作放在锁外，别让心跳卡住启停与状态查询。"""
+        """收拾在跑的记录：进程活着就找端口，没了就按退出码落状态；文件操作放在锁外，别让心跳卡住启停与状态查询。
+        """
         with self.lock:
             watching = [dict(run) for run in self.runs if run.get("status") in LIVE]
         updates = dict((run["id"], self._advance_one(run)) for run in watching)
@@ -305,7 +318,8 @@ class RunRegistry:
         return changed
 
     def _advance_one(self, run):
-        """单条记录的判定；返回要写回运行表的字段。"""
+        """单条记录的判定；返回要写回运行表的字段。
+        """
         log_path = run.get("log") or ""
         update: dict = {}
         try:

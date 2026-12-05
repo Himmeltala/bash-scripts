@@ -1,4 +1,5 @@
-"""地址与配置识别：数据目录、项目级设置、opencode 路由、DSH 冲突与 zstd 缺失提示。"""
+"""地址与配置识别：数据目录、项目级设置、opencode 路由、DSH 冲突与 zstd 缺失提示。
+"""
 
 import io
 import json
@@ -22,7 +23,8 @@ from llmx.sources import opencode as opencode_source
 
 
 def clean_env(**values):
-    """去掉会影响结论的环境变量，只留调用方给的那几个。"""
+    """去掉会影响结论的环境变量，只留调用方给的那几个。
+    """
     drop = ("LLMX_", "XDG_", "OPENCODE_", "CLAUDE_CONFIG_DIR", "ANTHROPIC_BASE_URL")
     env = {
         key: value

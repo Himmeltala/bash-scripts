@@ -18,7 +18,8 @@ from .store import Store
 
 
 class SessionError(Exception):
-    """会话读写失败，消息直接给页面。"""
+    """会话读写失败，消息直接给页面。
+    """
 
 
 def projects_dir(config: Config) -> Path:
@@ -36,7 +37,8 @@ def _text_time(value: object, config: Config) -> str:
 
 
 def _scan(config: Config) -> dict[str, dict]:
-    """只读目录元数据，不解析文件内容；返回按会话归并的文件清单。"""
+    """只读目录元数据，不解析文件内容；返回按会话归并的文件清单。
+    """
     root = projects_dir(config)
     found: dict[str, dict] = {}
     if not root.is_dir():
@@ -103,7 +105,8 @@ def _add(total: dict, record, book) -> None:
 
 
 def _aggregate(config: Config, wanted: set[str] | None = None) -> tuple[dict, dict]:
-    """一次读账本，返回 (按会话合计, 按会话与模型接口拆开的明细)。"""
+    """一次读账本，返回 (按会话合计, 按会话与模型接口拆开的明细)。
+    """
     if not config.store.enabled:
         return {}, {}
     with Store(config.store.db, config.book.tz) as store:
@@ -268,7 +271,8 @@ def _wanted_ids(ids: object, what: str) -> list[str]:
 
 
 def garbage_restore(config: Config, ids: object) -> dict:
-    """把回收目录里的会话搬回原来的项目目录；目标已存在就整批不动，绝不覆盖。"""
+    """把回收目录里的会话搬回原来的项目目录；目标已存在就整批不动，绝不覆盖。
+    """
     wanted = _wanted_ids(ids, "要撤回的会话")
     groups = _garbage_groups(config)
     root = projects_dir(config)
@@ -301,7 +305,8 @@ def garbage_restore(config: Config, ids: object) -> dict:
 
 
 def garbage_purge(config: Config, ids: object) -> dict:
-    """彻底删除回收目录里的会话文件，删掉就找不回来。"""
+    """彻底删除回收目录里的会话文件，删掉就找不回来。
+    """
     wanted = _wanted_ids(ids, "要彻底删除的会话")
     groups = _garbage_groups(config)
     removed = 0
@@ -322,7 +327,8 @@ def garbage_purge(config: Config, ids: object) -> dict:
 
 
 def _prune_empty(config: Config) -> None:
-    """删掉回收目录里空掉的批次与项目目录，不碰回收根。"""
+    """删掉回收目录里空掉的批次与项目目录，不碰回收根。
+    """
     root = garbage_dir(config)
     if not root.is_dir():
         return
@@ -359,7 +365,8 @@ def _inside(path: Path, root: Path) -> bool:
 
 
 def trash(config: Config, ids: object) -> dict:
-    """把选中的会话文件移进回收目录；移不动就报错，原文件留在原处。"""
+    """把选中的会话文件移进回收目录；移不动就报错，原文件留在原处。
+    """
     if not isinstance(ids, list) or not ids:
         raise SessionError("没有选会话")
     files = _scan(config)

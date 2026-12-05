@@ -1,4 +1,5 @@
-"""DeepSeek Harness 的路径配置。"""
+"""DeepSeek Harness 的路径配置。
+"""
 
 import os
 import sys

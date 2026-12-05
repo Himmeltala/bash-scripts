@@ -1440,7 +1440,6 @@ onBeforeUnmount(() => {
   border-radius: 4px;
   background: rgba(var(--v-theme-primary), 0.08);
 }
-/* 上传提示的进出跟全局动画方案走：无动画时时长 0，直接出现。 */
 .upload-pop-enter-active,
 .upload-pop-leave-active {
   transition: opacity var(--bash-anim-dur-fast) var(--bash-anim-ease),

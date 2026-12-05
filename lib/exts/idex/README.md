@@ -13,8 +13,11 @@ lib/exts/idex/
     README.md            扩展文档，扩展面板里「文档」按钮展示
     src/index.js         默认导出扩展对象
     backend/index.py     可选：后端贡献点（语言服务器、路由）
+    tests/               可选：这一插件自己的前端 / 后端回归
     node_modules/        本扩展自己的依赖
 ```
+
+一个插件目录就是一个安装单元：`src/` 是前端，`backend/` 是可缺省的后端，两边共用一个 `id`、一个安装开关、一个版本和一份文档，启停时同时生效或同时下线；测试跟插件放在一起，`node_modules` 不入库。
 
 ## 新建扩展
 
@@ -57,7 +60,7 @@ lib/exts/idex/
 | `statusbar.items` | 资源管理器状态栏；`text` / `title` 可给函数，也可给 `component` 插槽自己画 |
 | `commands` / `keybindings` | 命令面板与全局快捷键 |
 
-各贡献点的字段见 `extension-api.d.ts` 与 `_template/src/index.js`；候选插件与待补的扩展点见 `idex/docs/插件路线图.md`。
+各贡献点的字段见 `extension-api.d.ts` 与 `_template/src/index.js`；候选插件见 `idex/docs/插件路线图.md`。
 
 UI 归属：视图与浮层由插件组件画（`editor.viewers`、`dock.views`、装饰的 `hover`、状态栏的 `component`），宿主只给挂载点、层级、主题变量与 props；菜单、图标、诊断、状态栏 `text` 走数据。宿主不写死插件的业务界面。
 

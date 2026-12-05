@@ -5,7 +5,8 @@
 # @FilePath: \idex\src\idex\web\routes_node.py
 # @Description: Node 引擎的接口：状态、版本、启停、重扫与自定义命令。
 
-"""只做参数、工作区映射、权限与调用；状态与执行端都在 NodeService 里。"""
+"""只做参数、工作区映射、权限与调用；状态与执行端都在 NodeService 里。
+"""
 
 import threading
 import time
@@ -40,7 +41,8 @@ _WRITE_ROUTES = ("start", "stop", "restart", "update", "rescan", "addcmd", "delc
 
 
 class NodeRoutes(SSEMixin):
-    """路由表里 /node 一组接口的实现，靠 MRO 混进 Handler。"""
+    """路由表里 /node 一组接口的实现，靠 MRO 混进 Handler。
+    """
 
     node_service = None
 
@@ -51,7 +53,8 @@ class NodeRoutes(SSEMixin):
     _node_rescan_errors = {}
 
     def _node_ws(self, wid):
-        """idex 工作区 id → Node 引擎工作区 id；没登记 Node 的不让动。"""
+        """idex 工作区 id → Node 引擎工作区 id；没登记 Node 的不让动。
+        """
         tools = self.store.tools(wid) if wid else {}
         node = tools.get("node") if isinstance(tools, dict) else None
         engine_id = str((node or {}).get("id") or "").strip()
@@ -63,7 +66,8 @@ class NodeRoutes(SSEMixin):
         return engine_id
 
     def _node_rescan_target(self, wid):
-        """重扫用的去重键、引擎工作区 id 与根目录；两个工作区可能指向同一引擎工作区。"""
+        """重扫用的去重键、引擎工作区 id 与根目录；两个工作区可能指向同一引擎工作区。
+        """
         tools = self.store.tools(wid) if wid else {}
         node = tools.get("node") if isinstance(tools, dict) else None
         if not isinstance(node, dict):
@@ -145,7 +149,8 @@ class NodeRoutes(SSEMixin):
         raise ApiError(404, "没有这个接口：%s" % route)
 
     def _node_rescan(self, wid):
-        """重扫工作区：有根目录就重加一次，add 幂等并会重扫；探测到的 tools.node.id 不代表引擎里已登记，直接 scan 会静默无操作。"""
+        """重扫工作区：有根目录就重加一次，add 幂等并会重扫；探测到的 tools.node.id 不代表引擎里已登记，直接 scan 会静默无操作。
+        """
         # 两个 idex 工作区可能指向同一个引擎工作区，按引擎 id/根目录去重。
         key, engine_id, root = self._node_rescan_target(wid)
 
@@ -182,7 +187,8 @@ class NodeRoutes(SSEMixin):
         return {"ok": True, "started": True}
 
     def _node_log_path(self, runid):
-        """运行号只能落在 NodeService 的日志目录里，防止 ../ 读到别处的 *.log。"""
+        """运行号只能落在 NodeService 的日志目录里，防止 ../ 读到别处的 *.log。
+        """
         try:
             logs = Path(self.node_service.logs).resolve()
             path = run_log_path(logs, runid)
@@ -195,7 +201,8 @@ class NodeRoutes(SSEMixin):
         return path
 
     def _node_download(self, query, head=False):
-        """打包产物：把 dist 用 zipx 压成 zip，缓存里已有新于 dist 的就直接下发。"""
+        """打包产物：把 dist 用 zipx 压成 zip，缓存里已有新于 dist 的就直接下发。
+        """
         runid = str((query.get("run") or [""])[0]).strip()
         info = self.node_service.run_info(runid)
         dist = build_artifact(info)
@@ -239,11 +246,13 @@ class NodeRoutes(SSEMixin):
                 pass
 
     def _node_log_page(self, query):
-        """日志分页仍由 NodeService 拼状态；先确认运行号没跳出日志目录。"""
+        """日志分页仍由 NodeService 拼状态；先确认运行号没跳出日志目录。
+        """
         self._node_log_path((query.get("run") or [""])[0])
         return self.node_service.log_page(query)
 
     def _node_log_stream(self, query):
-        """日志流按 NodeService 的日志目录走；Engine 的日志就在这底下。"""
+        """日志流按 NodeService 的日志目录走；Engine 的日志就在这底下。
+        """
         self.logs = str(self.node_service.logs)
         self._stream_log((query.get("run") or [""])[0])

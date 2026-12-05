@@ -5,7 +5,8 @@
 # @FilePath: \idex\tests\test_node_service.py
 # @Description: Node 引擎的服务层：状态快照、Node 版本发现，以及执行端的启停。
 
-"""原来 nodex 网页用例的扫描解析、Node 版本选择与启停改为直接调用引擎类；另有一条走 ``engine.sh --engine`` 的协议测试，验证状态文件与扫描。"""
+"""原来 nodex 网页用例的扫描解析、Node 版本选择与启停改为直接调用引擎类；另有一条走 ``engine.sh --engine`` 的协议测试，验证状态文件与扫描。
+"""
 
 import json
 import os
@@ -29,7 +30,8 @@ ENGINE_SH = Path(__file__).resolve().parents[1] / "src" / "idex" / "engines" / "
 
 
 def make_node(home):
-    """造一个能通过校验的 Node 目录：只要有 bin/node 就算。"""
+    """造一个能通过校验的 Node 目录：只要有 bin/node 就算。
+    """
     bindir = Path(home) / "bin"
     bindir.mkdir(parents=True, exist_ok=True)
     exe = bindir / "node"
@@ -118,7 +120,8 @@ class NodeStoreTest(unittest.TestCase):
 
 class NodeServiceCloseTest(unittest.TestCase):
     def test_close_stops_streams_without_engine_process(self):
-        """执行端还没起来时也要收掉两条推送线程，失败清理不能漏。"""
+        """执行端还没起来时也要收掉两条推送线程，失败清理不能漏。
+        """
         class FakeStream:
             def __init__(self):
                 self.stopped = False
@@ -241,7 +244,8 @@ class StatePayloadTest(unittest.TestCase):
 
 
 class FakeSessions:
-    """执行端起进程的部分换成记录调用；返回的会话号就是进程组号。"""
+    """执行端起进程的部分换成记录调用；返回的会话号就是进程组号。
+    """
 
     def __init__(self):
         self.spawned = []
@@ -363,7 +367,8 @@ class EngineServiceTest(unittest.TestCase):
 
 @unittest.skipUnless(shutil.which("node"), "需要 node 运行扫描脚本")
 class EngineProtocolTest(unittest.TestCase):
-    """走真实 engine.sh --engine：加工作区、扫描、自定义命令与 reserve/stop。"""
+    """走真实 engine.sh --engine：加工作区、扫描、自定义命令与 reserve/stop。
+    """
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -494,7 +499,8 @@ class EngineProtocolTest(unittest.TestCase):
         path.write_text(json.dumps(pkg), encoding="utf-8")
 
     def test_pnpm_workspace_scan_honours_excludes(self):
-        """pnpm 工作区按 pnpm-workspace.yaml 圈成员，排除项与 node_modules 都不进扫描。"""
+        """pnpm 工作区按 pnpm-workspace.yaml 圈成员，排除项与 node_modules 都不进扫描。
+        """
         root = Path(self.tmp.name) / "pnpm-ws"
         self.write_package(root, "demo-root", {"dev": "vite"})
         (root / "pnpm-workspace.yaml").write_text(
@@ -530,7 +536,8 @@ class EngineProtocolTest(unittest.TestCase):
         self.assertEqual(app_install["cmd"], "npm install --workspace @demo/app")
 
     def test_package_manager_field_beats_lockfile_and_install_trace(self):
-        """packageManager 字段优先于锁文件与 node_modules 里的安装痕迹。"""
+        """packageManager 字段优先于锁文件与 node_modules 里的安装痕迹。
+        """
         root = Path(self.tmp.name) / "field"
         self.write_package(root, "field", {"dev": "serve", "build": "tsc"},
                            extra={"packageManager": "pnpm@9.0.0"})

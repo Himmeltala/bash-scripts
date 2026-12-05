@@ -20,7 +20,8 @@ BACKUP_KEEP = 20
 
 
 class InstructionError(Exception):
-    """指令文件读写失败，消息直接给页面。"""
+    """指令文件读写失败，消息直接给页面。
+    """
 
 
 def read(path: Path) -> dict:

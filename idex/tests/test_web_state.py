@@ -61,7 +61,8 @@ class StateSseTest(unittest.TestCase):
 
 
 class WorkspaceSseTest(unittest.TestCase):
-    """工作副本的事件流：外面提交或更新后推一条 head，日志与同步页据此重读。"""
+    """工作副本的事件流：外面提交或更新后推一条 head，日志与同步页据此重读。
+    """
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory(prefix="idex-events-")

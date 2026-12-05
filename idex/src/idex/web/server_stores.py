@@ -30,7 +30,8 @@ from settings_schema import (
 
 
 def clean_tools(tools):
-    """只留已知工具的能力信息：缺字段的整条丢掉，值一律转成字符串。"""
+    """只留已知工具的能力信息：缺字段的整条丢掉，值一律转成字符串。
+    """
     if not isinstance(tools, dict):
         return {}
     out = {}
@@ -48,7 +49,8 @@ def clean_tools(tools):
 
 
 class Workspaces:
-    """登记过的工作副本，存在 state.json 里；读写都加锁，多个请求并发加同一目录也只落一条。"""
+    """登记过的工作副本，存在 state.json 里；读写都加锁，多个请求并发加同一目录也只落一条。
+    """
 
     def __init__(self, path):
         self.path = Path(path)
@@ -124,13 +126,15 @@ class Workspaces:
             return gone[0]
 
     def tools(self, wid):
-        """工作区检测到的工具映射；没这项或没有能力时都当空。"""
+        """工作区检测到的工具映射；没这项或没有能力时都当空。
+        """
         item = self.find(wid)
         value = item.get("tools") if item else None
         return value if isinstance(value, dict) else {}
 
     def set_tools(self, wid, tools):
-        """整份替换工作区的工具映射。"""
+        """整份替换工作区的工具映射。
+        """
         cleaned = clean_tools(tools)
         with self.lock:
             items = self.load()
@@ -178,7 +182,8 @@ class Workspaces:
         return out
 
 class Settings:
-    """全局设置，存在 settings.json 里：扁平键值，键与类型都由登记表声明。"""
+    """全局设置，存在 settings.json 里：扁平键值，键与类型都由登记表声明。
+    """
 
     def __init__(self, path):
         self.path = Path(path)
@@ -200,7 +205,8 @@ class Settings:
         }
 
     def update(self, body):
-        """只接受 {"values": {键: 值}}；先整份校验，有一项不认识就整份拒绝。"""
+        """只接受 {"values": {键: 值}}；先整份校验，有一项不认识就整份拒绝。
+        """
         if not isinstance(body, dict) or not isinstance(body.get("values"), dict):
             raise ApiError(400, "设置请求缺少 values")
         patch = {}

@@ -5,7 +5,8 @@
 # @FilePath: \idex\src\idex\web\tool_detect.py
 # @Description: 工具能力探测：从选中的目录找 Node 与 JVM 工程根。
 
-"""只读探测，退出码非零、超时、解析失败都只省略对应项，不向调用方抛异常。"""
+"""只读探测，退出码非零、超时、解析失败都只省略对应项，不向调用方抛异常。
+"""
 
 import hashlib
 import os
@@ -25,7 +26,8 @@ NODE_ENGINE = str(Path(__file__).resolve().parents[1] / "engines/node/engine.sh"
 
 
 def tool_id(root):
-    """工具项的 id 取工程根的短哈希，与 JVM 登记表、Node 网页的算法一致。"""
+    """工具项的 id 取工程根的短哈希，与 JVM 登记表、Node 网页的算法一致。
+    """
     return hashlib.md5(str(root).encode("utf-8")).hexdigest()[:12]
 
 
@@ -58,7 +60,8 @@ def _detect_jvm(root):
 
 
 def detect_tools(root, node_engine=None, timeout=10.0):
-    """探测一个目录下可用的工具，返回 node 与 jvm 的能力；都没有时是空字典。"""
+    """探测一个目录下可用的工具，返回 node 与 jvm 的能力；都没有时是空字典。
+    """
     # Node 探测脚本不认 ~，这里先展开成绝对路径，与 JVM 侧的展开一致。
     root = os.path.abspath(os.path.expanduser(str(root)))
     tools = {}

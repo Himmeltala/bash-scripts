@@ -23,7 +23,8 @@ def _percent(used, total):
 
 
 def parse_net_dev(text):
-    """ /proc/net/dev 的内容 → {网卡: (收字节, 发字节)}。"""
+    """ /proc/net/dev 的内容 → {网卡: (收字节, 发字节)}。
+    """
     out = {}
     for line in text.splitlines():
         name, sep, rest = line.partition(":")
@@ -37,7 +38,8 @@ def parse_net_dev(text):
 
 
 def default_iface(text):
-    """ /proc/net/route 里默认路由的网卡；有多条时取 metric 最小的。"""
+    """ /proc/net/route 里默认路由的网卡；有多条时取 metric 最小的。
+    """
     best = None
     for line in text.splitlines()[1:]:
         fields = line.split()
@@ -53,7 +55,8 @@ def default_iface(text):
 
 
 def net_rate(before, after, seconds):
-    """两次累计计数之间的收发速率（字节/秒）；计数回落（网卡重连）按 0 算。"""
+    """两次累计计数之间的收发速率（字节/秒）；计数回落（网卡重连）按 0 算。
+    """
     if seconds <= 0:
         return None
     return {
@@ -63,7 +66,8 @@ def net_rate(before, after, seconds):
 
 
 class Metrics:
-    """页面头部的指标采集：CPU 首次请求采样两次、间隔 200ms；网速第一次只记基准，下一份才算得出速率。"""
+    """页面头部的指标采集：CPU 首次请求采样两次、间隔 200ms；网速第一次只记基准，下一份才算得出速率。
+    """
 
     SAMPLE_PAUSE = 0.2
 
@@ -140,7 +144,8 @@ class Metrics:
             return fh.read()
 
     def net(self):
-        """默认出口网卡的收发速率；第一次采样没有基准，返回 None。"""
+        """默认出口网卡的收发速率；第一次采样没有基准，返回 None。
+        """
         try:
             iface = default_iface(self._read(self.net_route))
             counters = parse_net_dev(self._read(self.net_dev)).get(iface) if iface else None

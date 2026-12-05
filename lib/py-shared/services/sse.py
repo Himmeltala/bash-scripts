@@ -30,7 +30,8 @@ PUMP_INTERVAL = 0.5
 
 
 class LineBuffer:
-    """把字节流按行切开；末尾没写完的行留到下一次，跨块的多字节字符也不会切坏。"""
+    """把字节流按行切开；末尾没写完的行留到下一次，跨块的多字节字符也不会切坏。
+    """
 
     def __init__(self):
         self._decoder = codecs.getincrementaldecoder("utf-8")("replace")
@@ -50,13 +51,15 @@ class LineBuffer:
 
 
 def last_lines(data, lines=LOG_PAGE):
-    """日志尾部一页：返回 (文本, 还有更早的没有)。"""
+    """日志尾部一页：返回 (文本, 还有更早的没有)。
+    """
     all_lines = data.decode("utf-8", "replace").splitlines()
     return "\n".join(all_lines[-lines:]), len(all_lines) > lines
 
 
 def sse_data(payload, event=None, event_id=None, json_default=None):
-    """一条 SSE 事件。数据整体走 JSON，换行不会破坏 data 行的格式。"""
+    """一条 SSE 事件。数据整体走 JSON，换行不会破坏 data 行的格式。
+    """
     head = ""
     if event_id is not None:
         head += "id: %s\n" % event_id
@@ -77,7 +80,8 @@ def sse_event(text, event=None, event_id=None, more=None):
 
 
 def tail(path, page=0, lines=LOG_PAGE):
-    """日志的一页：page=0 最新，page=n 再往前翻 n 页。返回 (文本, 还有更早的没有)。"""
+    """日志的一页：page=0 最新，page=n 再往前翻 n 页。返回 (文本, 还有更早的没有)。
+    """
     try:
         data = Path(path).read_bytes()
     except OSError:
@@ -89,7 +93,8 @@ def tail(path, page=0, lines=LOG_PAGE):
 
 
 def log_page(state, logs, query, run_kind="run"):
-    """日志界面的一页：runid 与 page 从 query 取，状态行只用来带出状态与退出码。"""
+    """日志界面的一页：runid 与 page 从 query 取，状态行只用来带出状态与退出码。
+    """
     runid = (query.get("run") or [""])[0]
     run = state.find(run_kind, runid)
     try:
@@ -109,7 +114,8 @@ def log_page(state, logs, query, run_kind="run"):
 
 
 class Fanout:
-    """一份数据推给所有页面；来不及取的只留最新的一份。"""
+    """一份数据推给所有页面；来不及取的只留最新的一份。
+    """
 
     def __init__(self):
         self._lock = threading.Lock()
@@ -149,7 +155,8 @@ class Fanout:
 
 
 class StateStream(Fanout):
-    """状态文件一变就推一份；tick 也走这条线程，开几个页面都只跑一条。"""
+    """状态文件一变就推一份；tick 也走这条线程，开几个页面都只跑一条。
+    """
 
     def __init__(self, paths, build, tick=None, pump=PUMP_INTERVAL, tick_interval=STATE_TICK_INTERVAL):
         super().__init__()
@@ -169,7 +176,8 @@ class StateStream(Fanout):
         self._thread.start()
 
     def stop(self):
-        """收掉推送线程；最多等一个采样的间隔，收不掉也不能拖住退出。"""
+        """收掉推送线程；最多等一个采样的间隔，收不掉也不能拖住退出。
+        """
         self._stopped.set()
         thread = self._thread
         self._thread = None
@@ -214,7 +222,8 @@ class StateStream(Fanout):
 
 
 class MetricsStream(Fanout):
-    """指标只采一份给所有页面，CPU 的两次采样之间不会被别的页面抢走。"""
+    """指标只采一份给所有页面，CPU 的两次采样之间不会被别的页面抢走。
+    """
 
     def __init__(self, metrics, pump=PUMP_INTERVAL, interval=METRICS_STREAM_INTERVAL):
         super().__init__()
@@ -230,7 +239,8 @@ class MetricsStream(Fanout):
         self._thread.start()
 
     def stop(self):
-        """收掉指标采样线程；与状态推送一样只做有上限的等待。"""
+        """收掉指标采样线程；与状态推送一样只做有上限的等待。
+        """
         self._stopped.set()
         thread = self._thread
         self._thread = None
@@ -254,7 +264,8 @@ class MetricsStream(Fanout):
 
 
 class SSEMixin:
-    """页面长连接的公共写法；子类提供 logs（运行日志目录）等属性。"""
+    """页面长连接的公共写法；子类提供 logs（运行日志目录）等属性。
+    """
 
     def _sse_start(self):
         self.send_response(200)
@@ -266,7 +277,8 @@ class SSEMixin:
         self.close_connection = True
 
     def _sse(self, streams):
-        """一条长连接带几路数据：哪路有新的一份就写哪路，闲久了 ping 一下。"""
+        """一条长连接带几路数据：哪路有新的一份就写哪路，闲久了 ping 一下。
+        """
         streams = [(stream, event) for stream, event in streams if stream is not None]
         if not streams:
             raise ApiError(503, "推送没有起来")
@@ -300,7 +312,8 @@ class SSEMixin:
                 stream.unsubscribe(q)
 
     def _stream_log(self, runid):
-        """把日志按 SSE 推给页面：先补最近一页，再推新写入的行。"""
+        """把日志按 SSE 推给页面：先补最近一页，再推新写入的行。
+        """
         if not runid:
             raise ApiError(400, "没给运行号")
         logs = Path(self.logs).resolve()

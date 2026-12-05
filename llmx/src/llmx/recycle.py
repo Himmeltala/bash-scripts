@@ -16,7 +16,8 @@ MANIFEST = ".manifest.json"
 
 
 class RecycleError(Exception):
-    """回收站操作失败，消息直接给页面。"""
+    """回收站操作失败，消息直接给页面。
+    """
 
 
 def trash(root: Path, garbage: Path, rels: list[str], stamp: str | None = None) -> dict:

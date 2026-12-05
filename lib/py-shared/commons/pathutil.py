@@ -9,11 +9,13 @@ from pathlib import Path
 
 
 class PathError(ValueError):
-    """路径为空、是绝对路径或者要跳出根目录。"""
+    """路径为空、是绝对路径或者要跳出根目录。
+    """
 
 
 def within(path, root):
-    """path 解析成真实路径后是不是仍在 root 底下；符号链接按指向的位置算。"""
+    """path 解析成真实路径后是不是仍在 root 底下；符号链接按指向的位置算。
+    """
     try:
         Path(path).resolve().relative_to(Path(root).resolve())
         return True
@@ -22,7 +24,8 @@ def within(path, root):
 
 
 def safe_relative(rel, what="路径"):
-    """接口里收到的相对路径：不许空、不许绝对路径、不许用 .. 跳出去。"""
+    """接口里收到的相对路径：不许空、不许绝对路径、不许用 .. 跳出去。
+    """
     rel = (rel or "").strip()
     if not rel:
         raise PathError("没给%s" % what)
@@ -32,7 +35,8 @@ def safe_relative(rel, what="路径"):
 
 
 def static_target(static, url_path, index="index.html"):
-    """静态文件请求对应的真实路径；越界或解析不了时返回 None。目录补 index。"""
+    """静态文件请求对应的真实路径；越界或解析不了时返回 None。目录补 index。
+    """
     static = Path(static).resolve()
     rel = (url_path or "").lstrip("/") or index
     try:

@@ -29,7 +29,8 @@ servermod = load_module("idex_server", WEB / "server.py")
 
 
 class FakeEnv:
-    """临时设置假服务器的环境变量，退出时还原。"""
+    """临时设置假服务器的环境变量，退出时还原。
+    """
 
     def __init__(self, **values):
         self.values = values
@@ -179,7 +180,8 @@ class LspSession(unittest.TestCase):
 
 
 class VueBridgeManager(unittest.TestCase):
-    """Vue 走语言服务器，它反向问的 tsserver 命令交给桥。"""
+    """Vue 走语言服务器，它反向问的 tsserver 命令交给桥。
+    """
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory(prefix="idex-vue-")

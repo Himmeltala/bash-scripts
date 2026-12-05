@@ -5,7 +5,8 @@
 # @FilePath: \lib\exts\idex\office-ext\backend\office_converter.py
 # @Description: Office 三件套预览：用 LibreOffice 无头转 PDF，按文件指纹缓存。
 
-"""只做只读转换，字体缺失会改变排版；缓存放 state 目录的 previews 下，源文件指纹变化自动重转。"""
+"""只做只读转换，字体缺失会改变排版；缓存放 state 目录的 previews 下，源文件指纹变化自动重转。
+"""
 
 import hashlib
 import os
@@ -35,7 +36,8 @@ _last_prune = 0.0
 
 
 def soffice_command():
-    """找 LibreOffice 可执行文件；IDEX_SOFFICE 可指定路径。"""
+    """找 LibreOffice 可执行文件；IDEX_SOFFICE 可指定路径。
+    """
     candidates = [os.environ.get("IDEX_SOFFICE") or "", "soffice", "libreoffice"]
     for name in candidates:
         if not name:
@@ -128,7 +130,8 @@ def _kill_group(proc):
 
 
 def _prune(cache_dir):
-    """删掉过期的缓存；总量超限时从最旧的删起。每小时最多检查一次。"""
+    """删掉过期的缓存；总量超限时从最旧的删起。每小时最多检查一次。
+    """
     global _last_prune
     now = time.time()
     with _PRUNE_GUARD:
@@ -161,7 +164,8 @@ def _prune(cache_dir):
 
 
 def preview_pdf(root, rel, cache_dir):
-    """把工作区里的 Office 文件转成 PDF 并返回缓存路径；失败抛 ApiError。"""
+    """把工作区里的 Office 文件转成 PDF 并返回缓存路径；失败抛 ApiError。
+    """
     rel = str(rel or "").strip().lstrip("/")
     if not rel:
         raise ApiError(400, "要给一个文件")

@@ -39,7 +39,8 @@ COMPRESS_TIMEOUT = 600
 
 
 def zipx_command():
-    """打包命令：PATH 里的 zipx，找不到再看同级检出的 zipx/bin/zipx；两者都要能执行。"""
+    """打包命令：PATH 里的 zipx，找不到再看同级检出的 zipx/bin/zipx；两者都要能执行。
+    """
     found = shutil.which("zipx")
     if found and os.access(found, os.X_OK):
         return found
@@ -50,7 +51,8 @@ def zipx_command():
 
 
 def _discard_archive(path):
-    """失败时清掉这次调用可能留下的半截包；清不掉也不能盖住原本的错误。"""
+    """失败时清掉这次调用可能留下的半截包；清不掉也不能盖住原本的错误。
+    """
     try:
         if os.path.lexists(path):
             os.unlink(path)
@@ -59,7 +61,8 @@ def _discard_archive(path):
 
 
 def _zipx_pack_entries(entries, archive, cwd, label):
-    """在 cwd 里按条目名打包；压缩、目录下载与多选下载共用。"""
+    """在 cwd 里按条目名打包；压缩、目录下载与多选下载共用。
+    """
     zipx = zipx_command()
     if not zipx:
         raise ApiError(503, "找不到可执行的 zipx 命令，装好 zipx 或用同级检出的再试")
@@ -88,7 +91,8 @@ def _zipx_pack_entries(entries, archive, cwd, label):
 
 
 def _zipx_pack(target, archive):
-    """用 zipx 把目录打成 zip（archive 是绝对路径）。压缩与目录下载共用这一条。"""
+    """用 zipx 把目录打成 zip（archive 是绝对路径）。压缩与目录下载共用这一条。
+    """
     # 在父目录里按条目名打包，包内路径才是相对目录名；选项放在条目后面 zipx 也认。
     return _zipx_pack_entries(
         [os.path.basename(target)], archive, os.path.dirname(target), os.path.basename(target)
@@ -111,7 +115,8 @@ def _compress_lock(path):
 
 
 def _browse_compress(handler, body):
-    """把工作区里的一个目录压成同级同名 zip；已存在的包不覆盖。"""
+    """把工作区里的一个目录压成同级同名 zip；已存在的包不覆盖。
+    """
     handler._check_write()
     ws = handler.store.find(str(body.get("ws", "")))
     if ws is None:
@@ -151,7 +156,8 @@ def _browse_compress(handler, body):
 
 
 def _zipx_unpack(archive, into):
-    """用 zipx 把 zip 解到指定目录；失败时清掉解了一半的目录。"""
+    """用 zipx 把 zip 解到指定目录；失败时清掉解了一半的目录。
+    """
     zipx = zipx_command()
     if not zipx:
         raise ApiError(503, "找不到可执行的 zipx 命令，装好 zipx 或用同级检出的再试")
@@ -177,7 +183,8 @@ def _zipx_unpack(archive, into):
 
 
 def _browse_extract(handler, body):
-    """把工作区里的 zip 解到同级同名目录；目标目录已存在就不动。"""
+    """把工作区里的 zip 解到同级同名目录；目标目录已存在就不动。
+    """
     handler._check_write()
     ws = handler.store.find(str(body.get("ws", "")))
     if ws is None:
@@ -208,7 +215,8 @@ def _browse_extract(handler, body):
 
 
 def _selection_paths(body):
-    """多选路径一律是字符串数组；空选、带根目录都拒绝。"""
+    """多选路径一律是字符串数组；空选、带根目录都拒绝。
+    """
     paths = body.get("paths")
     if not isinstance(paths, list) or not paths:
         raise ApiError(400, "没有选中条目")
@@ -223,7 +231,8 @@ def _selection_paths(body):
 
 
 def _selection_entries(root, body, same_parent=True):
-    """校验多选条目：都在工作副本内且存在，按需同一父目录；返回 (父目录或 None, [(rel, name, abs)])。"""
+    """校验多选条目：都在工作副本内且存在，按需同一父目录；返回 (父目录或 None, [(rel, name, abs)])。
+    """
     parent = None
     entries = []
     for rel in _selection_paths(body):
@@ -244,14 +253,16 @@ def _selection_entries(root, body, same_parent=True):
 
 
 def _selection_name(parent, entries):
-    """多选打包名：一项沿用「名字.zip」，多项用「父目录名-选中.zip」。"""
+    """多选打包名：一项沿用「名字.zip」，多项用「父目录名-选中.zip」。
+    """
     if len(entries) == 1:
         return entries[0][1] + ".zip"
     return (os.path.basename(parent.rstrip(os.sep)) or "选中") + "-选中.zip"
 
 
 def _prune_nested(paths):
-    """父目录和它的子项同时选中时只留父目录，避免删完父目录再删子项报错。"""
+    """父目录和它的子项同时选中时只留父目录，避免删完父目录再删子项报错。
+    """
     wanted = set(paths)
     out = []
     for path in paths:
@@ -263,7 +274,8 @@ def _prune_nested(paths):
 
 
 def _browse_compress_selection(handler, body):
-    """把选中的条目打成一个 zip；条目必须在同一目录下。"""
+    """把选中的条目打成一个 zip；条目必须在同一目录下。
+    """
     handler._check_write()
     ws = handler.store.find(str(body.get("ws", "")))
     if ws is None:
@@ -292,7 +304,8 @@ def _browse_compress_selection(handler, body):
 
 
 def _browse_download_selection(handler, query):
-    """多选下载：一个文件直接下发，其余从合适目录打成临时 zip；走 GET 让浏览器按普通附件处理，避免被当成非用户手势拦掉。"""
+    """多选下载：一个文件直接下发，其余从合适目录打成临时 zip；走 GET 让浏览器按普通附件处理，避免被当成非用户手势拦掉。
+    """
     ws = handler.store.find(str((query.get("ws") or [""])[0]))
     if ws is None:
         raise ApiError(404, "没有这个工作区")
@@ -328,7 +341,8 @@ def _browse_download_selection(handler, query):
 
 
 def _browse_delete_selection(handler, body):
-    """批量删除：父项与子项同时选中时只删父项；逐个删，收集失败不影响其余。"""
+    """批量删除：父项与子项同时选中时只删父项；逐个删，收集失败不影响其余。
+    """
     handler._check_write()
     ws = handler.store.find(str(body.get("ws", "")))
     if ws is None:
@@ -346,7 +360,8 @@ def _browse_delete_selection(handler, body):
 
 
 class BrowseRoutes:
-    """路由表里浏览目录那几条的实现，靠 MRO 混进 Handler。"""
+    """路由表里浏览目录那几条的实现，靠 MRO 混进 Handler。
+    """
 
     def _stat(self, query):
         ws = self._ws(query)
@@ -364,7 +379,8 @@ class BrowseRoutes:
         return {"workspace": ws, "path": rel, **browse_file_info(ws["root"], rel)}
 
     def _preview(self, query, head=False):
-        """Office 文件转成 PDF 内联下发；转换由扩展的 preview.converters 提供。"""
+        """Office 文件转成 PDF 内联下发；转换由扩展的 preview.converters 提供。
+        """
         ws = self._ws(query)
         rel = (query.get("path") or [""])[0]
         cache = getattr(self, "office_cache", None)

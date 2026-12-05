@@ -32,7 +32,8 @@ class FakeService:
     def add_workspace(self, root): self.calls.append(("add", root))
 
 class BlockingService(FakeService):
-    """登记工作区时停住，好观察重扫线程的在跑标记。"""
+    """登记工作区时停住，好观察重扫线程的在跑标记。
+    """
 
     def __init__(self):
         FakeService.__init__(self)
@@ -46,7 +47,8 @@ class BlockingService(FakeService):
 
 
 class FailingService(FakeService):
-    """后台重扫失败：错误要留在最后一个工作区上，供状态接口与轮询取。"""
+    """后台重扫失败：错误要留在最后一个工作区上，供状态接口与轮询取。
+    """
 
     def add_workspace(self, root):
         self.calls.append(("add", root))
@@ -99,7 +101,8 @@ class NodeDispatchTest(unittest.TestCase):
         self.assertEqual(ctx.exception.status, 409)
 
     def test_detected_but_not_engine_registered_is_409(self):
-        """idex 探测出 id 但引擎状态里还没登记时，直接调接口要回 409。"""
+        """idex 探测出 id 但引擎状态里还没登记时，直接调接口要回 409。
+        """
         h = self.make()
         h.store = type("S", (), {"tools": lambda self_, wid: {"node": {"root": "/r", "id": "n9"}}})()
         with self.assertRaises(ApiError) as ctx:
@@ -114,7 +117,8 @@ class NodeDispatchTest(unittest.TestCase):
         self.assertEqual(ctx.exception.status, 403)
 
     def test_rescan_registers_detected_workspace(self):
-        """探测到 id 不代表引擎状态里有 ws 行；按根目录重加才会登记并扫描。"""
+        """探测到 id 不代表引擎状态里有 ws 行；按根目录重加才会登记并扫描。
+        """
         svc = BlockingService()
         h = self.make(); h.node_service = svc
         self.addCleanup(NodeRoutes._node_rescanning.discard, "n1")
@@ -162,7 +166,8 @@ class NodeDispatchTest(unittest.TestCase):
         self.wait_clear()
 
     def test_rescan_failure_sets_error_and_releases_wait(self):
-        """后台重扫失败不再只进日志：轮询接口给出原因，状态回话也带上。"""
+        """后台重扫失败不再只进日志：轮询接口给出原因，状态回话也带上。
+        """
         h = self.make(); h.node_service = FailingService()
         self.addCleanup(NodeRoutes._node_rescanning.discard, "n1")
 
@@ -229,7 +234,8 @@ class NodeDispatchTest(unittest.TestCase):
 
 
 class NodeDownloadTest(unittest.TestCase):
-    """打包产物下载：dist 经 zipx 压成 zip，第二次直接复用缓存。"""
+    """打包产物下载：dist 经 zipx 压成 zip，第二次直接复用缓存。
+    """
 
     @unittest.skipUnless(zipx_command(), "需要可执行的 zipx")
     def test_download_packs_dist_and_reuses_archive(self):

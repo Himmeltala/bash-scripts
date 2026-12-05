@@ -45,12 +45,14 @@ def iter_home_dirs(roots, is_home, nested=None):
 
 
 def effective_home(value, is_home):
-    """存着的目录还在才用它；没填或已经不在都回退到当前环境（空串）。"""
+    """存着的目录还在才用它；没填或已经不在都回退到当前环境（空串）。
+    """
     return value if value and is_home(value) else ""
 
 
 def prepend_bin(home, base=None, extra=None):
-    """home 非空时把 <home>/bin 放到 PATH 最前，并合并 extra 里的变量；空则返回 None。"""
+    """home 非空时把 <home>/bin 放到 PATH 最前，并合并 extra 里的变量；空则返回 None。
+    """
     if not home:
         return None
     env = dict(os.environ if base is None else base)

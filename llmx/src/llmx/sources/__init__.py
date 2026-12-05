@@ -1,4 +1,5 @@
-"""把三个工具各自的本地记录折算成 Record。"""
+"""把三个工具各自的本地记录折算成 Record。
+"""
 
 from __future__ import annotations
 
@@ -18,11 +19,13 @@ SOURCE_LABELS = {
 
 
 class SourceError(Exception):
-    """数据源读不了时抛出，CLI 会降级成警告。"""
+    """数据源读不了时抛出，CLI 会降级成警告。
+    """
 
 
 def parse_timestamp(value: object) -> datetime | None:
-    """解析 ISO 8601 时间，失败返回 None。"""
+    """解析 ISO 8601 时间，失败返回 None。
+    """
     if not isinstance(value, str):
         return None
     try:
@@ -41,7 +44,8 @@ def parse_epoch_ms(value: object) -> datetime | None:
 
 
 def collect(source: str, paths: Paths, snapshot: Snapshot | None = None) -> list[Record]:
-    """采集一个来源的用量；给了 snapshot 就把解析结果缓存下来，没改过的文件不重扫。"""
+    """采集一个来源的用量；给了 snapshot 就把解析结果缓存下来，没改过的文件不重扫。
+    """
     if source == "claude":
         from .claude import collect as run
 

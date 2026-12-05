@@ -21,13 +21,15 @@ OP_PONG = 0xA
 
 
 def accept_key(key):
-    """Sec-WebSocket-Accept：客户端 key 拼上固定 GUID 后取 SHA1 再 base64。"""
+    """Sec-WebSocket-Accept：客户端 key 拼上固定 GUID 后取 SHA1 再 base64。
+    """
     digest = hashlib.sha1((key or "").strip().encode("ascii") + GUID.encode("ascii")).digest()
     return base64.b64encode(digest).decode("ascii")
 
 
 def frame_header(opcode, size):
-    """服务端发出的帧不加掩码；长度按 7/16/64 位三档。"""
+    """服务端发出的帧不加掩码；长度按 7/16/64 位三档。
+    """
     header = bytearray([0x80 | (opcode & 0x0F)])
     if size < 126:
         header.append(size)
@@ -41,13 +43,15 @@ def frame_header(opcode, size):
 
 
 def encode_frame(opcode, payload=b""):
-    """整帧一次拼好；大块输出走 frame_header + 分两次发送，省一次整块复制。"""
+    """整帧一次拼好；大块输出走 frame_header + 分两次发送，省一次整块复制。
+    """
     data = payload.encode("utf-8") if isinstance(payload, str) else bytes(payload)
     return frame_header(opcode, len(data)) + data
 
 
 def unmask(payload, mask):
-    """按 4 字节掩码解出原文；用整数异或交给 C 做，别按字节跑 Python 循环。"""
+    """按 4 字节掩码解出原文；用整数异或交给 C 做，别按字节跑 Python 循环。
+    """
     size = len(payload)
     if not size:
         return b""
@@ -64,7 +68,8 @@ def unmask(payload, mask):
 
 
 def recv_exact(sock, count):
-    """从 socket 读满 count 字节；连接关闭返回空字节。"""
+    """从 socket 读满 count 字节；连接关闭返回空字节。
+    """
     buf = bytearray()
     while len(buf) < count:
         chunk = sock.recv(count - len(buf))
@@ -75,7 +80,8 @@ def recv_exact(sock, count):
 
 
 def read_frame(sock):
-    """读一帧，返回 (fin, opcode, payload)；连接关闭返回 (False, None, b"")。"""
+    """读一帧，返回 (fin, opcode, payload)；连接关闭返回 (False, None, b"")。
+    """
     head = recv_exact(sock, 2)
     if len(head) < 2:
         return False, None, b""
@@ -108,7 +114,8 @@ def read_frame(sock):
 
 
 def read_message(sock):
-    """读一条完整消息，按需拼接分片；控制帧原样返回。"""
+    """读一条完整消息，按需拼接分片；控制帧原样返回。
+    """
     fin, opcode, payload = read_frame(sock)
     if opcode is None or opcode >= OP_CLOSE:
         return opcode, payload

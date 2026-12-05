@@ -246,7 +246,6 @@ onMounted(async () => {
   gap: 0.25rem;
   padding-bottom: 0.5rem;
 }
-/* 小字号按钮里 MDI 图标的盒中心比中文字形视觉中心高，往下补 1px。 */
 .bar :deep(.v-btn__prepend) {
   transform: translateY(1px);
 }

@@ -44,7 +44,8 @@ from vcs_ops import git_discard, svn_discard
 
 
 class VcsRoutes:
-    """路由表里变更、日志、同步与暂存那几条的实现，靠 MRO 混进 Handler。"""
+    """路由表里变更、日志、同步与暂存那几条的实现，靠 MRO 混进 Handler。
+    """
 
     def _diff(self, query):
         ws = self._ws(query)
@@ -154,7 +155,8 @@ class VcsRoutes:
             lock.release()
 
     def _discard(self, body):
-        """放弃单个文件的未提交改动：Git 还原索引与工作区，SVN 还原；未纳管的删除。"""
+        """放弃单个文件的未提交改动：Git 还原索引与工作区，SVN 还原；未纳管的删除。
+        """
         ws = self._index_ws(body)
         vcs = ws.get("vcs")
         if vcs not in ("git", "svn"):
@@ -218,7 +220,8 @@ class VcsRoutes:
             lock.release()
 
     def _restore_hunk(self, body):
-        """把编辑器里选中的一块改动还原成暂存区里的样子；只认未暂存的那段差异。"""
+        """把编辑器里选中的一块改动还原成暂存区里的样子；只认未暂存的那段差异。
+        """
         ws = self._index_ws(body)
         if ws.get("vcs") != "git":
             raise ApiError(400, "这个工作区不是 Git 仓库")
@@ -259,7 +262,8 @@ class VcsRoutes:
         return result
 
     def _index_ws(self, body):
-        """暂存类接口的公共前置：先挡住别处来的写请求，再找登记的工作区。"""
+        """暂存类接口的公共前置：先挡住别处来的写请求，再找登记的工作区。
+        """
         self._check_write()
         ws = self.store.find(str(body.get("ws", "")))
         if ws is None:

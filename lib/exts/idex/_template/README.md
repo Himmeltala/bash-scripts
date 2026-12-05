@@ -5,7 +5,10 @@
 ```
 <名称>-ext/
   package.json        名称、版本、说明（版本只写这里）
+  README.md           这份文档，扩展面板「文档」展示
   src/index.js        默认导出扩展对象
+  backend/index.py    可选：后端贡献点
+  tests/              可选：这一插件自己的回归
   node_modules/       本扩展自己的依赖
 ```
 
@@ -17,6 +20,6 @@
 
 - `id` 全局唯一；重复的会在扩展面板报错并跳过。
 - 缺 `README.md` 会列进扩展面板的问题列表。
-- `apiVersion` 必须写当前宿主接口版本 2；缺省或不同版本不加载。
+- `apiVersion` 必须写当前宿主接口版本 3；缺省或不同版本不加载。
 - 贡献点见 `extension-api.d.ts` 与 `lib/exts/idex/_template/src/index.js`。
 - 安装状态只记在本机；代码随构建提供。

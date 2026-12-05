@@ -75,7 +75,8 @@ def _parse(porcelain):
 
 
 def blame(handler, method, query, body):
-    """只读 git blame；不是 git 工作副本或文件没被跟踪时给 error。"""
+    """只读 git blame；不是 git 工作副本或文件没被跟踪时给 error。
+    """
     ws = _workspace(handler, query)
     if ws is None:
         return {"lines": [], "error": "没有这个工作区"}

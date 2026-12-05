@@ -26,7 +26,8 @@ def workspace_lock(wid):
 
 
 def safe_rel(rel):
-    """接口收到的工作副本内相对路径：不许绝对路径，不许用 .. 跳出工作副本。"""
+    """接口收到的工作副本内相对路径：不许绝对路径，不许用 .. 跳出工作副本。
+    """
     try:
         return safe_relative(rel, "文件路径")
     except PathError:

@@ -6,7 +6,8 @@
 # @Description: Vue 单文件组件的分工：模板交给 Vue 语言服务器，脚本交给 TypeScript 语言服务器。
 
 def vue_block(text, line):
-    """行号落在哪个顶层块：template、script、style，不在块里返回空串；只认行首标签，模板里缩进的 <template v-if> 不算。"""
+    """行号落在哪个顶层块：template、script、style，不在块里返回空串；只认行首标签，模板里缩进的 <template v-if> 不算。
+    """
     lines = str(text or "").splitlines()
     try:
         number = int(line)
@@ -35,7 +36,8 @@ def vue_block(text, line):
 
 
 class TsslsBridge:
-    """把 tsserver 请求交给 typescript-language-server 的 executeCommand；Vue 的 _vue:* 命令由带 @vue/typescript-plugin 的 tsserver 回答，不必另起一条。"""
+    """把 tsserver 请求交给 typescript-language-server 的 executeCommand；Vue 的 _vue:* 命令由带 @vue/typescript-plugin 的 tsserver 回答，不必另起一条。
+    """
 
     def __init__(self, server, timeout=20.0):
         self.server = server
@@ -56,7 +58,8 @@ class TsslsBridge:
 
 
 def merge_diagnostics(*groups):
-    """把两个服务器对同一文件的诊断合起来，按位置与内容去重。"""
+    """把两个服务器对同一文件的诊断合起来，按位置与内容去重。
+    """
     seen = set()
     out = []
     for items in groups:

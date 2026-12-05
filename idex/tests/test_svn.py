@@ -50,7 +50,8 @@ def run(args, cwd=None):
 
 
 class SvnWorkspace(unittest.TestCase):
-    """一个带一次提交的工作副本：src/a.txt 改动过，b.txt 未纳入版本控制。"""
+    """一个带一次提交的工作副本：src/a.txt 改动过，b.txt 未纳入版本控制。
+    """
 
     @classmethod
     def setUpClass(cls):
@@ -386,7 +387,8 @@ class SvnWorkspace(unittest.TestCase):
 
 
 class SvnRemoteLog(unittest.TestCase):
-    """别人提交了新版本、本地还没更新时，日志里那条要标成远程。"""
+    """别人提交了新版本、本地还没更新时，日志里那条要标成远程。
+    """
 
     def test_commit_newer_than_wc_marked_remote(self):
         with tempfile.TemporaryDirectory(prefix="idex-svn-remote-") as tmp:
@@ -417,7 +419,8 @@ class SvnRemoteLog(unittest.TestCase):
 
 
 class SvnOperations(unittest.TestCase):
-    """从同一个仓库拉出两份工作副本：更新、提交、冲突与同步信息。"""
+    """从同一个仓库拉出两份工作副本：更新、提交、冲突与同步信息。
+    """
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory(prefix="idex-svn-op-")
@@ -528,7 +531,8 @@ class SvnOperations(unittest.TestCase):
 
 
 class SvnAddPaths(unittest.TestCase):
-    """纳入版本控制只接受未纳管的路径，纯函数不跑 svn。"""
+    """纳入版本控制只接受未纳管的路径，纯函数不跑 svn。
+    """
 
     def test_svn_add_only_accepts_unversioned(self):
         state = {"a.txt": "unversioned", "b.txt": "modified"}
@@ -538,7 +542,8 @@ class SvnAddPaths(unittest.TestCase):
 
 
 class SvnUnaddPaths(unittest.TestCase):
-    """取消纳入只认刚纳入、还没提交的路径，纯函数不跑 svn。"""
+    """取消纳入只认刚纳入、还没提交的路径，纯函数不跑 svn。
+    """
 
     def test_svn_unadd_only_accepts_added(self):
         state = {"a.txt": "added", "b.txt": "modified", "c.txt": "unversioned"}
@@ -553,7 +558,8 @@ class SvnUnaddPaths(unittest.TestCase):
 
 
 class ApiOperation(unittest.TestCase):
-    """网页接口上的写操作：本机请求可执行，结果带回输出。"""
+    """网页接口上的写操作：本机请求可执行，结果带回输出。
+    """
 
     def test_api_pull_operation(self):
         with tempfile.TemporaryDirectory(prefix="idex-git-api-op-") as tmp:

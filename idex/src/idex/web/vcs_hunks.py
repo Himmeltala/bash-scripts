@@ -12,7 +12,8 @@ HEADER = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
 
 
 def parse_hunks(text):
-    """把 git diff 的文本切成 hunk；文件头那几行不算。"""
+    """把 git diff 的文本切成 hunk；文件头那几行不算。
+    """
     hunks = []
     current = None
     for raw in str(text or "").splitlines():
@@ -45,7 +46,8 @@ def parse_hunks(text):
 
 
 def find_hunk(text, raw):
-    """在差异里找与原文一字不差的 hunk；找不到返回 None。"""
+    """在差异里找与原文一字不差的 hunk；找不到返回 None。
+    """
     wanted = str(raw or "").strip()
     if not wanted:
         return None
@@ -56,5 +58,6 @@ def find_hunk(text, raw):
 
 
 def reverse_patch(rel, hunk):
-    """拼一条只含这个 hunk 的反向补丁，交给 git apply -R。"""
+    """拼一条只含这个 hunk 的反向补丁，交给 git apply -R。
+    """
     return "--- a/%s\n+++ b/%s\n%s\n" % (rel, rel, hunk["text"])

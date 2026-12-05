@@ -35,7 +35,8 @@ _SYNC_STARTED = set()
 
 
 class ProfileError(Exception):
-    """配置档读写与校验失败，消息直接给页面。"""
+    """配置档读写与校验失败，消息直接给页面。
+    """
 
 
 def settings_path(paths: Paths) -> Path:
@@ -59,7 +60,8 @@ def profile_garbage_dir(paths: Paths) -> Path:
 
 
 def _check_name(name: object) -> str:
-    """名称就是文件名主干：允许中文，不许路径分隔符与首尾点空格。"""
+    """名称就是文件名主干：允许中文，不许路径分隔符与首尾点空格。
+    """
     if not isinstance(name, str):
         raise ProfileError("配置名要是文本")
     if not name:
@@ -83,7 +85,8 @@ def _profile_file(paths: Paths, name: object) -> Path:
 
 
 def _active_file(paths: Paths) -> Path:
-    """记住哪个配置档在跟着实际 settings.json 走；点都不开头，不会被当成配置档。"""
+    """记住哪个配置档在跟着实际 settings.json 走；点都不开头，不会被当成配置档。
+    """
     return profile_dir(paths) / ".active"
 
 
@@ -131,7 +134,8 @@ def _read(path: Path, what: str) -> str:
 
 
 def _write(path: Path, text: str, mode: int = 0o600) -> int:
-    """原子替换；已有文件沿用原权限，新建时用 mode。"""
+    """原子替换；已有文件沿用原权限，新建时用 mode。
+    """
     keep = None
     with suppress(OSError):
         keep = path.stat().st_mode & 0o777
@@ -144,7 +148,8 @@ def _write(path: Path, text: str, mode: int = 0o600) -> int:
 
 
 def check_settings(text: object) -> None:
-    """settings 必须是合法 JSON 对象；写坏的配置会让 Claude Code 读不进去。"""
+    """settings 必须是合法 JSON 对象；写坏的配置会让 Claude Code 读不进去。
+    """
     if not isinstance(text, str):
         raise ProfileError("配置内容要是文本")
     try:
@@ -158,7 +163,8 @@ def check_settings(text: object) -> None:
 
 
 def _normal(text: str) -> str:
-    """比对生效状态时只忽略换行风格与末尾空行，不算改内容。"""
+    """比对生效状态时只忽略换行风格与末尾空行，不算改内容。
+    """
     return text.replace("\r\n", "\n").rstrip("\n")
 
 
@@ -268,7 +274,8 @@ def rename_profile(paths: Paths, old: object, new: object) -> dict:
 
 
 def delete_profile(paths: Paths, name: object) -> dict:
-    """移进回收目录；正在生效的配置档移走后只是不再标记。"""
+    """移进回收目录；正在生效的配置档移走后只是不再标记。
+    """
     path = _profile_file(paths, name)
     if not path.is_file():
         raise ProfileError(f"没有配置档 {name}")
@@ -350,7 +357,8 @@ def _wanted_ids(ids: object) -> list[str]:
 
 
 def profile_garbage_restore(paths: Paths, ids: object) -> dict:
-    """撤回回收目录里的配置档；原位置已有同名文件就整批不动，绝不覆盖。"""
+    """撤回回收目录里的配置档；原位置已有同名文件就整批不动，绝不覆盖。
+    """
     wanted = _wanted_ids(ids)
     files = {item["id"]: item for item in _profile_garbage_files(paths)}
     root = profile_dir(paths)
@@ -382,7 +390,8 @@ def profile_garbage_restore(paths: Paths, ids: object) -> dict:
 
 
 def profile_garbage_purge(paths: Paths, ids: object) -> dict:
-    """彻底删除回收目录里的配置档，删掉就找不回来。"""
+    """彻底删除回收目录里的配置档，删掉就找不回来。
+    """
     wanted = _wanted_ids(ids)
     files = {item["id"]: item for item in _profile_garbage_files(paths)}
     removed = 0
@@ -462,7 +471,8 @@ def apply_profile(paths: Paths, name: object) -> dict:
 
 
 def _infer_active(paths: Paths) -> str:
-    """没有激活标记时，只有一个配置档与实际配置完全一致就认它。"""
+    """没有激活标记时，只有一个配置档与实际配置完全一致就认它。
+    """
     target = settings_path(paths)
     try:
         current = _normal(target.read_text(encoding="utf-8"))
@@ -479,7 +489,8 @@ def _infer_active(paths: Paths) -> str:
 
 
 def sync_active(paths: Paths) -> dict | None:
-    """把实际 settings.json 覆盖到激活档；只动这一个配置档，别的配置档不碰。"""
+    """把实际 settings.json 覆盖到激活档；只动这一个配置档，别的配置档不碰。
+    """
     with _SYNC_LOCK:
         name = active_name(paths)
         if not name:
@@ -511,7 +522,8 @@ def sync_active(paths: Paths) -> dict | None:
 
 
 def start_sync(paths: Paths, interval: float = SYNC_INTERVAL):
-    """后台看着实际 settings.json；变了就同步到激活档。同一份目录只起一条线程。"""
+    """后台看着实际 settings.json；变了就同步到激活档。同一份目录只起一条线程。
+    """
     key = str(profile_dir(paths))
     with _SYNC_LOCK:
         if key in _SYNC_STARTED:
@@ -548,7 +560,8 @@ def start_sync(paths: Paths, interval: float = SYNC_INTERVAL):
 
 
 def settings_diff(paths: Paths, name: object) -> dict:
-    """应用前看一眼：当前生效文件与所选配置档的差异，交给页面的 DiffView。"""
+    """应用前看一眼：当前生效文件与所选配置档的差异，交给页面的 DiffView。
+    """
     profile = read_profile(paths, name)
     current = current_settings(paths)
     lines = difflib.unified_diff(

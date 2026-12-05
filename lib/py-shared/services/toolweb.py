@@ -16,7 +16,8 @@ NOT_HANDLED = object()
 
 
 class ToolHandler(SSEMixin, WebHandler):
-    """页面与接口的公共部分；子类给 api_prefix 与上面那几个钩子。"""
+    """页面与接口的公共部分；子类给 api_prefix 与上面那几个钩子。
+    """
 
     static = None
     state = None
@@ -35,31 +36,38 @@ class ToolHandler(SSEMixin, WebHandler):
     api_prefix = "/__tool/api"
 
     def build_state(self):
-        """页面要的整份状态，由各工具拼。"""
+        """页面要的整份状态，由各工具拼。
+        """
         raise NotImplementedError
 
     def _tool_get(self, route, query, method):
-        """工具独有的 GET 路由；没接住返回 NOT_HANDLED。"""
+        """工具独有的 GET 路由；没接住返回 NOT_HANDLED。
+        """
         return NOT_HANDLED
 
     def _tool_post(self, route, body):
-        """工具独有的 POST 路由；没接住返回 NOT_HANDLED。"""
+        """工具独有的 POST 路由；没接住返回 NOT_HANDLED。
+        """
         return NOT_HANDLED
 
     def _tool_update_args(self, body):
-        """update 请求要带的字段，由各工具给。"""
+        """update 请求要带的字段，由各工具给。
+        """
         raise NotImplementedError
 
     def _read_allowed(self, what):
-        """工具可以在这里限制某些读接口；默认都放行。"""
+        """工具可以在这里限制某些读接口；默认都放行。
+        """
         return None
 
     def _write_allowed(self):
-        """写接口的统一前置检查；默认都放行，供继承 ToolHandler 的工具覆写。"""
+        """写接口的统一前置检查；默认都放行，供继承 ToolHandler 的工具覆写。
+        """
         return None
 
     def _log_page(self, query):
-        """日志分页；默认从状态行取运行状态，工具自己有运行表就覆写。"""
+        """日志分页；默认从状态行取运行状态，工具自己有运行表就覆写。
+        """
         return log_page(self.state, self.logs, query, self.run_kind)
 
     def _dispatch(self, method, route, query, body):

@@ -286,7 +286,6 @@ function resetDrag() {
 </script>
 
 <style scoped>
-/* 高过 Vuetify 叠加层（约 2400–2500）。 */
 .dock-zone {
   position: fixed;
   left: 0;

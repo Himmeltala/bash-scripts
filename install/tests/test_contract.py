@@ -34,7 +34,8 @@ def function_body(text, name):
 
 
 def awk_program(text):
-    """取 remove_path_setting 里那段 awk 程序，去掉调用处的重定向。"""
+    """取 remove_path_setting 里那段 awk 程序，去掉调用处的重定向。
+    """
     body = function_body(text, "remove_path_setting")
     start = body.find("awk -v mark=\"$MARK_LINE\" '")
     if start < 0:

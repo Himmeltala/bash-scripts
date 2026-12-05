@@ -35,7 +35,8 @@ class CompressTest(unittest.TestCase):
         self.handler.store = type("S", (), {"find": lambda self_, wid: {"id": wid, "root": str(self.root)}})()
 
     def make_zipx(self, body='touch "$4"'):
-        """假 zipx：记下 PWD 与 argv，再按给定脚本动作。"""
+        """假 zipx：记下 PWD 与 argv，再按给定脚本动作。
+        """
         fake = Path(self.tmp.name) / "zipx"
         recorder = Path(self.tmp.name) / "rec"
         recorder.mkdir(exist_ok=True)
@@ -139,7 +140,8 @@ class CompressTest(unittest.TestCase):
         self.assertFalse((self.root / "pkg.zip").exists())
 
     def test_directory_download_uses_zipx(self):
-        """下载目录与「压缩」共用 zipx，包只走临时文件，不落到工作区里。"""
+        """下载目录与「压缩」共用 zipx，包只走临时文件，不落到工作区里。
+        """
         fake, recorder = self.make_zipx()
         sent = {}
         handler = type("H", (), {})()
@@ -158,7 +160,8 @@ class CompressTest(unittest.TestCase):
         self.assertFalse((self.root / "pkg.zip").exists())
 
     def test_exec_failure_is_503(self):
-        """zipx_command 指到不能执行的路径时，起进程的 OSError 要变成明确的 503。"""
+        """zipx_command 指到不能执行的路径时，起进程的 OSError 要变成明确的 503。
+        """
         with mock.patch("routes_browse.zipx_command", return_value=self.tmp.name):
             with self.assertRaises(ApiError) as ctx:
                 _browse_compress(self.handler, {"ws": "i1", "path": "pkg"})

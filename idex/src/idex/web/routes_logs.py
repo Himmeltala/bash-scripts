@@ -9,7 +9,8 @@ from web import ApiError
 
 
 class LogRoutes:
-    """日志接口的实现，靠 MRO 混进 Handler。"""
+    """日志接口的实现，靠 MRO 混进 Handler。
+    """
 
     logs = None
 

@@ -30,12 +30,14 @@ def log(msg):
 
 
 def is_any(host):
-    """0.0.0.0 与 :: 都是「所有网卡」，不能拿来当访问地址。"""
+    """0.0.0.0 与 :: 都是「所有网卡」，不能拿来当访问地址。
+    """
     return host in ("0.0.0.0", "::", "")
 
 
 def guess_host():
-    """监听全地址时给浏览器一个能点开的地址：取本机出口 IP，猜不出来就用回环。"""
+    """监听全地址时给浏览器一个能点开的地址：取本机出口 IP，猜不出来就用回环。
+    """
     try:
         sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         try:
@@ -72,7 +74,8 @@ CONTENT_TYPES = {
 
 
 class WebServer(ThreadingHTTPServer):
-    """客户端提前断开不算错误：关标签或刷新时回话写不出去，不必打整段栈。"""
+    """客户端提前断开不算错误：关标签或刷新时回话写不出去，不必打整段栈。
+    """
 
     def handle_error(self, request, client_address):
         if isinstance(sys.exc_info()[1], (BrokenPipeError, ConnectionResetError, ConnectionAbortedError)):
@@ -81,7 +84,8 @@ class WebServer(ThreadingHTTPServer):
 
 
 class WebHandler(BaseHTTPRequestHandler):
-    """页面与接口的公共部分；子类给 api_prefix 与 _dispatch。"""
+    """页面与接口的公共部分；子类给 api_prefix 与 _dispatch。
+    """
 
     server_version = "web"
     protocol_version = "HTTP/1.1"
@@ -143,22 +147,26 @@ class WebHandler(BaseHTTPRequestHandler):
         self._json(200, result)
 
     def _stream_routes(self, route, query):
-        """GET 里要先接下的流式接口；返回 True 表示已经写完。"""
+        """GET 里要先接下的流式接口；返回 True 表示已经写完。
+        """
         return False
 
     def _raw_post(self, route, query):
-        """请求体不是 JSON 的 POST 接口；返回 True 表示已经自己回完。"""
+        """请求体不是 JSON 的 POST 接口；返回 True 表示已经自己回完。
+        """
         return False
 
     def _dispatch(self, method, route, query, body):
         raise NotImplementedError
 
     def _error_log(self, msg):
-        """接口内部的异常写到哪里；idex 要带时间戳，覆写这一条。"""
+        """接口内部的异常写到哪里；idex 要带时间戳，覆写这一条。
+        """
         log(msg)
 
     def _check_origin(self):
-        """跨站写请求挡在门外：只认同源的 Origin。没带 Origin 的（脚本、curl）放行。"""
+        """跨站写请求挡在门外：只认同源的 Origin。没带 Origin 的（脚本、curl）放行。
+        """
         origin = self.headers.get("Origin")
         if not origin:
             return
@@ -210,7 +218,8 @@ class WebHandler(BaseHTTPRequestHandler):
         self._send(status, data, "application/json; charset=utf-8", cache="no-store")
 
     def _send_download(self, path, name, head=False):
-        """按附件下发，文件名用 RFC 5987 编码，中文名也能对。"""
+        """按附件下发，文件名用 RFC 5987 编码，中文名也能对。
+        """
         path = Path(path)
         ctype = CONTENT_TYPES.get(path.suffix.lower(), "application/octet-stream")
         self.send_response(200)

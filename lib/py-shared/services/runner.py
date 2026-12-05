@@ -30,7 +30,8 @@ LIVE = ("starting", "ready")
 
 
 def parse_fixed_rows(text, widths):
-    """按首列查列数，列数正好对上的行才留下；空行跳过。"""
+    """按首列查列数，列数正好对上的行才留下；空行跳过。
+    """
     rows = []
     for line in text.splitlines():
         if not line:
@@ -50,12 +51,14 @@ def run_info(row):
 
 
 def run_log_path(logs, runid):
-    """运行号对应的日志：<logs>/<服务 id>/<运行号>.log。"""
+    """运行号对应的日志：<logs>/<服务 id>/<运行号>.log。
+    """
     return Path(logs) / runid.split(".", 1)[0] / (runid + ".log")
 
 
 def parse_reserve(text, label="执行端"):
-    """解析 reserve 的回话：运行号|目录|参数|预排行|代次，预排行段数不定。"""
+    """解析 reserve 的回话：运行号|目录|参数|预排行|代次，预排行段数不定。
+    """
     parts = text.split(FS)
     if len(parts) < 5:
         raise ApiError(500, "%s 没有给出启动参数：%r" % (label, text))
@@ -65,7 +68,8 @@ def parse_reserve(text, label="执行端"):
 
 
 def latest_runs(rows):
-    """同一服务跑过多次只留最新一条；行按写入顺序给，后面的覆盖前面的。"""
+    """同一服务跑过多次只留最新一条；行按写入顺序给，后面的覆盖前面的。
+    """
     out = {}
     for r in rows:
         if r[0] != RUN_KIND:
@@ -75,7 +79,8 @@ def latest_runs(rows):
 
 
 def sh_shell_argv(argv, env=None):
-    """把没有 shebang 的可执行文件改成交给 /bin/sh 执行；找不到文件时返回 None。"""
+    """把没有 shebang 的可执行文件改成交给 /bin/sh 执行；找不到文件时返回 None。
+    """
     exe = argv[0]
     if os.sep not in exe:
         path = (env if env is not None else os.environ).get("PATH", os.defpath)
@@ -86,7 +91,8 @@ def sh_shell_argv(argv, env=None):
 
 
 class Sessions:
-    """起过的进程：工具的运行记录只认会话号，这里额外握着 Popen，好等它、拿真实退出码。"""
+    """起过的进程：工具的运行记录只认会话号，这里额外握着 Popen，好等它、拿真实退出码。
+    """
 
     def __init__(self, fallback=None):
         self.lock = threading.Lock()
@@ -95,7 +101,8 @@ class Sessions:
         self.fallback = fallback
 
     def spawn(self, workdir, argv, log_path, env=None):
-        """新会话起一条命令，返回会话号；日志收进 log_path，退出后把退出码写进 <日志>.code。"""
+        """新会话起一条命令，返回会话号；日志收进 log_path，退出后把退出码写进 <日志>.code。
+        """
         log_path = Path(log_path)
         log_path.parent.mkdir(parents=True, exist_ok=True)
         with open(os.devnull, "rb") as fh, open(log_path, "wb") as out:
@@ -140,12 +147,14 @@ class Sessions:
             self.procs.pop(proc.pid, None)
 
     def kill_group(self, sid, grace=10.0):
-        """整组 TERM，超时再 KILL。会话首进程就是组长，组号等于会话号。"""
+        """整组 TERM，超时再 KILL。会话首进程就是组长，组号等于会话号。
+        """
         kill_group(sid, grace)
 
 
 def kill_group(sid, grace=10.0):
-    """整组 TERM，超时再 KILL。sid 要是进程组号（首进程 pid）。"""
+    """整组 TERM，超时再 KILL。sid 要是进程组号（首进程 pid）。
+    """
     try:
         sid = int(sid)
     except (TypeError, ValueError):
@@ -176,7 +185,8 @@ def group_alive(sid):
 
 
 class EngineClient:
-    """一条长命的执行端：按行发请求，断了再拉起来；扫描一次要几秒，不复用就每次重载。"""
+    """一条长命的执行端：按行发请求，断了再拉起来；扫描一次要几秒，不复用就每次重载。
+    """
 
     # 回话带数据行的请求：除这几条之外都只有一行 ok。
     WITH_DATA = ("reserve",)
@@ -196,7 +206,8 @@ class EngineClient:
         self._last_err = ""
 
     def engine_env(self):
-        """拉起执行端时补的环境变量，子类按自己的入口名给。"""
+        """拉起执行端时补的环境变量，子类按自己的入口名给。
+        """
         return {}
 
     def _spawn(self):
@@ -222,7 +233,8 @@ class EngineClient:
                 self._last_err = text
 
     def last_error(self):
-        """最近一条引擎提示，失败时原样带给页面。"""
+        """最近一条引擎提示，失败时原样带给页面。
+        """
         return self._last_err
 
     def _write(self, text):
@@ -230,7 +242,8 @@ class EngineClient:
         self.proc.stdin.flush()
 
     def _readline(self):
-        """读回一行。按块读进缓冲再切行，别一个字节一次系统调用。"""
+        """读回一行。按块读进缓冲再切行，别一个字节一次系统调用。
+        """
         stdout = self.proc.stdout
         while b"\n" not in self._buffer:
             chunk = os.read(stdout.fileno(), 65536)
@@ -241,7 +254,8 @@ class EngineClient:
         return line.decode("utf-8", "replace")
 
     def _request(self, op, *params):
-        """发请求收一路回话：fail / ok / ok 再接一行数据。"""
+        """发请求收一路回话：fail / ok / ok 再接一行数据。
+        """
         request = "reqfrom" + FS + FS.join([op] + [str(p) for p in params]) + "\n"
         # 上一次没打断的残行（正常不会出现）先扔掉，免得错位。
         self._buffer = b""
@@ -267,7 +281,8 @@ class EngineClient:
             raise ApiError(502, "%s 执行端断开：%s" % (self.label, exc))
 
     def _drop(self):
-        """回话对不上号了：这条引擎作废，下个请求重新拉一个。"""
+        """回话对不上号了：这条引擎作废，下个请求重新拉一个。
+        """
         proc = self.proc
         self.proc = None
         self._buffer = b""
@@ -278,12 +293,14 @@ class EngineClient:
                 pass
 
     def call(self, op, *params):
-        """发一条请求，返回数据行（有的话）。"""
+        """发一条请求，返回数据行（有的话）。
+        """
         with self.lock:
             return self._call_locked(op, *params)
 
     def try_call(self, op, *params):
-        """抢不到锁就跳过这一轮：扫描要几秒，心跳不必排它后面。"""
+        """抢不到锁就跳过这一轮：扫描要几秒，心跳不必排它后面。
+        """
         if not self.lock.acquire(blocking=False):
             return None
         try:
@@ -301,7 +318,8 @@ class EngineClient:
 
 
 class ToolEngine(EngineClient):
-    """idex 的 Node 引擎使用的执行端动作：增删工作区、停止、解析 reserve 回话。"""
+    """idex 的 Node 引擎使用的执行端动作：增删工作区、停止、解析 reserve 回话。
+    """
 
     def add_workspace(self, root):
         self.call("add", root)
@@ -321,12 +339,14 @@ class ToolEngine(EngineClient):
         self.call("stop", runid)
 
     def reserve(self, svc, *extra):
-        """发 reserve 并拆回话，返回 (运行号, 目录, 参数, 代次, 预排行)。"""
+        """发 reserve 并拆回话，返回 (运行号, 目录, 参数, 代次, 预排行)。
+        """
         return parse_reserve(self.call("reserve", svc, *extra), self.label)
 
 
 class StateRows:
-    """状态文件只读：写全在工具那边、整体替换；页面轮询很密，先比 mtime，没变就不重新解析。"""
+    """状态文件只读：写全在工具那边、整体替换；页面轮询很密，先比 mtime，没变就不重新解析。
+    """
 
     RUN_KIND = "run"
 
@@ -337,7 +357,8 @@ class StateRows:
         self._rows = []
 
     def parse_rows(self, text):
-        """状态文件怎么切成行由各工具自己定。"""
+        """状态文件怎么切成行由各工具自己定。
+        """
         raise NotImplementedError
 
     def rows(self):

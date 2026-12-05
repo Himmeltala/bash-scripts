@@ -6,7 +6,8 @@
 # @FilePath: \idex\tests\fake_lsp.py
 # @Description: 测试用假语言服务器：按 LSP 帧回话，定义结果是固定的几条，供桥接层断言。
 
-"""环境变量：FAKE_LSP_ROOT 是定义结果根目录（默认当前目录）；FAKE_LSP_IGNORE=definition 时不回定义；FAKE_LSP_RECORD 逐行记录收到的通知。"""
+"""环境变量：FAKE_LSP_ROOT 是定义结果根目录（默认当前目录）；FAKE_LSP_IGNORE=definition 时不回定义；FAKE_LSP_RECORD 逐行记录收到的通知。
+"""
 
 import json
 import os
@@ -74,7 +75,8 @@ def locations():
 
 
 def bridge_roundtrip():
-    """学 Vue 语言服务器：发 tsserver/request，等客户端把结果送回来。"""
+    """学 Vue 语言服务器：发 tsserver/request，等客户端把结果送回来。
+    """
     send(
         {
             "jsonrpc": "2.0",

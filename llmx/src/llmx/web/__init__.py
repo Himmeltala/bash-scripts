@@ -47,7 +47,8 @@ LOCK = threading.RLock()
 
 
 class _PayloadCache:
-    """同一条查询在窗口内只算一次；并发请求共用一次计算，算完一起拿结果。"""
+    """同一条查询在窗口内只算一次；并发请求共用一次计算，算完一起拿结果。
+    """
 
     def __init__(self, clock=time.monotonic):
         self._clock = clock
@@ -83,7 +84,8 @@ PAYLOAD_CACHE = _PayloadCache()
 
 
 def _peer_closed(conn) -> bool:
-    """对端已经断开时返回 True。只窥探不消费，浏览器在 GET 上不会发数据。"""
+    """对端已经断开时返回 True。只窥探不消费，浏览器在 GET 上不会发数据。
+    """
     try:
         ready, _, _ = select.select([conn], [], [], 0)
     except (OSError, ValueError):
@@ -102,7 +104,8 @@ _METRICS_STARTED = False
 
 
 def _start_metrics() -> None:
-    """指标后台线程只起一次；多次建 Handler 不会多出几条采样线程。"""
+    """指标后台线程只起一次；多次建 Handler 不会多出几条采样线程。
+    """
     global _METRICS_STARTED
     with _METRICS_LOCK:
         if not _METRICS_STARTED:
@@ -120,7 +123,8 @@ def _parse_date(text: str | None) -> date | None:
 
 
 def _args(config: Config, query: dict[str, list[str]]) -> tuple[argparse.Namespace, date | None, date | None]:
-    """把查询串翻译成命令行那套参数，范围规则与命令行完全一致。"""
+    """把查询串翻译成命令行那套参数，范围规则与命令行完全一致。
+    """
     def first(name: str) -> str | None:
         values = query.get(name) or []
         return values[0] if values else None
@@ -165,12 +169,14 @@ def _args(config: Config, query: dict[str, list[str]]) -> tuple[argparse.Namespa
 
 
 def _current(config: Config) -> Config:
-    """每轮请求重读配置，改了设置文件或价格表不必重启服务。"""
+    """每轮请求重读配置，改了设置文件或价格表不必重启服务。
+    """
     return load(str(config.path) if config.path else None)
 
 
 def _stream_seconds(query: dict[str, list[str]]) -> int:
-    """推送间隔，默认与共享层一致取 3 秒；0 表示只手动刷新，不接受。"""
+    """推送间隔，默认与共享层一致取 3 秒；0 表示只手动刷新，不接受。
+    """
     default = str(int(SSE_INTERVAL))
     text = (query.get("every") or [default])[0] or default
     try:
@@ -190,14 +196,16 @@ def _payload(config: Config, query: dict[str, list[str]]) -> dict:
 
 
 def _cache_key(query: dict[str, list[str]]) -> tuple:
-    """查询串就是缓存键；every 只影响推送间隔，同一个查询换了间隔仍共用结果。"""
+    """查询串就是缓存键；every 只影响推送间隔，同一个查询换了间隔仍共用结果。
+    """
     return tuple(
         sorted((name, tuple(values)) for name, values in query.items() if name != "every")
     )
 
 
 def _cached_payload(config: Config, query: dict[str, list[str]], ttl: float) -> dict:
-    """同一查询在 ttl 秒内只算一次，刷新、多标签页与重连共用；计算仍走全局 LOCK。"""
+    """同一查询在 ttl 秒内只算一次，刷新、多标签页与重连共用；计算仍走全局 LOCK。
+    """
     def build() -> dict:
         with LOCK:
             return _payload(config, query)
@@ -216,7 +224,8 @@ def _session_payload(config: Config, query: dict[str, list[str]]) -> dict:
 
 
 def _static_file(path: str) -> Path | None:
-    """请求路径对应的打包文件；找不到或跑出目录时回 None，交给 index.html。"""
+    """请求路径对应的打包文件；找不到或跑出目录时回 None，交给 index.html。
+    """
     # llmx 没有子目录首页：目录不补 index，交给 _asset 回落到根 index.html。
     target = pathutil.static_target(STATIC, path, index="")
     return target if target is not None and target.is_file() else None
@@ -242,7 +251,8 @@ def _first(query: dict[str, list[str]], name: str) -> str:
 
 
 def _manage(build):
-    """配置档与会话的失败翻成 400，消息原样给页面。"""
+    """配置档与会话的失败翻成 400，消息原样给页面。
+    """
     try:
         return build()
     except (memories.MemoryError, profiles.ProfileError, sessions.SessionError) as exc:
@@ -250,7 +260,8 @@ def _manage(build):
 
 
 def _dsh_manage(build):
-    """DSH 读写失败翻成 400，消息原样给页面。"""
+    """DSH 读写失败翻成 400，消息原样给页面。
+    """
     try:
         return build()
     except dsh.DshError as exc:
@@ -258,7 +269,8 @@ def _dsh_manage(build):
 
 
 def _budget(build):
-    """预算校验失败翻成 400，消息原样给页面。"""
+    """预算校验失败翻成 400，消息原样给页面。
+    """
     try:
         return build()
     except budget.BudgetError as exc:
@@ -266,7 +278,8 @@ def _budget(build):
 
 
 def _guarded(build):
-    """采集一次并翻成 ApiError：UsageError 是 400，其余异常按 500 带回类型名。"""
+    """采集一次并翻成 ApiError：UsageError 是 400，其余异常按 500 带回类型名。
+    """
     with LOCK:
         try:
             return build()
@@ -355,7 +368,8 @@ def _make_handler(config: Config, allow_write: bool = False) -> type[BaseHTTPReq
             raise ApiError(HTTPStatus.NOT_FOUND, f"没有 /api/{route}")
 
         def _profiles(self, method, rest, query, body):
-            """配置档：清单、单份内容、增删改与整份应用。"""
+            """配置档：清单、单份内容、增删改与整份应用。
+            """
             if not rest:
                 if method != "GET":
                     raise ApiError(HTTPStatus.METHOD_NOT_ALLOWED, "配置档清单只支持 GET")
@@ -486,7 +500,8 @@ def _make_handler(config: Config, allow_write: bool = False) -> type[BaseHTTPReq
             raise ApiError(HTTPStatus.NOT_FOUND, f"没有 /api/dsh/sessions/{action}")
 
         def _config_path(self):
-            """显式 --config 给的那份，或者默认缓存目录里的那一份。"""
+            """显式 --config 给的那份，或者默认缓存目录里的那一份。
+            """
             return config.path or config_path()
 
         def _config_get(self):
@@ -531,7 +546,8 @@ def _make_handler(config: Config, allow_write: bool = False) -> type[BaseHTTPReq
             return self.allow_write or netutil.is_loopback_address(self.client_address[0])
 
         def _require_local(self, what: str = "写操作"):
-            """写操作与可能带密钥的读都只认本机；--allow-write 放开给其他机器。"""
+            """写操作与可能带密钥的读都只认本机；--allow-write 放开给其他机器。
+            """
             if self._is_local():
                 return
             raise ApiError(
@@ -566,7 +582,8 @@ def _make_handler(config: Config, allow_write: bool = False) -> type[BaseHTTPReq
                 self.wfile.write(body)
 
         def _stream_usage(self, config: Config, query: dict[str, list[str]]) -> None:
-            """一条长连接按间隔推用量：连上先推当前值，之后每轮重算并重读配置。"""
+            """一条长连接按间隔推用量：连上先推当前值，之后每轮重算并重读配置。
+            """
             try:
                 every = _stream_seconds(query)
                 # 推送仍按 every 走，但重算放宽到 10 秒：数据没变时不必每 3 秒扫一遍。
@@ -654,7 +671,8 @@ def serve(
     as_json: bool = False,
     allow_write: bool = False,
 ) -> int:
-    """起网页界面，一直服务到 Ctrl+C。"""
+    """起网页界面，一直服务到 Ctrl+C。
+    """
     if not (0 <= port <= 65535):
         print("llmx: --port 取 0 到 65535", file=sys.stderr)
         return 2

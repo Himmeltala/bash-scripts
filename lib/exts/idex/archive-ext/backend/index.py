@@ -28,7 +28,8 @@ IMAGE_TYPES = {
 
 
 def _clean(name):
-    """条目名去开头的 ./ 与末尾斜杠，与前端 buildTree 用同一套规整。"""
+    """条目名去开头的 ./ 与末尾斜杠，与前端 buildTree 用同一套规整。
+    """
     parts = [part for part in str(name or "").split("/") if part and part != "."]
     return "/".join(parts)
 
@@ -42,7 +43,8 @@ def _limit(query, key, default, low, high):
 
 
 def _target(handler, query):
-    """归档文件必须落在这个工作区里；软链也按真身判断。"""
+    """归档文件必须落在这个工作区里；软链也按真身判断。
+    """
     ws_id = (query.get("ws") or [""])[0]
     ws = handler.store.find(ws_id) if ws_id else None
     if ws is None:
@@ -135,7 +137,8 @@ def _tar_member(handle, wanted):
 
 
 def _read_limited(read, cap, reported):
-    """按上限多读一个字节判断超限；返回值与是否超限。"""
+    """按上限多读一个字节判断超限；返回值与是否超限。
+    """
     if reported > cap:
         return b"", True
     data = read(cap + 1)

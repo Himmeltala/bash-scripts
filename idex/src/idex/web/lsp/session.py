@@ -24,7 +24,8 @@ from .servers import STABLE_BIN
 
 
 class LspServer:
-    """一条 LSP 会话。请求串行由调用方保证，这里只管协议。"""
+    """一条 LSP 会话。请求串行由调用方保证，这里只管协议。
+    """
 
     def __init__(
         self,
@@ -125,7 +126,8 @@ class LspServer:
             del self.stderr_tail[:-40]
 
     def _bridge_request(self, params):
-        """把服务器的 tsserver/request 转给桥，再把桥的回答发回去。"""
+        """把服务器的 tsserver/request 转给桥，再把桥的回答发回去。
+        """
         if not isinstance(params, (list, tuple)):
             return
         # vscode-languageserver 把 sendNotification 的参数再包一层，实际是 [[id, 命令, 参数]]。
@@ -153,7 +155,8 @@ class LspServer:
             pass
 
     def _answer(self, message):
-        """服务器反向发过来的请求：能回的都回，免得它等在那儿不动。"""
+        """服务器反向发过来的请求：能回的都回，免得它等在那儿不动。
+        """
         method = message.get("method")
         params = message.get("params") or {}
         result = None
@@ -223,7 +226,8 @@ class LspServer:
         self.notify("initialized", {})
 
     def sync(self, path, text, language):
-        """把浏览器里这份文本交给服务器：第一次 didOpen，之后有变化发 didChange。"""
+        """把浏览器里这份文本交给服务器：第一次 didOpen，之后有变化发 didChange。
+        """
         uri = path_to_uri(path)
         with self.doc_lock:
             version = self.versions.get(uri)

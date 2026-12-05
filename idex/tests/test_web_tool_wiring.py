@@ -33,7 +33,8 @@ from web import ApiError
 
 
 class FakeNode:
-    """只实现接线测试碰到的接口，日志目录指向临时位置。"""
+    """只实现接线测试碰到的接口，日志目录指向临时位置。
+    """
 
     def __init__(self, logs=None):
         self.logs = Path(logs) if logs else Path("/nonexistent-node-logs")
@@ -94,7 +95,8 @@ class WiringTestBase(unittest.TestCase):
 class WiringTest(WiringTestBase):
 
     def test_node_and_jvm_state_routes(self):
-        """两个前缀各自走到自己的状态接口，不落到 idex 的旧路由表。"""
+        """两个前缀各自走到自己的状态接口，不落到 idex 的旧路由表。
+        """
         node = FakeNode()
         jvm = FakeJvm()
         with serve(self.handler(node=node, jvm=jvm), api_prefix="/api") as srv:
@@ -107,7 +109,8 @@ class WiringTest(WiringTestBase):
             self.assertEqual(payload["workspaces"], [{"id": "j1", "root": "/j"}])
 
     def test_missing_engine_is_503(self):
-        """引擎没起来时对应前缀回 503，不影响另一个。"""
+        """引擎没起来时对应前缀回 503，不影响另一个。
+        """
         with serve(self.handler(node=None, jvm=FakeJvm()), api_prefix="/api") as srv:
             status, payload = json_call(srv.base, "node/state")
             self.assertEqual(status, 503)
@@ -125,7 +128,8 @@ class WiringTest(WiringTestBase):
             self.assertEqual(status, 200)
 
     def test_mro_picks_engine_helpers(self):
-        """_require_local 由 JVM 路由提供，日志流由 SSEMixin 提供。"""
+        """_require_local 由 JVM 路由提供，日志流由 SSEMixin 提供。
+        """
         self.assertIs(web.Handler._require_local, JvmRoutes._require_local)
         self.assertIs(web.Handler._stream_log, SSEMixin._stream_log)
 
@@ -145,7 +149,8 @@ class WiringTest(WiringTestBase):
         self.assertEqual(self.store.tools("w1"), tools)
 
     def test_shared_engine_root_keeps_registration(self):
-        """两个 idex 工作区指向同一引擎根时，移出其中一个不能注销引擎工作区。"""
+        """两个 idex 工作区指向同一引擎根时，移出其中一个不能注销引擎工作区。
+        """
         root = self.base / "shared"
         node_tools = {"node": {"root": str(root), "id": "n1"}}
         jvm_tools = {"jvm": {"root": str(root), "kind": "mvn", "id": "j1"}}
@@ -169,7 +174,8 @@ class WiringTest(WiringTestBase):
         self.assertEqual(jvm.removed, ["j1"])
 
     def test_log_run_traversal_is_rejected(self):
-        """两个命名空间的日志接口都只认日志目录里的运行号。"""
+        """两个命名空间的日志接口都只认日志目录里的运行号。
+        """
         logs = self.base / "logs"
         logs.mkdir()
         outside = self.base / "outside.log"
@@ -184,7 +190,8 @@ class WiringTest(WiringTestBase):
                 self.assertEqual(payload["error"], "运行号不对", route)
 
     def test_tools_rescan_checks_write_permission(self):
-        """远端不能借重扫改写工具映射。"""
+        """远端不能借重扫改写工具映射。
+        """
         root = self.base / "proj"
         root.mkdir()
         self.store.save([workspace("w1", root)])
@@ -205,7 +212,8 @@ class WiringTest(WiringTestBase):
         self.assertEqual(self.store.tools("w1"), {})
 
     def test_workspace_write_routes_check_write_permission(self):
-        """远端不能添加、移出工作区，也不能改别名、分组、设置或浏览家目录。"""
+        """远端不能添加、移出工作区，也不能改别名、分组、设置或浏览家目录。
+        """
         root = self.base / "proj"
         root.mkdir()
         self.store.save([workspace("w1", root)])
@@ -235,7 +243,8 @@ class WiringTest(WiringTestBase):
             self.assertEqual(payload["error"], "只允许本机")
 
     def test_undetected_same_root_blocks_unregistration(self):
-        """同目录但没有探测过的工作区还占着这个根，不能注销引擎工作区。"""
+        """同目录但没有探测过的工作区还占着这个根，不能注销引擎工作区。
+        """
         root = self.base / "shared-undetected"
         tools = {"node": {"root": str(root), "id": "n1"}}
         self.store.save([workspace("w1", root, tools), workspace("w2", root)])
@@ -266,7 +275,8 @@ _HANDLER_ATTRS = (
 
 @contextlib.contextmanager
 def handler_state():
-    """_make_handler 直接改 Handler 类属性；用例结束后还原，不串到别的用例。"""
+    """_make_handler 直接改 Handler 类属性；用例结束后还原，不串到别的用例。
+    """
     saved = {name: getattr(web.Handler, name, None) for name in _HANDLER_ATTRS}
     try:
         yield

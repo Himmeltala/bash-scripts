@@ -44,7 +44,8 @@ def run(args, cwd=None):
 
 
 def open_ws(base, root):
-    """起一个临时服务并把它下面的目录登记成工作区，返回 (server, 工作区 id)。"""
+    """起一个临时服务并把它下面的目录登记成工作区，返回 (server, 工作区 id)。
+    """
     store = web.Workspaces(Path(base) / "state.json")
     item = store.add(str(root))
     handler = type(

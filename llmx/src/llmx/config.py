@@ -1,4 +1,5 @@
-"""加载配置与三个数据源的位置。"""
+"""加载配置与三个数据源的位置。
+"""
 
 from __future__ import annotations
 
@@ -30,7 +31,8 @@ from .pricing import (
 
 
 class ConfigError(Exception):
-    """配置文件写错时抛出，消息直接展示给用户。"""
+    """配置文件写错时抛出，消息直接展示给用户。
+    """
 
 
 @dataclass(slots=True)
@@ -58,7 +60,8 @@ class Config:
 
 @dataclass(frozen=True, slots=True)
 class StoreConfig:
-    """账本与现扫缓存的位置；关掉以后退回纯现扫，行为与没有账本时一致。"""
+    """账本与现扫缓存的位置；关掉以后退回纯现扫，行为与没有账本时一致。
+    """
 
     enabled: bool
     db: Path
@@ -67,7 +70,8 @@ class StoreConfig:
 
 
 def config_path(explicit: str | None = None) -> Path:
-    """价格配置的位置：与 mvnx 一样放在缓存目录，页面与命令行读写同一份。"""
+    """价格配置的位置：与 mvnx 一样放在缓存目录，页面与命令行读写同一份。
+    """
     if explicit:
         return Path(explicit).expanduser()
     if os.environ.get("LLMX_CONFIG"):
@@ -103,7 +107,8 @@ def _model_price(spec: object, name: str) -> ModelPrice:
 
 
 def _state_dir(home: Path) -> Path:
-    """账本、配置档、备份与回收站的位置，与 mvnx 一样落在缓存目录下。"""
+    """账本、配置档、备份与回收站的位置，与 mvnx 一样落在缓存目录下。
+    """
     if os.environ.get("LLMX_STATE_DIR"):
         return Path(os.environ["LLMX_STATE_DIR"]).expanduser()
     base = Path(os.environ.get("XDG_CACHE_HOME", home / ".cache")).expanduser()
@@ -157,7 +162,8 @@ HEADER = """\
 
 
 def _table(doc: dict, name: str) -> dict:
-    """取配置里的一节；没写算空表，写成了别的类型直接报错。"""
+    """取配置里的一节；没写算空表，写成了别的类型直接报错。
+    """
     value = doc.get(name)
     if value is None:
         return {}
@@ -167,7 +173,8 @@ def _table(doc: dict, name: str) -> dict:
 
 
 def _book(doc: dict) -> PriceBook:
-    """文档里的价格部分翻成价格表；配置文本校验与出表共用这一套规则。"""
+    """文档里的价格部分翻成价格表；配置文本校验与出表共用这一套规则。
+    """
     models = dict(DEFAULT_MODELS)
     for name, spec in _table(doc, "models").items():
         models[name] = _model_price(spec, name)
@@ -216,7 +223,8 @@ def _apis(doc: dict) -> dict[str, str]:
 
 
 def parse_text(text: str) -> dict:
-    """配置文本 → 原始文档；语法有错就抛 ConfigError。"""
+    """配置文本 → 原始文档；语法有错就抛 ConfigError。
+    """
     try:
         return tomllib.loads(text)
     except tomllib.TOMLDecodeError as exc:
@@ -224,12 +232,14 @@ def parse_text(text: str) -> dict:
 
 
 def load_from_text(text: str) -> PriceBook:
-    """配置文本 → 价格表，不碰任何文件；网页校验与测试用。"""
+    """配置文本 → 价格表，不碰任何文件；网页校验与测试用。
+    """
     return _book(parse_text(text))
 
 
 def validate_text(text: str) -> None:
-    """保存前把整份文本按加载时的规则走一遍，免得写进去的配置让下次读取失败。"""
+    """保存前把整份文本按加载时的规则走一遍，免得写进去的配置让下次读取失败。
+    """
     doc = parse_text(text)
     _book(doc)
     _store(_table(doc, "store"), Path.home())
@@ -237,7 +247,8 @@ def validate_text(text: str) -> None:
 
 
 def render(book: PriceBook) -> str:
-    """把当前价格表写成带说明的配置文本；网页里还没有配置文件时先给这一份。"""
+    """把当前价格表写成带说明的配置文本；网页里还没有配置文件时先给这一份。
+    """
     models = {}
     for name, price in book.models.items():
         if price.free:

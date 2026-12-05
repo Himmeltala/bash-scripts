@@ -20,14 +20,16 @@ JOB_LINES_MAX = 20000
 
 
 def terminate_process(proc):
-    """整组先 TERM，等 5 秒还不走就 KILL；已经退出的直接返回。"""
+    """整组先 TERM，等 5 秒还不走就 KILL；已经退出的直接返回。
+    """
     if proc.poll() is not None:
         return
     kill_group(proc.pid, grace=5)
 
 
 class Job:
-    """一次后台操作：命令按顺序跑，输出先攒着，SSE 连接随时可以来读。"""
+    """一次后台操作：命令按顺序跑，输出先攒着，SSE 连接随时可以来读。
+    """
 
     def __init__(self, owner, action, commands, cwd, env, command, timeout=DEFAULT_JOB_TIMEOUT):
         self.id = uuid.uuid4().hex[:12]
@@ -78,7 +80,8 @@ class Job:
             terminate_process(proc)
 
     def _snapshot(self):
-        """调用方已经持有 cond 时用这一份，避免重复加锁。"""
+        """调用方已经持有 cond 时用这一份，避免重复加锁。
+        """
         return {
             "id": self.id,
             "owner": self.owner,
@@ -114,7 +117,8 @@ class Jobs:
             return self.items.get(job_id)
 
     def latest(self, owner):
-        """这个归属方最近一次任务；页面刷新后靠它接上还在跑的操作。"""
+        """这个归属方最近一次任务；页面刷新后靠它接上还在跑的操作。
+        """
         with self.lock:
             self._prune()
             jobs = [job for job in self.items.values() if job.owner == owner]
@@ -134,7 +138,8 @@ class Jobs:
 
 
 def run_job(job, lock, on_finish=None):
-    """后台跑一串命令，逐行攒输出，结束后放开工作副本锁；on_finish(job) 用来通知页面。"""
+    """后台跑一串命令，逐行攒输出，结束后放开工作副本锁；on_finish(job) 用来通知页面。
+    """
     timer = None
     current = None
     rc = 0

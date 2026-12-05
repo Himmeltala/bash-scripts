@@ -15,7 +15,8 @@ FS = "\x1f"
 
 
 class LineStore:
-    """一个文件一张表；normalize、validate、decode 三个钩子留给子类。"""
+    """一个文件一张表；normalize、validate、decode 三个钩子留给子类。
+    """
 
     separator = FS
 
@@ -26,14 +27,17 @@ class LineStore:
         self._lock = threading.Lock()
 
     def normalize(self, value):
-        """存之前把值整成想要的形状；子类覆写。"""
+        """存之前把值整成想要的形状；子类覆写。
+        """
         return value
 
     def validate(self, key, value):
-        """存之前校验；不合格就抛异常，子类覆写。"""
+        """存之前校验；不合格就抛异常，子类覆写。
+        """
 
     def decode(self, key, value):
-        """读出来时还原值；子类覆写。"""
+        """读出来时还原值；子类覆写。
+        """
         return value
 
     def _load(self):

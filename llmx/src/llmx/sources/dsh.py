@@ -1,4 +1,5 @@
-"""DeepSeek Harness：读 ~/.dsh/sessions 下 zstd 压缩的会话日志。"""
+"""DeepSeek Harness：读 ~/.dsh/sessions 下 zstd 压缩的会话日志。
+"""
 
 from __future__ import annotations
 
@@ -17,7 +18,8 @@ _ZSTD_WARNED = False
 
 
 class MissingZstd(RuntimeError):
-    """会话日志是压缩的，但机器上没有 zstd 命令。"""
+    """会话日志是压缩的，但机器上没有 zstd 命令。
+    """
 
 
 def _warn_missing_zstd() -> None:
@@ -32,7 +34,8 @@ def _warn_missing_zstd() -> None:
 
 
 def collect(root: Path, snapshot: Snapshot | None = None) -> list[Record]:
-    """扫会话日志；给了 snapshot 就把解析结果按会话缓存，文件没变时直接复用。"""
+    """扫会话日志；给了 snapshot 就把解析结果按会话缓存，文件没变时直接复用。
+    """
     if not root.is_dir():
         return []
 

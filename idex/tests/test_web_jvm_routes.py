@@ -20,7 +20,8 @@ from web import ApiError
 from routes_jvm import JvmRoutes
 
 class FakeEngineStore:
-    """引擎侧的工作区表；add 模拟按根目录算出的新 id。"""
+    """引擎侧的工作区表；add 模拟按根目录算出的新 id。
+    """
 
     def __init__(self, known=()):
         self.known = set(known)
@@ -76,7 +77,8 @@ class FakeApp:
         self.scans.append((wid, strict))
 
 class BlockingApp(FakeApp):
-    """扫描停住，好观察重扫线程的在跑标记。"""
+    """扫描停住，好观察重扫线程的在跑标记。
+    """
 
     def __init__(self):
         FakeApp.__init__(self)

@@ -330,7 +330,6 @@ function rowProps({ item }) {
   font-variant-numeric: tabular-nums;
   vertical-align: middle;
   white-space: nowrap;
-  /* Vuetify 吸底选择器少一层 wrapper。 */
   background: rgb(var(--v-theme-surface));
   box-shadow: inset 0 1px 0 rgba(var(--v-border-color), var(--v-border-opacity));
 }

@@ -5,7 +5,8 @@
 # @FilePath: \idex\src\idex\engines\node\engine.py
 # @Description: Node 引擎的服务层：状态解析、Node 版本发现与执行端客户端。
 
-"""状态文件由 ``engine.sh`` 写、这里只读；列号必须与 ``idex/src/idex/engines/node/engine.sh`` 一致。"""
+"""状态文件由 ``engine.sh`` 写、这里只读；列号必须与 ``idex/src/idex/engines/node/engine.sh`` 一致。
+"""
 
 import os
 import re
@@ -66,7 +67,8 @@ def parse_rows(text):
 
 
 def build_artifact(run):
-    """打包成功且产出 dist 目录时返回该目录，供页面显示下载入口。"""
+    """打包成功且产出 dist 目录时返回该目录，供页面显示下载入口。
+    """
     if not isinstance(run, dict):
         return None
     if run.get("type") != "build":
@@ -78,7 +80,8 @@ def build_artifact(run):
 
 
 def one_line(value):
-    """命令与名称都压成一行：引擎按行收请求，换行会把协议打断。"""
+    """命令与名称都压成一行：引擎按行收请求，换行会把协议打断。
+    """
     return " ".join(str(value or "").split())
 
 
@@ -94,19 +97,22 @@ NODE_ROOTS = (
 
 
 def is_node_home(path):
-    """Node 的目录至少要有 bin/node；npm 有的版本放在上一层，这里不强求。"""
+    """Node 的目录至少要有 bin/node；npm 有的版本放在上一层，这里不强求。
+    """
     home = Path(path)
     return (home / "bin" / "node").is_file()
 
 
 def _version_key(name):
-    """按版本号排：v20.11.1 比 v9.11.2 新。"""
+    """按版本号排：v20.11.1 比 v9.11.2 新。
+    """
     nums = re.findall(r"\d+", name)
     return tuple(int(x) for x in nums[:3])
 
 
 def discover_nodes(roots=None):
-    """扫已装的 Node，符号链接跳过（current 之类的别名只是重复）；fnm 装在 <版本>/installation，nvm、volta、n 直接放 <版本> 下。"""
+    """扫已装的 Node，符号链接跳过（current 之类的别名只是重复）；fnm 装在 <版本>/installation，nvm、volta、n 直接放 <版本> 下。
+    """
     out = []
     for entry, real in iter_home_dirs(
         roots if roots is not None else NODE_ROOTS, is_node_home, nested="installation"
@@ -119,7 +125,8 @@ def discover_nodes(roots=None):
 
 
 def current_node_version():
-    """页面上「跟随当前环境」时显示的那个版本。"""
+    """页面上「跟随当前环境」时显示的那个版本。
+    """
     try:
         done = subprocess.run(
             ["node", "--version"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=2
@@ -130,29 +137,34 @@ def current_node_version():
 
 
 def effective_node(node):
-    """存着的目录还在才用它；不在了回退到当前环境。"""
+    """存着的目录还在才用它；不在了回退到当前环境。
+    """
     return effective_home(node, is_node_home)
 
 
 def build_env(node, base=None):
-    """node 非空时把它的 bin 放到 PATH 最前；空则原样继承。"""
+    """node 非空时把它的 bin 放到 PATH 最前；空则原样继承。
+    """
     return prepend_bin(node, base)
 
 
 class NodeStore(HomeStore):
-    """工作区到 Node 安装目录的映射，存在状态文件旁边，只有引擎进程写它。"""
+    """工作区到 Node 安装目录的映射，存在状态文件旁边，只有引擎进程写它。
+    """
 
     def __init__(self, path):
         HomeStore.__init__(self, path, "Node")
 
 
 def attach_nodes(snapshot, store):
-    """把每个工作区选中的 Node 与失效标记拼进状态回话。"""
+    """把每个工作区选中的 Node 与失效标记拼进状态回话。
+    """
     return attach_home(snapshot, store, "node", is_node_home)
 
 
 class CustomStore(LineStore):
-    """自定义命令的登记表，每行：工作区|类型|脚本目录|名称|完整命令。这里只用来标记哪些服务是自定义的。"""
+    """自定义命令的登记表，每行：工作区|类型|脚本目录|名称|完整命令。这里只用来标记哪些服务是自定义的。
+    """
 
     def __init__(self, path):
         LineStore.__init__(self, path, allow_empty=True)
@@ -178,7 +190,8 @@ class CustomStore(LineStore):
 
 
 def state_payload(state, nodes, aliases, custom, groups):
-    """页面要的整份状态：工作区、脚本、服务、运行记录，加上别名、Node 选择与分组。"""
+    """页面要的整份状态：工作区、脚本、服务、运行记录，加上别名、Node 选择与分组。
+    """
     return attach_layout(attach_alias_rel(attach_nodes(state.snapshot(custom), nodes), aliases), groups)
 
 
@@ -186,7 +199,8 @@ def state_payload(state, nodes, aliases, custom, groups):
 
 
 class State(StateRows):
-    """状态文件只读：写全在 bash 那边、整体替换；轮询很密，先比 mtime，没变就不重新解析。"""
+    """状态文件只读：写全在 bash 那边、整体替换；轮询很密，先比 mtime，没变就不重新解析。
+    """
 
     def parse_rows(self, text):
         return parse_rows(text)
@@ -245,7 +259,8 @@ class State(StateRows):
 
 
 class Engine(ToolEngine):
-    """Node 的执行端：``engine.sh --engine`` 守着请求流，断了再拉起来；扫描工程要几秒，不复用就每次重载。"""
+    """Node 的执行端：``engine.sh --engine`` 守着请求流，断了再拉起来；扫描工程要几秒，不复用就每次重载。
+    """
 
     label = "Node"
 
@@ -302,7 +317,8 @@ class Engine(ToolEngine):
 
 
 class NodeService:
-    """Node 引擎在 idex 里的服务层：状态、执行端、会话与状态推送；HTTP 路由只做参数、映射与权限。"""
+    """Node 引擎在 idex 里的服务层：状态、执行端、会话与状态推送；HTTP 路由只做参数、映射与权限。
+    """
 
     def __init__(self, nodex, home, custom=None):
         self.home = Path(home)
@@ -340,7 +356,8 @@ class NodeService:
         self.metrics_stream.start()
 
     def close(self):
-        """收掉常驻执行端与状态、指标推送线程；已经起的服务进程不归这里管。"""
+        """收掉常驻执行端与状态、指标推送线程；已经起的服务进程不归这里管。
+        """
         try:
             with self.engine.lock:
                 proc = self.engine.proc
@@ -365,7 +382,8 @@ class NodeService:
     # 状态与动作
 
     def runs_summary(self):
-        """顶栏运行清单：每个服务最新一条，只给页面要的几列，不拼整份状态。"""
+        """顶栏运行清单：每个服务最新一条，只给页面要的几列，不拼整份状态。
+        """
         rows = []
         for svc, run in latest_runs(self.state.rows()).items():
             info = run_info(run)
@@ -404,7 +422,8 @@ class NodeService:
         self.engine.stop(str(run or ""))
 
     def restart(self, run):
-        """停掉再按原参数起一份：stop 会等进程组退干净，随后 start 才能占回端口。"""
+        """停掉再按原参数起一份：stop 会等进程组退干净，随后 start 才能占回端口。
+        """
         runid = str(run or "").strip()
         row = self.state.find(RUN_KIND, runid)
         if row is None or row[RUN_STATUS] not in LIVE:
@@ -460,7 +479,8 @@ class NodeService:
 
 
 def ws_root(state, ws):
-    """工作区的根目录，取出来时解析掉符号链接，后面的包含判断都按真实路径比。"""
+    """工作区的根目录，取出来时解析掉符号链接，后面的包含判断都按真实路径比。
+    """
     row = state.find(WS_KIND, str(ws or "").strip())
     if row is None:
         raise ApiError(404, "没有这个工作区：%s" % ws)

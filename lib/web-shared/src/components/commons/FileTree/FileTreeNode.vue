@@ -220,7 +220,6 @@ function onContext(event) {
 .row.clickable {
   cursor: pointer;
 }
-/* .selected 表示当前打开的文件。 */
 .row.picked {
   outline: 1px dashed rgb(var(--v-theme-primary));
   outline-offset: -1px;

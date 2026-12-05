@@ -57,7 +57,8 @@ def git_out(*args, cwd):
 
 
 def make_conflict(repo):
-    """a.txt 在 main 与 side 各改一行，合并留下 UU 冲突；仓库里还没有 a.txt 时先建一个。"""
+    """a.txt 在 main 与 side 各改一行，合并留下 UU 冲突；仓库里还没有 a.txt 时先建一个。
+    """
     if not (repo / "a.txt").exists():
         (repo / "a.txt").write_text("base\n", "utf-8")
     run(["git", "add", "a.txt"], cwd=repo)
@@ -72,7 +73,8 @@ def make_conflict(repo):
 
 
 class GitWorkspace(unittest.TestCase):
-    """两次提交的仓库：sub/a.txt 改动过、old.txt 重命名成 new.txt、还有一个未跟踪文件。"""
+    """两次提交的仓库：sub/a.txt 改动过、old.txt 重命名成 new.txt、还有一个未跟踪文件。
+    """
 
     @classmethod
     def setUpClass(cls):
@@ -569,7 +571,8 @@ class GitWorkspace(unittest.TestCase):
 
 
 class GitSubdirHistory(unittest.TestCase):
-    """工作区是仓库子目录时，路径过滤会省掉目录外提交，日志里的父提交要被 git 改写。"""
+    """工作区是仓库子目录时，路径过滤会省掉目录外提交，日志里的父提交要被 git 改写。
+    """
 
     @classmethod
     def setUpClass(cls):
@@ -621,7 +624,8 @@ class GitSubdirHistory(unittest.TestCase):
 
 
 class GitOriginal(unittest.TestCase):
-    """差异编辑器要的原始版本：工作区对索引，已暂存对 HEAD，未跟踪为空。"""
+    """差异编辑器要的原始版本：工作区对索引，已暂存对 HEAD，未跟踪为空。
+    """
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory(prefix="idex-git-original-")
@@ -670,7 +674,8 @@ class GitOriginal(unittest.TestCase):
 
 
 class GitRemoteLog(unittest.TestCase):
-    """有远端时取日志先同步：别人刚推的提交要列出来，并标成远程。"""
+    """有远端时取日志先同步：别人刚推的提交要列出来，并标成远程。
+    """
 
     def test_log_syncs_remote_and_marks_entry(self):
         with tempfile.TemporaryDirectory(prefix="idex-git-remote-") as tmp:
@@ -716,7 +721,8 @@ class GitRemoteLog(unittest.TestCase):
 
 
 class GitOperations(unittest.TestCase):
-    """克隆出来的仓库：拉取、推送、提交详情与同步信息。"""
+    """克隆出来的仓库：拉取、推送、提交详情与同步信息。
+    """
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory(prefix="idex-git-op-")
@@ -816,7 +822,8 @@ class GitOperations(unittest.TestCase):
         )
 
     def checkout(self, **body):
-        """按页面发来的参数生成切换命令并执行，返回 git_op 的结果。"""
+        """按页面发来的参数生成切换命令并执行，返回 git_op 的结果。
+        """
         plan = gitmod.operation_plan(
             {"id": "x", "root": str(self.work), "vcs": "git"},
             {"action": "checkout", **body},
@@ -948,7 +955,8 @@ class GitOperations(unittest.TestCase):
         self.assertIn("a.txt", shown)
 
     def test_commit_includes_all_staged_paths(self):
-        """索引里有什么就提交什么，不再按勾选过滤。"""
+        """索引里有什么就提交什么，不再按勾选过滤。
+        """
         (self.work / "a.txt").write_text("a\nchanged\n", "utf-8")
         (self.work / "b.txt").write_text("b\n", "utf-8")
         run(["git", "add", "-A"], cwd=self.work)
@@ -980,7 +988,8 @@ class GitOperations(unittest.TestCase):
 
 
 class GitIndexOps(unittest.TestCase):
-    """暂存、取消暂存走网页接口；每个用例单独建仓库，互不影响。"""
+    """暂存、取消暂存走网页接口；每个用例单独建仓库，互不影响。
+    """
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory(prefix="idex-index-")
@@ -1175,7 +1184,8 @@ class GitDiffScope(unittest.TestCase):
 
 
 class GitDiffConflict(unittest.TestCase):
-    """单独建仓库造冲突，免得把 GitDiffScope 的仓库留在合并中。"""
+    """单独建仓库造冲突，免得把 GitDiffScope 的仓库留在合并中。
+    """
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory(prefix="idex-conflict-")
@@ -1200,7 +1210,8 @@ class GitDiffConflict(unittest.TestCase):
 
 
 class SearchSettings(unittest.TestCase):
-    """搜索跳过的目录与全局设置的保存。"""
+    """搜索跳过的目录与全局设置的保存。
+    """
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory(prefix="idex-search-")
@@ -1402,7 +1413,8 @@ class SearchSettings(unittest.TestCase):
 
 
 class SearchSettingsApi(unittest.TestCase):
-    """设置接口与搜索按设置跳过目录。"""
+    """设置接口与搜索按设置跳过目录。
+    """
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory(prefix="idex-settings-")

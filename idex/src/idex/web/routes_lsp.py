@@ -13,7 +13,8 @@ from server_common import MAX_FILE, inside, safe_rel, workspace_lock
 
 
 def _lsp_call(fn, *args):
-    """语言服务器不可用回 400，请求失败回 504；所有接口共用这套映射。"""
+    """语言服务器不可用回 400，请求失败回 504；所有接口共用这套映射。
+    """
     try:
         return fn(*args)
     except LspUnavailable as exc:
@@ -23,7 +24,8 @@ def _lsp_call(fn, *args):
 
 
 class LspRoutes:
-    """路由表里 lsp/* 那几条的实现，靠 MRO 混进 Handler。"""
+    """路由表里 lsp/* 那几条的实现，靠 MRO 混进 Handler。
+    """
 
     def _lsp_status(self):
         # 不拉进程，只报各语言服务器装没装；同样只认本机，免得把本机有什么暴露出去。

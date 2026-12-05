@@ -126,7 +126,8 @@ def _cached(root):
 
 
 def scan_symbols(handler, method, query, body):
-    """按名字或路径过滤；查询词为空时给前几条。"""
+    """按名字或路径过滤；查询词为空时给前几条。
+    """
     ws_id = (query.get("ws") or [""])[0]
     ws = handler.store.find(ws_id) if ws_id else None
     if ws is None:

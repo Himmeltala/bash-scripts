@@ -1,4 +1,5 @@
-"""命令行入口：参数解析、数据汇总与输出。"""
+"""命令行入口：参数解析、数据汇总与输出。
+"""
 
 from __future__ import annotations
 
@@ -42,7 +43,8 @@ _ESCAPE = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 
 
 class UsageError(Exception):
-    """参数写错时抛出，打印消息后以 2 退出。"""
+    """参数写错时抛出，打印消息后以 2 退出。
+    """
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -92,7 +94,8 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def _fold_watch(argv: list[str]) -> list[str]:
-    """"--watch 3" 收成 "--watch=3"，"--watch" 后面不是秒数就原样留着。"""
+    """"--watch 3" 收成 "--watch=3"，"--watch" 后面不是秒数就原样留着。
+    """
     out: list[str] = []
     index = 0
     while index < len(argv):
@@ -113,7 +116,8 @@ def _fold_watch(argv: list[str]) -> list[str]:
 
 
 def _top_values(argv: list[str]) -> dict[str, object]:
-    """只按主命令那张选项表解析前缀，取子命令前面的 -s、--days、--watch 等。"""
+    """只按主命令那张选项表解析前缀，取子命令前面的 -s、--days、--watch 等。
+    """
     parser = argparse.ArgumentParser(add_help=False)
     _add_common(parser, suppress=False)
     _add_watch(parser)
@@ -125,7 +129,8 @@ def _top_values(argv: list[str]) -> dict[str, object]:
 
 
 def _add_common(parser: argparse.ArgumentParser, suppress: bool) -> None:
-    """主命令与子命令共用同一组选项；子命令用 SUPPRESS 避免覆盖主命令的取值。"""
+    """主命令与子命令共用同一组选项；子命令用 SUPPRESS 避免覆盖主命令的取值。
+    """
     defaults = {"default": argparse.SUPPRESS} if suppress else {}
     parser.add_argument(
         "-s",
@@ -250,7 +255,8 @@ def _web_command(args: argparse.Namespace, config: Config) -> int:
 
 
 def _range_records(config: Config, since: date | None, until: date | None, sources=None):
-    """本次范围的记录，账本优先；现扫只负责入库，出表统一用这一份。"""
+    """本次范围的记录，账本优先；现扫只负责入库，出表统一用这一份。
+    """
     sources = _pick_sources(sources)
     records, batches, snapshots = _scan(config, sources)
     use_store = _remember(config, batches, snapshots)
@@ -274,7 +280,8 @@ def _collect(
     since: date | None,
     until: date | None,
 ) -> dict:
-    """一次出表要的全部数据：本次范围的记录、聚合行与合计、未计价模型；--json 与网页共用。"""
+    """一次出表要的全部数据：本次范围的记录、聚合行与合计、未计价模型；--json 与网页共用。
+    """
     records = _range_records(config, since, until, getattr(args, "source", None))
 
     book = config.book
@@ -324,7 +331,8 @@ def session_detail(
     since: date | None,
     until: date | None,
 ) -> dict:
-    """一个会话里的每条请求：时间、模型、token 与费用，用来钻取贵在哪一轮。"""
+    """一个会话里的每条请求：时间、模型、token 与费用，用来钻取贵在哪一轮。
+    """
     book = config.book
     records = _range_records(config, since, until, [source])
     picked = [record for record in records if record.session == session]
@@ -372,7 +380,8 @@ def _report_command(
     until: date | None,
     out: object | None = None,
 ) -> int:
-    """出一张表。out 给定时写进它，用于 --watch 和网页界面取表格文本，否则直接打印。"""
+    """出一张表。out 给定时写进它，用于 --watch 和网页界面取表格文本，否则直接打印。
+    """
     try:
         data = _collect(command, args, config, since, until)
     except UsageError as exc:
@@ -403,7 +412,8 @@ def _report_command(
 
 
 def _scan(config: Config, sources: list[str]):
-    """现扫三个来源并落盘快照缓存，返回 (记录, {来源: {会话: [记录]}}, {来源: 快照})。"""
+    """现扫三个来源并落盘快照缓存，返回 (记录, {来源: {会话: [记录]}}, {来源: 快照})。
+    """
     records: list[Record] = []
     batches: dict[str, dict[str, list[Record]]] = {}
     snapshots: dict[str, Snapshot] = {}
@@ -483,7 +493,8 @@ def _stored(
     since: date | None,
     until: date | None,
 ) -> list[Record] | None:
-    """账本里这个日期范围的记录，按这次有没有现扫到标注出处；读不了返回 None。"""
+    """账本里这个日期范围的记录，按这次有没有现扫到标注出处；读不了返回 None。
+    """
     tz = config.book.tz
     start = None
     if since:
@@ -511,7 +522,8 @@ def _rebuild(
     since: date | None,
     until: date | None,
 ) -> int:
-    """清空账本后按当前采集口径全量重扫，改了口径或时区之后用。"""
+    """清空账本后按当前采集口径全量重扫，改了口径或时区之后用。
+    """
     try:
         sources = _pick_sources(getattr(args, "source", None))
     except UsageError as exc:
@@ -553,7 +565,8 @@ def _db_command(args: argparse.Namespace, config: Config) -> int:
 
 
 def _db_import(config: Config, as_json: bool) -> int:
-    """采集并入库，给 SessionEnd 之类的外部钩子调用，不出报表。"""
+    """采集并入库，给 SessionEnd 之类的外部钩子调用，不出报表。
+    """
     records, batches, snapshots = _scan(config, list(SOURCE_ORDER))
     for snapshot in snapshots.values():
         snapshot.save()
@@ -614,7 +627,8 @@ def _db_status(config: Config, as_json: bool) -> int:
 
 
 def store_health(config: Config) -> dict:
-    """账本概况与数据健康：来源最近采集时间、没配价格的模型、库文件大小。"""
+    """账本概况与数据健康：来源最近采集时间、没配价格的模型、库文件大小。
+    """
     path = config.store.db
     if not config.store.enabled:
         return {"enabled": False, "path": str(path), "size": 0}
@@ -664,7 +678,8 @@ def _watch_seconds(args: argparse.Namespace) -> float:
 
 
 def _split_table(text: str) -> tuple[list[str], list[str], int]:
-    """把一张表拆成表头（含分隔行）、数据行、表下说明，数据行不含合计。"""
+    """把一张表拆成表头（含分隔行）、数据行、表下说明，数据行不含合计。
+    """
     lines = text.splitlines()
     sep = next((index for index, line in enumerate(lines[1:], 1) if line.startswith("---")), None)
     if sep is None:
@@ -680,7 +695,8 @@ def _split_table(text: str) -> tuple[list[str], list[str], int]:
 
 
 def _view(text: str, cols: int, rows: int, book: PriceBook) -> list[str]:
-    """按终端宽高裁表：先砍数据行，只留表头和最近的几行，放不下的宽度从中间丢掉。"""
+    """按终端宽高裁表：先砍数据行，只留表头和最近的几行，放不下的宽度从中间丢掉。
+    """
     head, body, tail_at = _split_table(text)
     rest = text.splitlines()[tail_at:]
     room = max(rows - len(head) - 1, 1)
@@ -702,7 +718,8 @@ def _view(text: str, cols: int, rows: int, book: PriceBook) -> list[str]:
 
 
 def _narrow(line: str, cols: int) -> str:
-    """从模型和 API 地址那一段中间丢字，两头的关键列保留，免得终端折行打乱重画。"""
+    """从模型和 API 地址那一段中间丢字，两头的关键列保留，免得终端折行打乱重画。
+    """
     width = _columns(line)
     if width <= cols:
         return line
@@ -724,7 +741,8 @@ def _narrow(line: str, cols: int) -> str:
 
 
 def _columns(line: str) -> int:
-    """去掉颜色控制再按显示宽度算，免得转义序列被当成字算宽。"""
+    """去掉颜色控制再按显示宽度算，免得转义序列被当成字算宽。
+    """
     return report.display_width(_ESCAPE.sub("", line))
 
 
@@ -736,7 +754,8 @@ def _watch(
     until: date | None,
     seconds: float,
 ) -> int:
-    """原地刷新：表格画在终端上，隔一段时间重画一次，不再每次往下面追一份。"""
+    """原地刷新：表格画在终端上，隔一段时间重画一次，不再每次往下面追一份。
+    """
     if not sys.stdout.isatty():
         frames = os.environ.get("LLMX_WATCH_FRAMES", "").strip()
         return _watch_frames(command, args, config, since, until, seconds, frames)
@@ -774,7 +793,8 @@ def _watch_loop(
     seconds: float,
     keyboard: bool,
 ) -> int:
-    """刷新主循环：到点重扫重画，中间那点空闲用来等按键；按 q 或 Ctrl+C 返回 0。"""
+    """刷新主循环：到点重扫重画，中间那点空闲用来等按键；按 q 或 Ctrl+C 返回 0。
+    """
     drawn: list[str] = []
     next_at = time.monotonic()
     while True:
@@ -800,7 +820,8 @@ def _watch_loop(
 
 
 def _pause(seconds: float) -> bool:
-    """等一会儿，期间按到 q 或 Ctrl+C 就返回 True。"""
+    """等一会儿，期间按到 q 或 Ctrl+C 就返回 True。
+    """
     if not sys.stdin.readable():
         if seconds > 0:
             time.sleep(seconds)
@@ -824,7 +845,8 @@ def _watch_frames(
     seconds: float,
     frames: str,
 ) -> int:
-    """没有终端时为了能测，按 LLMX_WATCH_FRAMES 连出几帧就退出。输出的是整帧文本，不是增量。"""
+    """没有终端时为了能测，按 LLMX_WATCH_FRAMES 连出几帧就退出。输出的是整帧文本，不是增量。
+    """
     try:
         count = int(frames)
     except ValueError:
@@ -847,7 +869,8 @@ def _frame(
     until: date | None,
     seconds: float,
 ) -> str:
-    """一次刷新：重新现扫、导入账本、出表，并带上这次刷新的时间。"""
+    """一次刷新：重新现扫、导入账本、出表，并带上这次刷新的时间。
+    """
     buffer = io.StringIO()
     _report_command(command, args, config, since, until, buffer)
     stamp = datetime.now(config.book.tz).strftime("%Y-%m-%d %H:%M:%S")
@@ -904,7 +927,8 @@ def _day(text: str | None) -> date | None:
 
 
 def _narrow_records(records, models=None, projects=None, names=None):
-    """按模型与项目收窄；模型用 names（原始名到显示名）匹配，和页面下拉的选项一致。"""
+    """按模型与项目收窄；模型用 names（原始名到显示名）匹配，和页面下拉的选项一致。
+    """
     model_set = set(models or ())
     project_set = set(projects or ())
     return [
@@ -925,7 +949,8 @@ def _in_range(at: datetime, book: PriceBook, since: date | None, until: date | N
 
 
 def _unpriced_models(records, book: PriceBook) -> list[str]:
-    """表里查不到价格的模型名，按字母序去重，用来在表下说明 -- 的含义。"""
+    """表里查不到价格的模型名，按字母序去重，用来在表下说明 -- 的含义。
+    """
     return sorted(
         {
             book.resolve(record.model) or "未知"
@@ -936,7 +961,8 @@ def _unpriced_models(records, book: PriceBook) -> list[str]:
 
 
 def _price_data(book: PriceBook) -> dict:
-    """价格表的 JSON 形态，--json 与网页界面共用。"""
+    """价格表的 JSON 形态，--json 与网页界面共用。
+    """
     models = {}
     for name, price in sorted(book.models.items()):
         if price.free:

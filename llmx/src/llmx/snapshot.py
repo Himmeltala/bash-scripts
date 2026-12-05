@@ -31,7 +31,8 @@ _INSTANCES_LOCK = threading.Lock()
 
 
 def snapshot_for(source: str, path: Path | None) -> "Snapshot":
-    """按文件修改时间复用快照对象；文件变了才重新读。"""
+    """按文件修改时间复用快照对象；文件变了才重新读。
+    """
     if path is None:
         return Snapshot(source, None)
     try:
@@ -55,7 +56,8 @@ def snapshot_for(source: str, path: Path | None) -> "Snapshot":
 
 
 class Snapshot:
-    """一个来源的现扫结果快照：{"size", "mtime", "files"?, "records"}；还原时按记录里的会话 id，不拿缓存键充当会话。"""
+    """一个来源的现扫结果快照：{"size", "mtime", "files"?, "records"}；还原时按记录里的会话 id，不拿缓存键充当会话。
+    """
 
     def __init__(self, source: str, path: Path | None) -> None:
         self.source = source
@@ -81,7 +83,8 @@ class Snapshot:
             }
 
     def signature(self, path: Path) -> dict:
-        """文件的大小与修改时间，任一变了就作废。"""
+        """文件的大小与修改时间，任一变了就作废。
+        """
         try:
             stat = path.stat()
         except OSError:
@@ -94,7 +97,8 @@ class Snapshot:
         signature: dict,
         file_names: list[str] | None = None,
     ) -> list[Record] | None:
-        """缓存条目对应的文件没变时返回上次解析的结果，否则返回 None 让调用方重扫。"""
+        """缓存条目对应的文件没变时返回上次解析的结果，否则返回 None 让调用方重扫。
+        """
         if not signature:
             return None
         entry = self.data.get(session)
@@ -109,7 +113,8 @@ class Snapshot:
         return self.records(session)
 
     def records(self, session: str) -> list[Record] | None:
-        """不校验文件标识，直接取该条目上次解析的结果。"""
+        """不校验文件标识，直接取该条目上次解析的结果。
+        """
         entry = self.data.get(session)
         if entry is None:
             return None
@@ -138,7 +143,8 @@ class Snapshot:
             self.changed.add(session)
 
     def prune(self, alive: set[str]) -> None:
-        """文件或会话已经不在了，把对应的缓存条目摘掉。"""
+        """文件或会话已经不在了，把对应的缓存条目摘掉。
+        """
         for name in [name for name in self.data if name not in alive]:
             del self.data[name]
             self.dirty = True
@@ -154,7 +160,8 @@ class Snapshot:
 
 
 def dsh_generations(root: Path) -> dict[str, tuple[Path, list[str]]]:
-    """每个会话取最高版本那一代日志，返回 {会话: (要解析的文件, 这一代全部文件名)}；上一代可能还在，只读最高代不重复计数。"""
+    """每个会话取最高版本那一代日志，返回 {会话: (要解析的文件, 这一代全部文件名)}；上一代可能还在，只读最高代不重复计数。
+    """
     groups: dict[str, dict[int, list[Path]]] = {}
     for path in root.rglob("session*.jsonl*"):
         match = _DSH_FILE.match(path.name)
@@ -174,7 +181,8 @@ def dsh_generations(root: Path) -> dict[str, tuple[Path, list[str]]]:
 
 
 def _encode(record: Record) -> list:
-    """缓存里的一行，会话 id 放第一位。"""
+    """缓存里的一行，会话 id 放第一位。
+    """
     usage = record.usage
     return [
         record.session,
@@ -192,7 +200,8 @@ def _encode(record: Record) -> list:
 
 
 def _record(source: str, item: list) -> Record:
-    """把缓存里的一行还原成记录。"""
+    """把缓存里的一行还原成记录。
+    """
     return Record(
         source=str(source),
         session=str(item[0]),

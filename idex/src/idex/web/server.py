@@ -6,7 +6,8 @@
 # @FilePath: \idex\src\idex\web\server.py
 # @Description: idex 网页模式的转发进程：静态页面加 SVN / Git 查询与操作接口，只用标准库。
 
-"""页面所需由这里现跑 svn / git 取：变更、单文件差异、提交日志与详情、目录文件浏览；写操作只接受本机，放开需 --allow-write，变化与输出走 SSE。"""
+"""页面所需由这里现跑 svn / git 取：变更、单文件差异、提交日志与详情、目录文件浏览；写操作只接受本机，放开需 --allow-write，变化与输出走 SSE。
+"""
 
 import argparse
 import os
@@ -413,7 +414,8 @@ class Handler(NodeRoutes, JvmRoutes, JobRoutes, WorkspacesRoutes, StreamRoutes, 
 
 
     def _engine(self, name):
-        """取已经起来的引擎；没起来时接口明确回 503，而不是属性错误。"""
+        """取已经起来的引擎；没起来时接口明确回 503，而不是属性错误。
+        """
         service = self.node_service if name == "node" else self.jvm_app
         if service is None:
             label = "Node" if name == "node" else "JVM"
@@ -584,13 +586,15 @@ class Handler(NodeRoutes, JvmRoutes, JobRoutes, WorkspacesRoutes, StreamRoutes, 
 
 
 def _engine_home(name):
-    """引擎的状态目录：${XDG_CACHE_HOME:-~/.cache}/<工具>/web，与引擎脚本的算法一致。"""
+    """引擎的状态目录：${XDG_CACHE_HOME:-~/.cache}/<工具>/web，与引擎脚本的算法一致。
+    """
     base = os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache")
     return Path(base) / name / "web"
 
 
 def _start_engine(label, factory):
-    """起一份引擎；初始化或起后台失败都只留 None，另一个引擎照常工作。"""
+    """起一份引擎；初始化或起后台失败都只留 None，另一个引擎照常工作。
+    """
     engine = None
     try:
         engine = factory()
@@ -607,7 +611,8 @@ def _start_engine(label, factory):
 
 
 def _install_crash_hooks():
-    """主线程与后台线程没接住的异常也写进页面日志，别只留在终端的 stderr 里。"""
+    """主线程与后台线程没接住的异常也写进页面日志，别只留在终端的 stderr 里。
+    """
     previous_main = sys.excepthook
 
     def main_hook(kind, value, tb):
@@ -662,7 +667,8 @@ def _make_handler(args, static):
 
 
 def _cleanup():
-    """退出时收掉两个引擎的后台线程，再停语言服务器；一个出错不挡别的。"""
+    """退出时收掉两个引擎的后台线程，再停语言服务器；一个出错不挡别的。
+    """
     for label, engine in (("Node", Handler.node_service), ("JVM", Handler.jvm_app)):
         if engine is None:
             continue

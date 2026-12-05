@@ -27,7 +27,8 @@ from vcs_query import (
 
 
 def changes_payload(ws):
-    """工作副本的变更清单：Git 附带索引与工作区分组，SVN 按原样给。"""
+    """工作副本的变更清单：Git 附带索引与工作区分组，SVN 按原样给。
+    """
     if ws.get("vcs") == "git":
         # 分组直接用这次 git status 的结果，不再跑第二遍。
         data = git_changes(ws["root"])
@@ -42,7 +43,8 @@ def changes_payload(ws):
 
 
 def changes_report(ws):
-    """工作副本的指纹、变更数、当前版本与变动路径；指纹变了才提醒页面，版本变了说明外面提交或更新过，日志与同步页要重读。"""
+    """工作副本的指纹、变更数、当前版本与变动路径；指纹变了才提醒页面，版本变了说明外面提交或更新过，日志与同步页要重读。
+    """
     # 普通目录没有版本控制可查：按目录项的名字、大小与修改时间做指纹，浏览页照样能收到变化。
     if ws.get("vcs") == "none":
         signature, count = dir_signature(ws["root"])
@@ -74,7 +76,8 @@ def changes_report(ws):
 
 
 def changes_signature(ws):
-    """指纹、变更数与版本；事件推送只用前三项时走这里。"""
+    """指纹、变更数与版本；事件推送只用前三项时走这里。
+    """
     signature, count, revision, _ = changes_report(ws)
     return signature, count, revision
 
@@ -89,7 +92,8 @@ DIR_SCAN_MAX = 20000
 
 
 def dir_signature(root):
-    """普通目录当前状态的指纹，返回值与 changes_signature 的计数配套。"""
+    """普通目录当前状态的指纹，返回值与 changes_signature 的计数配套。
+    """
     sig = hashlib.sha1()
     count = 0
     for dirpath, dirnames, filenames in os.walk(root):
@@ -117,7 +121,8 @@ def dir_signature(root):
 
 
 def detect_vcs(root):
-    """认工作副本：先按 SVN 看，不是再看 Git；都不是就当普通目录收下，只给浏览目录。"""
+    """认工作副本：先按 SVN 看，不是再看 Git；都不是就当普通目录收下，只给浏览目录。
+    """
     if shutil.which("svn"):
         try:
             return "svn", svn_info(root)
@@ -132,7 +137,8 @@ def detect_vcs(root):
 
 
 def workspace_paths(ws):
-    """查文件内容用的根：Git 的路径相对仓库根，SVN 相对登记目录。"""
+    """查文件内容用的根：Git 的路径相对仓库根，SVN 相对登记目录。
+    """
     if ws.get("vcs") == "git":
         return git_info(ws["root"])["top"]
     return ws["root"]

@@ -15,7 +15,8 @@ from web import ApiError, log
 
 
 class Row:
-    """状态行按列名取值。列数不对的行由调用方的 State 丢掉，这里只管取。"""
+    """状态行按列名取值。列数不对的行由调用方的 State 丢掉，这里只管取。
+    """
 
     __slots__ = ("kind", "f")
 
@@ -30,7 +31,8 @@ class Row:
 
 
 def attach_alias_rel(snapshot, store):
-    """把别名与相对家目录的路径拼进工作区列表。"""
+    """把别名与相对家目录的路径拼进工作区列表。
+    """
     aliases = store.all() if store is not None else {}
     home = os.path.expanduser("~")
     for ws in snapshot.get("workspaces", []):
@@ -44,7 +46,8 @@ def attach_alias_rel(snapshot, store):
 
 
 class HomeStore(LineStore):
-    """工作区到某个工具链目录的映射，存在状态文件旁边；空值表示删掉这一行。"""
+    """工作区到某个工具链目录的映射，存在状态文件旁边；空值表示删掉这一行。
+    """
 
     def __init__(self, path, label="工具链"):
         self.label = label
@@ -64,7 +67,8 @@ class HomeStore(LineStore):
 
 
 def attach_home(snapshot, store, field, is_home):
-    """把每个工作区选中的目录与失效标记拼进状态回话。"""
+    """把每个工作区选中的目录与失效标记拼进状态回话。
+    """
     for ws in snapshot.get("workspaces", []):
         value = store.get(ws["id"])
         ws[field] = value
@@ -73,7 +77,8 @@ def attach_home(snapshot, store, field, is_home):
 
 
 class AliasStore(LineStore):
-    """工作区别名，存在状态文件旁边；状态文件本身仍由 bash 写，这里不碰它。"""
+    """工作区别名，存在状态文件旁边；状态文件本身仍由 bash 写，这里不碰它。
+    """
 
     def __init__(self, path):
         LineStore.__init__(self, path, allow_empty=False, on_error=self._write_failed)
@@ -96,7 +101,8 @@ LAYOUT_ID_MAX = 64
 
 
 def clean_node(item):
-    """一条节点：分组要有名字，工作区只认 id；不合格的丢掉。"""
+    """一条节点：分组要有名字，工作区只认 id；不合格的丢掉。
+    """
     if not isinstance(item, dict):
         return None
     kind = item.get("kind")
@@ -118,7 +124,8 @@ def clean_node(item):
 
 
 class LayoutStore:
-    """左侧工作区的分组结构，存在状态文件旁边；整份读写，同一父级下的先后按数组位置。"""
+    """左侧工作区的分组结构，存在状态文件旁边；整份读写，同一父级下的先后按数组位置。
+    """
 
     def __init__(self, path):
         self.path = Path(path)
@@ -153,7 +160,8 @@ class LayoutStore:
         return out
 
     def drop(self, kind, ident):
-        """去掉某个节点；工作区移出时，指向它的那条分组记录也一并清掉。"""
+        """去掉某个节点；工作区移出时，指向它的那条分组记录也一并清掉。
+        """
         nodes = self.nodes()
         kept = [node for node in nodes if not (node["kind"] == kind and node["id"] == ident)]
         if len(kept) == len(nodes):
@@ -162,7 +170,8 @@ class LayoutStore:
 
 
 def attach_layout(snapshot, store):
-    """把左侧分组结构拼进状态回话。"""
+    """把左侧分组结构拼进状态回话。
+    """
     if store is not None:
         snapshot["groups"] = store.nodes()
     return snapshot

@@ -960,7 +960,6 @@ defineExpose({ load })
   align-items: center;
   padding: 0 8px 2px;
 }
-/* v-btn 的 height:auto 会撑到 48px。 */
 .list-head :deep(.v-btn),
 .list-head :deep(.v-btn-toggle) {
   height: 24px !important;
@@ -1082,7 +1081,6 @@ defineExpose({ load })
   padding: 4px 10px;
   border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.08);
 }
-/* 与列表头图标切换同高。 */
 .rich-actions :deep(.v-btn-toggle) {
   height: 24px;
 }

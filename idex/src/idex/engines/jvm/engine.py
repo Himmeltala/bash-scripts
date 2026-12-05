@@ -5,7 +5,8 @@
 # @FilePath: \idex\src\idex\engines\jvm\engine.py
 # @Description: JVM 引擎的组装：工作区、目标、运行记录与状态。
 
-"""每个工作区带一个 kind（mvn / gradle），启动时按它选工具；目标由 mvnx / gradlex 扫描。"""
+"""每个工作区带一个 kind（mvn / gradle），启动时按它选工具；目标由 mvnx / gradlex 扫描。
+"""
 
 import os
 import shutil
@@ -55,13 +56,15 @@ JDK_CACHE_SECONDS = 60
 
 
 def is_jdk_home(path):
-    """JAVA_HOME 至少要有 bin/java 与 bin/javac，缺一个就跑不了 Maven 编译。"""
+    """JAVA_HOME 至少要有 bin/java 与 bin/javac，缺一个就跑不了 Maven 编译。
+    """
     home = Path(path)
     return (home / "bin" / "java").is_file() and (home / "bin" / "javac").is_file()
 
 
 def _release_info(home):
-    """读 JAVA_HOME/release，拿版本与厂商；不起 java 进程。"""
+    """读 JAVA_HOME/release，拿版本与厂商；不起 java 进程。
+    """
     info = {}
     try:
         with open(Path(home) / "release", "r", encoding="utf-8", errors="replace") as fh:
@@ -75,7 +78,8 @@ def _release_info(home):
 
 
 def discover_jdks(roots=None):
-    """扫已装的 JDK。符号链接跳过：current 之类的别名只是重复。"""
+    """扫已装的 JDK。符号链接跳过：current 之类的别名只是重复。
+    """
     out = []
     for _entry, real in iter_home_dirs(roots if roots is not None else JDK_ROOTS, is_jdk_home):
         info = _release_info(real)
@@ -89,12 +93,14 @@ def discover_jdks(roots=None):
 
 
 def build_env(jdk, base=None):
-    """jdk 非空时换掉 JAVA_HOME，并把它的 bin 放到 PATH 最前；空则原样继承。"""
+    """jdk 非空时换掉 JAVA_HOME，并把它的 bin 放到 PATH 最前；空则原样继承。
+    """
     return prepend_bin(jdk, base, extra={"JAVA_HOME": jdk})
 
 
 def public_run(run):
-    """运行记录去掉内部字段；页面只拿与 mvnx 一致的那一份。"""
+    """运行记录去掉内部字段；页面只拿与 mvnx 一致的那一份。
+    """
     if not run:
         return None
     out = dict((key, run.get(key, "")) for key in RUN_FIELDS)
@@ -142,7 +148,8 @@ class App:
         self.metrics_stream.start()
 
     def close(self):
-        """收掉运行记录与状态、指标推送线程；已经起的服务进程不归这里管。"""
+        """收掉运行记录与状态、指标推送线程；已经起的服务进程不归这里管。
+        """
         self.runs.close()
         for stream in (self.state_stream, self.metrics_stream):
             try:
@@ -183,7 +190,8 @@ class App:
     # 目标
 
     def scan_lock_for(self, ws_id):
-        """同一个工作区的扫描串行，不同的互不影响。"""
+        """同一个工作区的扫描串行，不同的互不影响。
+        """
         with self.scan_lock:
             lock = self.scan_locks.get(ws_id)
             if lock is None:
@@ -191,7 +199,8 @@ class App:
             return lock
 
     def scan(self, ws_id, strict=True):
-        """重新跑工具列目标；失败时留下旧目标并记下原因。"""
+        """重新跑工具列目标；失败时留下旧目标并记下原因。
+        """
         with self.scan_lock_for(ws_id):
             ws = self.store.find(ws_id)
             if ws is None:
@@ -287,7 +296,8 @@ class App:
         return data
 
     def runs_summary(self):
-        """顶栏运行清单：每个服务最新一条，字段与状态页签的 run 对齐。"""
+        """顶栏运行清单：每个服务最新一条，字段与状态页签的 run 对齐。
+        """
         rows = []
         for svc, run in self.runs.latest_map().items():
             rows.append(
@@ -415,7 +425,8 @@ class App:
         self.runs.stop(str(runid or ""))
 
     def artifact_path(self, runid):
-        """下载入口按运行号反查，只认该运行 target 目录里记下的那个文件。"""
+        """下载入口按运行号反查，只认该运行 target 目录里记下的那个文件。
+        """
         run = self.runs.find(str(runid or ""))
         artifact = (run or {}).get("artifact") or {}
         if not isinstance(artifact, dict) or not artifact.get("path"):
@@ -431,7 +442,8 @@ class App:
         return path if path.is_file() else None
 
     def restart_service(self, body):
-        """停掉再按原参数起一份：stop 会等进程组退干净，随后 start 才能占回端口。"""
+        """停掉再按原参数起一份：stop 会等进程组退干净，随后 start 才能占回端口。
+        """
         runid = str(body.get("run") or "")
         run = self.runs.find(runid)
         if run is None or run.get("status") not in LIVE:

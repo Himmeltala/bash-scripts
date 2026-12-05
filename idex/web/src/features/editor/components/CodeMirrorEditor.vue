@@ -763,7 +763,6 @@ defineExpose({ locate, resetScroll, setCollapsedRanges })
   background: #c62828;
 }
 
-/* 扩展装饰的默认样子；插件可用 ui.injectStyle 再细化。 */
 :deep(.cm-ext-gutter) {
   padding: 0 2px;
 }

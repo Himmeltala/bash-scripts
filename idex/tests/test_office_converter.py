@@ -42,7 +42,8 @@ class OfficeConverterTest(unittest.TestCase):
         self.recorder = Path(self.tmp.name) / "calls"
 
     def fake_soffice(self, body=''):
-        """假 soffice：按 --outdir 生成一个 PDF，并记下调用次数。"""
+        """假 soffice：按 --outdir 生成一个 PDF，并记下调用次数。
+        """
         script = Path(self.tmp.name) / "soffice"
         script.write_text(
             "#!/bin/sh\n"

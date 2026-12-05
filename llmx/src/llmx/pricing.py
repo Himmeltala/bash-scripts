@@ -20,7 +20,8 @@ DEFAULT_TZ = "Asia/Shanghai"
 
 @dataclass(frozen=True, slots=True)
 class Tier:
-    """一个计费档的单价，单位为元每百万 token。"""
+    """一个计费档的单价，单位为元每百万 token。
+    """
 
     hit: float
     miss: float
@@ -32,7 +33,8 @@ ZERO_TIER = Tier(0.0, 0.0, 0.0)
 
 @dataclass(frozen=True, slots=True)
 class ModelPrice:
-    """一个模型的空闲价与高峰价。"""
+    """一个模型的空闲价与高峰价。
+    """
 
     off: Tier
     peak: Tier
@@ -40,7 +42,8 @@ class ModelPrice:
 
 
 def flat_price(hit: float, miss: float, output: float) -> ModelPrice:
-    """不分峰谷的模型：高峰与空闲两档同价。"""
+    """不分峰谷的模型：高峰与空闲两档同价。
+    """
     tier = Tier(hit=hit, miss=miss, output=output)
     return ModelPrice(off=tier, peak=tier)
 
@@ -78,7 +81,8 @@ DEFAULT_WEEKDAYS = frozenset({0, 1, 2, 3, 4})
 
 @functools.lru_cache(maxsize=1024)
 def normalize_model(name: str) -> str:
-    """去掉方括号后缀与厂商前缀，统一成小写模型名；模型名就那几种，缓存起来。"""
+    """去掉方括号后缀与厂商前缀，统一成小写模型名；模型名就那几种，缓存起来。
+    """
     value = (name or "").strip().lower()
     value = re.sub(r"\[[^\]]*\]$", "", value)
     value = value.rsplit("/", 1)[-1]
@@ -107,7 +111,8 @@ class PriceBook:
         return hit
 
     def price_for(self, model: str) -> ModelPrice | None:
-        """查不到价格时返回 None，调用方据此把请求算作未计价。"""
+        """查不到价格时返回 None，调用方据此把请求算作未计价。
+        """
         memo = self._memo
         key = ("price", model)
         if key in memo:
@@ -157,7 +162,8 @@ class PriceBook:
         return hit
 
     def cost(self, model: str, usage: Usage, at: datetime) -> float | None:
-        """按请求发生时刻选档，算出人民币金额；未知模型返回 None。"""
+        """按请求发生时刻选档，算出人民币金额；未知模型返回 None。
+        """
         price = self.price_for(model)
         if price is None:
             return None
@@ -173,7 +179,8 @@ class PriceBook:
         return tokens / 1_000_000
 
     def cache_saved(self, model: str, usage: Usage, at: datetime) -> float | None:
-        """缓存读按命中价计，比全部按未命中价省下的钱；未知模型返回 None。"""
+        """缓存读按命中价计，比全部按未命中价省下的钱；未知模型返回 None。
+        """
         price = self.price_for(model)
         if price is None:
             return None
@@ -183,7 +190,8 @@ class PriceBook:
         return usage.cache_read * (tier.miss - tier.hit) / 1_000_000
 
     def parts(self, model: str, usage: Usage, at: datetime) -> dict[str, float] | None:
-        """按 token 类别拆开的费用；未知模型返回 None，免费模型四类都是 0。"""
+        """按 token 类别拆开的费用；未知模型返回 None，免费模型四类都是 0。
+        """
         price = self.price_for(model)
         if price is None:
             return None

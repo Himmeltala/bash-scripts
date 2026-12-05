@@ -1,4 +1,5 @@
-"""DSH 会话扫描、回收与 AGENTS.md 读写。"""
+"""DSH 会话扫描、回收与 AGENTS.md 读写。
+"""
 
 import json
 import os

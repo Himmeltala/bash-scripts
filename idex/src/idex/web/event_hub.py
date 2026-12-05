@@ -22,7 +22,8 @@ WATCH_INTERVAL = 3
 
 
 class EventHub:
-    """工作副本变化的订阅：一个工作副本一个检查线程，最后一个页面断开就退出。"""
+    """工作副本变化的订阅：一个工作副本一个检查线程，最后一个页面断开就退出。
+    """
 
     def __init__(self):
         self.lock = threading.Lock()

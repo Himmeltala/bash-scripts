@@ -14,7 +14,8 @@ SERVERS = {}
 
 
 def register_servers(mapping):
-    """扩展贡献的语言服务器：缺 command/title 的条目忽略，同 id 后注册的覆盖。"""
+    """扩展贡献的语言服务器：缺 command/title 的条目忽略，同 id 后注册的覆盖。
+    """
     for key, entry in (mapping or {}).items():
         if not isinstance(key, str) or not key:
             continue
@@ -35,7 +36,8 @@ _TS_CACHE = {"done": False, "path": ""}
 
 
 def typescript_lib():
-    """找全局 typescript 的 lib 目录：项目里没装依赖时，JS 与 Vue 服务器要靠它。"""
+    """找全局 typescript 的 lib 目录：项目里没装依赖时，JS 与 Vue 服务器要靠它。
+    """
     if _TS_CACHE["done"]:
         return _TS_CACHE["path"]
     _TS_CACHE["done"] = True
@@ -76,7 +78,8 @@ def which_node():
 
 
 def server_key(path):
-    """按扩展名找语言，找不到返回空串。"""
+    """按扩展名找语言，找不到返回空串。
+    """
     suffix = os.path.splitext(str(path or ""))[1].lower()
     for key, entry in SERVERS.items():
         if suffix in entry["suffixes"]:

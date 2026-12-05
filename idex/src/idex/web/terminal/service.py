@@ -30,7 +30,8 @@ IDLE_SECONDS = 30 * 60
 
 
 class TerminalSession:
-    """一条 shell 会话：读写同一个 PTY，输出带序号缓存。"""
+    """一条 shell 会话：读写同一个 PTY，输出带序号缓存。
+    """
 
     def __init__(self, ws_id, root, cols=100, rows=30):
         self.id = os.urandom(8).hex()
@@ -220,7 +221,8 @@ class TerminalSession:
 
 
 class TerminalManager:
-    """按工作区分组的多会话管理；空闲会话定时回收。"""
+    """按工作区分组的多会话管理；空闲会话定时回收。
+    """
 
     def __init__(self):
         self.lock = threading.Lock()

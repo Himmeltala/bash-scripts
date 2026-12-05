@@ -47,7 +47,8 @@ def _cache_put(cache, key, value):
 
 
 def git_prefix(root):
-    """工作区在仓库里的路径前缀；根就是仓库时为空串。"""
+    """工作区在仓库里的路径前缀；根就是仓库时为空串。
+    """
     cached = _cache_get(_prefix_cache, str(root))
     if cached is not None:
         return cached
@@ -63,14 +64,16 @@ def strip_prefix(path, prefix):
 
 
 def column_item(code):
-    """单列状态字母换成页面展示项；未跟踪在索引列记作 ?，这里单独认。"""
+    """单列状态字母换成页面展示项；未跟踪在索引列记作 ?，这里单独认。
+    """
     if code == "?":
         return "unversioned"
     return git_item(code + " ")
 
 
 def git_ahead_behind(root, upstream):
-    """本地分支与远端跟踪分支各比对方多几个提交，返回 (领先, 落后)。"""
+    """本地分支与远端跟踪分支各比对方多几个提交，返回 (领先, 落后)。
+    """
     rc, out, _ = git(["rev-list", "--left-right", "--count", "HEAD..." + upstream], cwd=root)
     if rc != 0:
         return 0, 0
@@ -84,14 +87,16 @@ def git_ahead_behind(root, upstream):
 
 
 def git_branch(root):
-    """当前分支名；游离 HEAD 时 git 给的是 HEAD，原样带回。"""
+    """当前分支名；游离 HEAD 时 git 给的是 HEAD，原样带回。
+    """
     rc, out, _ = git(["rev-parse", "--abbrev-ref", "HEAD"], cwd=root)
     name = out.decode("utf-8", "replace").strip()
     return name if rc == 0 else ""
 
 
 def git_branches(root):
-    """本地分支，加上还没有同名本地分支的远端跟踪分支，给页面切换用。"""
+    """本地分支，加上还没有同名本地分支的远端跟踪分支，给页面切换用。
+    """
     branches = []
     local = set()
     rc, out, _ = git(
@@ -130,7 +135,8 @@ def git_branches(root):
 
 
 def git_change_diff(root, rel, full=False, scope="head"):
-    """未提交的改动，scope 取 staged / worktree / head；head 口径与 SVN 对 BASE 一致，也是缺省值。"""
+    """未提交的改动，scope 取 staged / worktree / head；head 口径与 SVN 对 BASE 一致，也是缺省值。
+    """
     # rel 相对工作区根；命令的 cwd 就是工作区，别用仓库根相对的 :/。
     if scope == "staged":
         args = ["diff", "--cached", "--", ":(literal)" + rel]
@@ -150,14 +156,16 @@ def git_change_diff(root, rel, full=False, scope="head"):
 
 
 def clip_original(text):
-    """原始版本按文件内容的提示截断，不沿用差异文案。"""
+    """原始版本按文件内容的提示截断，不沿用差异文案。
+    """
     if len(text) <= MAX_TEXT:
         return text, False
     return text[:MAX_TEXT] + "\n…（文件太长，后面的没有显示）\n", True
 
 
 def git_original(root, rel, scope="worktree", rev=None):
-    """差异编辑器左栏的原始版本；未跟踪返回空文本，已跟踪却取不到时明确报错，不能把空文本当成整份新增。"""
+    """差异编辑器左栏的原始版本；未跟踪返回空文本，已跟踪却取不到时明确报错，不能把空文本当成整份新增。
+    """
     if rev:
         if rev.startswith("-") or not re.fullmatch(r"[0-9A-Za-z._/@^~-]+", rev):
             raise ApiError(400, "版本号不对：%s" % rev)
@@ -193,7 +201,8 @@ def git_changes(root):
 
 
 def git_commit_detail(root, sha):
-    """一次提交的完整说明、父提交与改动路径；日志列表里只放得下第一行。"""
+    """一次提交的完整说明、父提交与改动路径；日志列表里只放得下第一行。
+    """
     if not re.fullmatch(r"[0-9a-fA-F]{4,40}", sha or ""):
         raise ApiError(400, "提交号不对：%s" % sha)
     fmt = "%H%x1f%h%x1f%an%x1f%ae%x1f%aI%x1f%P%x1f%D%x1f%B"
@@ -231,13 +240,15 @@ def git_diff_of(root, args):
 
 
 def git_head(root):
-    """仓库有没有提交过；空仓库查 status、diff、log 都会在这上面碰壁。"""
+    """仓库有没有提交过；空仓库查 status、diff、log 都会在这上面碰壁。
+    """
     rc, out, _ = git(["rev-parse", "--verify", "HEAD"], cwd=root)
     return rc == 0, out.decode("utf-8", "replace").strip()
 
 
 def git_head_branch(root):
-    """HEAD 提交号与当前分支一次取回，省一次子进程；空仓库返回 (False, '', '')。"""
+    """HEAD 提交号与当前分支一次取回，省一次子进程；空仓库返回 (False, '', '')。
+    """
     rc, out, _ = git(["rev-parse", "HEAD", "--abbrev-ref", "HEAD"], cwd=root)
     parts = out.decode("utf-8", "replace").split() if rc == 0 else []
     head = parts[0] if parts else ""
@@ -270,7 +281,8 @@ def git_info(root):
 
 
 def git_item(code):
-    """把 git status 的两列状态码归到页面认得的那几种。"""
+    """把 git status 的两列状态码归到页面认得的那几种。
+    """
     x, y = code[0], code[1]
     both = x + y
     # 冲突是 UU、AA、DD、AU 这些组合，先认，别落到删除或新增上。
@@ -366,7 +378,8 @@ def git_log(root, limit, upstream="", skip=0, all_refs=False):
 
 
 def git_op_env():
-    """写操作的 git 环境：没人看着终端，不能让命令停在密码或口令提示上。"""
+    """写操作的 git 环境：没人看着终端，不能让命令停在密码或口令提示上。
+    """
     env = dict(os.environ)
     env["GIT_TERMINAL_PROMPT"] = "0"
     env.setdefault("GIT_SSH_COMMAND", "ssh -o BatchMode=yes")
@@ -383,7 +396,8 @@ def git_ref_exists(root, ref):
 
 
 def git_ref_labels(root):
-    """提交号到分支/标签的对应，并说明仓库有没有远端；附注标签要取 *objectname 指向的提交。"""
+    """提交号到分支/标签的对应，并说明仓库有没有远端；附注标签要取 *objectname 指向的提交。
+    """
     fmt = "%(objectname)%09%(*objectname)%09%(refname:short)%09%(refname)"
     rc, out, _ = git(
         ["for-each-ref", "--format=" + fmt, "refs/heads", "refs/remotes", "refs/tags"],
@@ -413,7 +427,8 @@ def git_ref_labels(root):
 
 
 def git_remote_sync(root, fetch=True):
-    """取日志前同步远端，只更新远端跟踪分支与对象，不动工作区、暂存区；失败照旧列已有记录并带回原因。"""
+    """取日志前同步远端，只更新远端跟踪分支与对象，不动工作区、暂存区；失败照旧列已有记录并带回原因。
+    """
     meta = {
         "upstream": "",
         "fetched": False,
@@ -496,7 +511,8 @@ def git_sync_info(root):
 
 
 def git_unstage_args(root, paths):
-    """取消暂存；重命名的原路径也要带上，否则索引里会留下一条删除。"""
+    """取消暂存；重命名的原路径也要带上，否则索引里会留下一条删除。
+    """
     clean = clean_paths(root, paths)
     rc, out, err = git(["status", "--porcelain", "-z", "-uall", "--", "."], cwd=root)
     if rc != 0:
@@ -517,7 +533,8 @@ def git_unstage_args(root, paths):
 
 
 def git_upstream(root):
-    """当前分支的远端跟踪分支，形如 origin/main；没配远端或游离 HEAD 就为空。"""
+    """当前分支的远端跟踪分支，形如 origin/main；没配远端或游离 HEAD 就为空。
+    """
     rc, out, _ = git(
         ["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{upstream}"], cwd=root
     )
@@ -544,7 +561,8 @@ def git_upstream_remote(root):
 
 
 def parse_git_log(text):
-    """git log --format=LOG_FMT 的输出：每条一行、\\x1e 开头、\\x1f 分字段；路径留空，选中时由 git_commit_detail 现取。"""
+    """git log --format=LOG_FMT 的输出：每条一行、\\x1e 开头、\\x1f 分字段；路径留空，选中时由 git_commit_detail 现取。
+    """
     entries = []
     for line in text.split("\n"):
         if not line.startswith("\x1e"):
@@ -569,7 +587,8 @@ def parse_git_log(text):
 
 
 def parse_git_status(out, prefix=""):
-    """git status --porcelain -z 的条目：XY<空格>路径\\0，重命名后面再跟一个原路径字段。"""
+    """git status --porcelain -z 的条目：XY<空格>路径\\0，重命名后面再跟一个原路径字段。
+    """
     fields = out.decode("utf-8", "replace").split("\0")
     files = []
     untracked = 0
@@ -606,7 +625,8 @@ def parse_git_status(out, prefix=""):
 
 
 def parse_name_status(text, prefix=""):
-    """--name-status -z 的输出，动作与路径用 \\0 分隔；不加 -z 时非 ASCII 路径会被 C 风格引号包住，拿去查差异会成非法 pathspec。"""
+    """--name-status -z 的输出，动作与路径用 \\0 分隔；不加 -z 时非 ASCII 路径会被 C 风格引号包住，拿去查差异会成非法 pathspec。
+    """
     fields = text.split("\0")
     paths = []
     i = 0
@@ -632,7 +652,8 @@ def parse_name_status(text, prefix=""):
 
 
 def split_status(files):
-    """按索引列与工作区列把改动分三组，条目复制一份，item 换成本列展示项。"""
+    """按索引列与工作区列把改动分三组，条目复制一份，item 换成本列展示项。
+    """
     groups = {"staged": [], "unstaged": [], "conflicts": []}
     for entry in files:
         index = entry.get("index", " ")

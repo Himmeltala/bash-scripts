@@ -281,7 +281,6 @@ async function save() {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  /* 分类多时自己滚，不越过底边；右侧分隔线按整列高度画，不随内容走。 */
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 4px 8px 4px 0;

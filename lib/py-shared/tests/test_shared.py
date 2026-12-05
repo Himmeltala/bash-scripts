@@ -446,7 +446,8 @@ eth0\t0000A8C0\t00000000\t0001\t0\t0\t0\t00FFFFFF\t0\t0\t0
 
 
 class MetricsNetTest(unittest.TestCase):
-    """网速：按默认出口网卡的收发计数差算，计数回落按 0 算。"""
+    """网速：按默认出口网卡的收发计数差算，计数回落按 0 算。
+    """
 
     def files(self, td, dev, route=NET_ROUTE):
         base = Path(td)

@@ -19,7 +19,8 @@ def inside(path, home):
 
 
 def is_dir_entry(entry, home):
-    """这一项算不算能进的家目录子目录：符号链接要落到家目录里面才算。"""
+    """这一项算不算能进的家目录子目录：符号链接要落到家目录里面才算。
+    """
     try:
         if entry.is_symlink():
             real = Path(entry.path).resolve()
@@ -30,7 +31,8 @@ def is_dir_entry(entry, home):
 
 
 def list_dirs(raw):
-    """列家目录内某一层的子目录；空路径就是家目录本身。"""
+    """列家目录内某一层的子目录；空路径就是家目录本身。
+    """
     home = Path.home().resolve()
     text = (raw or "").strip()
     target = Path(os.path.expanduser(text)) if text else home

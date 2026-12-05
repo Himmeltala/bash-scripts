@@ -72,7 +72,8 @@ def change_diff(root, rel, rev=None, full=False):
 
 
 def clean_paths(root, paths):
-    """接口收到的一批工作副本内相对路径：逐个校验，重复的只留一次。"""
+    """接口收到的一批工作副本内相对路径：逐个校验，重复的只留一次。
+    """
     if not isinstance(paths, (list, tuple)):
         raise ApiError(400, "路径要是一个列表")
     clean = []
@@ -124,7 +125,8 @@ def expand_unversioned(root, files):
 
 
 def is_wide(text):
-    """有没有一行超过 WIDE_LINE：压缩产物就是这样，按大文件对待。差异行前的 +/- 标记不算宽度。"""
+    """有没有一行超过 WIDE_LINE：压缩产物就是这样，按大文件对待。差异行前的 +/- 标记不算宽度。
+    """
     for line in text.splitlines():
         width = len(line) - 1 if line[:1] in "+- " else len(line)
         if width > WIDE_LINE:
@@ -147,7 +149,8 @@ def revision_diff(root, rev, repo_path="", full=False):
 
 
 def unversioned_files(root, rel):
-    """列出目录下的文件（工作副本内相对路径），到上限就停，返回 (路径表, 是否还有更多)。"""
+    """列出目录下的文件（工作副本内相对路径），到上限就停，返回 (路径表, 是否还有更多)。
+    """
     out = []
     base = os.path.join(root, rel)
     for dirpath, dirnames, filenames in os.walk(base):

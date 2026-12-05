@@ -21,7 +21,8 @@ from .service import BATCH_LIMIT
 
 
 class TerminalRoutes:
-    """终端接口的实现，靠 MRO 混进 Handler。"""
+    """终端接口的实现，靠 MRO 混进 Handler。
+    """
 
     terminals = None
 

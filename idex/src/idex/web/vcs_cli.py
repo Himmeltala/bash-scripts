@@ -14,7 +14,8 @@ GIT_TIMEOUT = 30
 
 
 def svn(args, cwd=None, timeout=SVN_TIMEOUT):
-    """跑一条 svn 命令，返回标准输出与错误文本。找不到 svn 与超时都按接口错误报出去。"""
+    """跑一条 svn 命令，返回标准输出与错误文本。找不到 svn 与超时都按接口错误报出去。
+    """
     try:
         cp = subprocess.run(
             ["svn", "--non-interactive", *args],
@@ -31,7 +32,8 @@ def svn(args, cwd=None, timeout=SVN_TIMEOUT):
 
 
 def git(args, cwd=None, timeout=GIT_TIMEOUT, env=None, data=None):
-    """跑一条 git 命令，返回标准输出与错误文本。找不到 git 与超时都按接口错误报出去。"""
+    """跑一条 git 命令，返回标准输出与错误文本。找不到 git 与超时都按接口错误报出去。
+    """
     try:
         cp = subprocess.run(
             ["git", "--no-pager", *args],

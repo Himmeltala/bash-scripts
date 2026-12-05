@@ -212,7 +212,6 @@ const visible = computed(() => {
   flex-direction: column;
   gap: 8px;
 }
-/* 搜索框在纵向弹性容器里会被拉高，按内容高度固定。 */
 .ext-panel :deep(.v-input) {
   flex: 0 0 auto;
 }
@@ -240,7 +239,6 @@ const visible = computed(() => {
 }
 .ext-grid {
   display: grid;
-  /* 卡片等宽铺满整行；Dock 再宽也最多两列。 */
   grid-template-columns: repeat(2, minmax(0, 1fr));
   width: 100%;
   gap: 8px;

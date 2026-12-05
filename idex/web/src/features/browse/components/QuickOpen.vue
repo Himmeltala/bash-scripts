@@ -363,7 +363,6 @@ watch(results, (rows) => {
 </script>
 
 <style scoped>
-/* 出场与退场都读系统动画变量；选「无动画」时时长是 0，直接出现。 */
 .quick-enter-active,
 .quick-leave-active {
   transition: opacity var(--bash-anim-dur-fast) var(--bash-anim-ease);

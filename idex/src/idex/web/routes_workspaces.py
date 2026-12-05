@@ -15,7 +15,8 @@ from tool_detect import detect_tools
 
 
 def list_dirs(raw):
-    """目录树：没给路径就列家目录这一层，给了就列它的下一层；只给目录，不递归。"""
+    """目录树：没给路径就列家目录这一层，给了就列它的下一层；只给目录，不递归。
+    """
     home = os.path.expanduser("~")
     target = os.path.expanduser(raw.strip()) if raw and raw.strip() else home
     target = os.path.abspath(target)
@@ -53,7 +54,8 @@ def _tool_root(item, key):
 
 
 def _holds_root(item, key, root):
-    """工作区是否还占着这个引擎根：没探测过的同目录工作区也算占着。"""
+    """工作区是否还占着这个引擎根：没探测过的同目录工作区也算占着。
+    """
     tool_root = _tool_root(item, key)
     if tool_root:
         return tool_root == root
@@ -61,7 +63,8 @@ def _holds_root(item, key, root):
 
 
 def _release_engines(handler, item, remaining):
-    """最后一个指向该引擎根的工作区移出时才注销，别的 idex 工作区可能还在用。"""
+    """最后一个指向该引擎根的工作区移出时才注销，别的 idex 工作区可能还在用。
+    """
     tools = item.get("tools") if isinstance(item.get("tools"), dict) else {}
     engines = (
         ("node", getattr(handler, "node_service", None), "remove_workspace"),
@@ -131,10 +134,12 @@ def _save_groups(handler, body):
 
 
 class WorkspacesRoutes:
-    """分组、设置载荷与目录浏览三个小方法，路由表与上面的处理函数都用得到。"""
+    """分组、设置载荷与目录浏览三个小方法，路由表与上面的处理函数都用得到。
+    """
 
     def _local_dirs(self, query):
-        """目录列表会露出本机家目录结构，默认只认本机；--allow-write 放开。"""
+        """目录列表会露出本机家目录结构，默认只认本机；--allow-write 放开。
+        """
         self._require_local("浏览本机目录")
         return list_dirs((query.get("path") or [""])[0])
 

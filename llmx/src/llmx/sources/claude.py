@@ -1,4 +1,5 @@
-"""Claude Code：扫 ~/.claude/projects 下的会话 JSONL。"""
+"""Claude Code：扫 ~/.claude/projects 下的会话 JSONL。
+"""
 
 from __future__ import annotations
 
@@ -14,7 +15,8 @@ _MERGE = {"size": 0, "mtime": 0}
 
 
 def collect(root: Path, snapshot: Snapshot | None = None) -> list[Record]:
-    """扫会话文件；给了 snapshot 就按文件缓存，没改过的文件直接复用上次结果。"""
+    """扫会话文件；给了 snapshot 就按文件缓存，没改过的文件直接复用上次结果。
+    """
     projects = root / "projects"
     if not projects.is_dir():
         return []
@@ -64,7 +66,8 @@ def _merge(merged: dict[tuple[str, str], Record], records: list[Record]) -> None
 
 
 def _file(path: Path) -> list[Record]:
-    """一个会话文件里的回复，同一 message.id 取 token 最多的那行。"""
+    """一个会话文件里的回复，同一 message.id 取 token 最多的那行。
+    """
     merged: dict[tuple[str, str], Record] = {}
     unique = 0
     try:

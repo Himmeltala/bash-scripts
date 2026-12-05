@@ -21,7 +21,8 @@ _VERSION = re.compile(r"^session(?:\.v(\d+))?\.jsonl")
 
 
 class DshError(Exception):
-    """DSH 设置读写失败，消息直接给页面。"""
+    """DSH 设置读写失败，消息直接给页面。
+    """
 
 
 def sessions_dir(config: Config) -> Path:

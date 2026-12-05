@@ -16,7 +16,8 @@ from .config import Config
 
 
 class MemoryError(Exception):
-    """记忆读写失败，消息直接给页面。"""
+    """记忆读写失败，消息直接给页面。
+    """
 
 
 def projects_dir(config: Config) -> Path:
@@ -46,7 +47,8 @@ def _file_path(config: Config, project: object, name: object) -> Path:
 
 
 def list_memories(config: Config) -> dict:
-    """列出有记忆目录的项目与其中的 .md 文件；没有任何项目就返回空表。"""
+    """列出有记忆目录的项目与其中的 .md 文件；没有任何项目就返回空表。
+    """
     root = projects_dir(config)
     projects = []
     try:
@@ -113,7 +115,8 @@ def write_file(config: Config, project: object, name: object, text: object) -> d
 
 
 def trash(config: Config, items: object) -> dict:
-    """把选中的记忆文件移进回收目录；一批一个时间戳目录，保留原相对路径。"""
+    """把选中的记忆文件移进回收目录；一批一个时间戳目录，保留原相对路径。
+    """
     if not isinstance(items, list) or not items:
         raise MemoryError("没有选记忆文件")
     target_dir = garbage_dir(config)
@@ -206,7 +209,8 @@ def _wanted_ids(ids: object) -> list[str]:
 
 
 def garbage_restore(config: Config, ids: object) -> dict:
-    """撤回回收目录里的记忆文件；原位置已有同名文件就整批不动，绝不覆盖。"""
+    """撤回回收目录里的记忆文件；原位置已有同名文件就整批不动，绝不覆盖。
+    """
     wanted = _wanted_ids(ids)
     files = {item["id"]: item for item in _garbage_files(config)}
     root = projects_dir(config)
@@ -239,7 +243,8 @@ def garbage_restore(config: Config, ids: object) -> dict:
 
 
 def garbage_purge(config: Config, ids: object) -> dict:
-    """彻底删除回收目录里的记忆文件，删掉就找不回来。"""
+    """彻底删除回收目录里的记忆文件，删掉就找不回来。
+    """
     wanted = _wanted_ids(ids)
     files = {item["id"]: item for item in _garbage_files(config)}
     removed = 0
@@ -259,7 +264,8 @@ def garbage_purge(config: Config, ids: object) -> dict:
 
 
 def _prune_empty(config: Config) -> None:
-    """删掉回收目录里空掉的批次与项目目录，不碰回收根。"""
+    """删掉回收目录里空掉的批次与项目目录，不碰回收根。
+    """
     root = garbage_dir(config)
     if not root.is_dir():
         return

@@ -16,7 +16,8 @@ from jobs import JOBS
 
 
 class StreamRoutes:
-    """路由表里几条 /stream 与任务事件的实现，靠 MRO 混进 Handler。"""
+    """路由表里几条 /stream 与任务事件的实现，靠 MRO 混进 Handler。
+    """
 
     def _sse_headers(self):
         self.send_response(200)
@@ -86,7 +87,8 @@ class StreamRoutes:
             stream.unsubscribe(box)
 
     def _sse_extensions(self):
-        """后端扩展推给页面的事件流；页面断开就把订阅摘掉。"""
+        """后端扩展推给页面的事件流；页面断开就把订阅摘掉。
+        """
         box = EXTENSION_HOST.subscribe_events()
         try:
             try:

@@ -30,7 +30,8 @@ from vcs_query import (
 
 
 def svn_op(root, args, label):
-    """跑一条会动工作副本或远端的 svn 命令，输出原样带回页面。"""
+    """跑一条会动工作副本或远端的 svn 命令，输出原样带回页面。
+    """
     rc, out, err = svn(args, cwd=root, timeout=OPERATION_TIMEOUT)
     text = "\n".join(
         part.strip()
@@ -50,12 +51,14 @@ def svn_update_args():
 
 
 def svn_update(root):
-    """更新工作副本；冲突照默认的 postpone 留着，不替用户取舍。"""
+    """更新工作副本；冲突照默认的 postpone 留着，不替用户取舍。
+    """
     return svn_op(root, svn_update_args(), "update")
 
 
 def svn_commit_args(root, message, paths):
-    """校验提交参数并给出 svn 子命令；冲突或未纳管的路径先挡住。"""
+    """校验提交参数并给出 svn 子命令；冲突或未纳管的路径先挡住。
+    """
     message = (message or "").strip()
     if not message:
         raise ApiError(400, "提交说明不能为空")
@@ -93,7 +96,8 @@ def svn_commit(root, message, paths):
 
 
 def _remove_local(root, rel):
-    """删掉工作副本里的一个文件或目录；放弃未纳管的改动就是删掉它。"""
+    """删掉工作副本里的一个文件或目录；放弃未纳管的改动就是删掉它。
+    """
     target = os.path.join(root, rel)
     if not os.path.lexists(target):
         return
@@ -107,7 +111,8 @@ def _remove_local(root, rel):
 
 
 def svn_discard(root, paths):
-    """把选中的路径还原成版本库里的样子；未纳管的直接删掉。"""
+    """把选中的路径还原成版本库里的样子；未纳管的直接删掉。
+    """
     state = svn_status_state(root)
     revert = []
     for rel in paths:
@@ -125,7 +130,8 @@ def svn_discard(root, paths):
 
 
 def git_discard(root, paths):
-    """把选中的路径还原成 HEAD：索引与工作区的改动一起丢，未纳管的直接删掉。"""
+    """把选中的路径还原成 HEAD：索引与工作区的改动一起丢，未纳管的直接删掉。
+    """
     rc, out, err = git(["status", "--porcelain", "-z", "-uall", "--", *paths], cwd=root)
     if rc != 0:
         raise ApiError(400, err or "git status 失败")
@@ -166,7 +172,8 @@ def git_discard(root, paths):
 
 
 def git_op(root, args, label):
-    """跑一条会动工作区或远端的 git 命令，输出原样带回页面；非零退出不抛接口错误，冲突与认证失败要完整可见，成功与否看 ok。"""
+    """跑一条会动工作区或远端的 git 命令，输出原样带回页面；非零退出不抛接口错误，冲突与认证失败要完整可见，成功与否看 ok。
+    """
     try:
         cp = subprocess.run(
             ["git", "--no-pager", *args],
@@ -193,7 +200,8 @@ def git_op(root, args, label):
 
 
 def git_pull_args(root, mode="ff"):
-    """拉取当前分支的远端跟踪分支；默认只快进，不擅自合并或变基。"""
+    """拉取当前分支的远端跟踪分支；默认只快进，不擅自合并或变基。
+    """
     upstream = git_upstream(root)
     if not upstream:
         raise ApiError(400, "当前分支没有远端跟踪分支，先在终端里设一次再拉取")
@@ -211,7 +219,8 @@ def git_pull(root, mode="ff"):
 
 
 def git_push_args(root, set_upstream=False):
-    """把当前分支推到它的远端跟踪分支；没有上游时可以一并设置。不强制推送。"""
+    """把当前分支推到它的远端跟踪分支；没有上游时可以一并设置。不强制推送。
+    """
     branch = git_branch(root)
     if not branch or branch == "HEAD":
         raise ApiError(400, "当前是游离 HEAD，先切到一个分支再推送")
@@ -234,7 +243,8 @@ def git_push(root, set_upstream=False):
 
 
 def git_checkout_args(root, body):
-    """切分支参数：本地分支直接切，远端分支建跟踪分支，新建分支从当前提交起；未提交改动会被 switch 拒绝，输出原样带回。"""
+    """切分支参数：本地分支直接切，远端分支建跟踪分支，新建分支从当前提交起；未提交改动会被 switch 拒绝，输出原样带回。
+    """
     branch = str(body.get("branch", "")).strip()
     if not branch:
         raise ApiError(400, "没给分支名")
@@ -259,7 +269,8 @@ def git_checkout_args(root, body):
 
 
 def git_commit_commands(root, message, stage_all=False):
-    """只提交索引里的暂存内容；页面勾选即暂存，提交不再接受路径，stage_all 时先 git add -A，有冲突一律拒绝。"""
+    """只提交索引里的暂存内容；页面勾选即暂存，提交不再接受路径，stage_all 时先 git add -A，有冲突一律拒绝。
+    """
     message = (message or "").strip()
     if not message:
         raise ApiError(400, "提交说明不能为空")
@@ -287,7 +298,8 @@ def git_commit_commands(root, message, stage_all=False):
 
 
 def operation_plan(ws, body):
-    """把页面发来的操作变成一串可执行命令，参数与超时都在这里定。"""
+    """把页面发来的操作变成一串可执行命令，参数与超时都在这里定。
+    """
     action = str(body.get("action", "")).strip()
     if ws.get("vcs") == "git":
         if action == "pull":

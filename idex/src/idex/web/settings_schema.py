@@ -5,7 +5,8 @@
 # @FilePath: \idex\src\idex\web\settings_schema.py
 # @Description: 设置登记表：每一项的键、类型、默认值、范围与界面元数据，读写与校验都由它派生。
 
-"""加一项设置只改这里；默认值、归一化、载荷与前端控件都由登记表派生。settings.json 存扁平键值：{"version": 2, "values": {...}}。"""
+"""加一项设置只改这里；默认值、归一化、载荷与前端控件都由登记表派生。settings.json 存扁平键值：{"version": 2, "values": {...}}。
+"""
 
 # 搜索默认跳过的目录：依赖、缓存与构建产物，列出来也翻不动。
 SEARCH_IGNORE_DEFAULTS = [".git", ".svn", ".hg", "node_modules", "__pycache__", "dist", "build", "target"]
@@ -99,7 +100,8 @@ CURSOR_LABELS = (("block", "方块"), ("bar", "竖线"), ("underline", "下划�
 
 
 def theme_choices():
-    """自动跟随界面由核心提供，其余配色由扩展贡献。"""
+    """自动跟随界面由核心提供，其余配色由扩展贡献。
+    """
     try:
         from extension_host import EXTENSION_HOST
 
@@ -110,7 +112,8 @@ def theme_choices():
 
 
 def icon_theme_choices() -> tuple:
-    """内置图标由核心提供，其余主题由已启用的图标扩展贡献。"""
+    """内置图标由核心提供，其余主题由已启用的图标扩展贡献。
+    """
     try:
         from extension_host import EXTENSION_HOST
 
@@ -121,7 +124,8 @@ def icon_theme_choices() -> tuple:
 
 
 class Setting:
-    """一项设置：默认值与界面元数据从这里读，清洗按 type 与范围做；不用 dataclass，测试加载器按路径建模块会让它反查 sys.modules 失败。"""
+    """一项设置：默认值与界面元数据从这里读，清洗按 type 与范围做；不用 dataclass，测试加载器按路径建模块会让它反查 sys.modules 失败。
+    """
 
     __slots__ = (
         "key", "type", "default", "label", "description", "group", "section", "order",
@@ -168,7 +172,8 @@ class Setting:
         self.clean = clean
 
     def schema(self):
-        """给前端的元数据；None 的字段不出现，省得页面判断。"""
+        """给前端的元数据；None 的字段不出现，省得页面判断。
+        """
         out = {
             "key": self.key,
             "type": self.type,
@@ -196,7 +201,8 @@ class Setting:
 
 
 def _clean_search_ignore(value):
-    """只收目录名：去空白、去重，带路径分隔符的条目丢掉，数量与长度都设上限。"""
+    """只收目录名：去空白、去重，带路径分隔符的条目丢掉，数量与长度都设上限。
+    """
     names = []
     for item in value if isinstance(value, (list, tuple)) else []:
         name = str(item).strip()
@@ -211,7 +217,8 @@ def _clean_search_ignore(value):
 
 
 def _clean_shortcuts(value):
-    """快捷键按登记表收：未知项丢掉，写坏的值退回默认，空串表示停用。"""
+    """快捷键按登记表收：未知项丢掉，写坏的值退回默认，空串表示停用。
+    """
     out = dict(SHORTCUT_DEFAULTS)
     if not isinstance(value, dict):
         return out
@@ -225,7 +232,8 @@ def _clean_shortcuts(value):
 
 
 def _clean_theme(value):
-    """配色 id 只收核心与扩展当前登记过的，认不出回落到跟随界面。"""
+    """配色 id 只收核心与扩展当前登记过的，认不出回落到跟随界面。
+    """
     if not isinstance(value, str):
         return "auto"
     text = value.strip()[:64]
@@ -356,7 +364,8 @@ def _copy(value):
 
 
 def _stored(document):
-    """从 settings.json 取 values 表；写坏的结构一律当空，全部回默认。"""
+    """从 settings.json 取 values 表；写坏的结构一律当空，全部回默认。
+    """
     values = document.get("values") if isinstance(document, dict) else None
     return values if isinstance(values, dict) else {}
 
@@ -377,7 +386,8 @@ def _clean_number(setting, value):
 
 
 def clean_value(setting, value):
-    """按登记表归一化一个值；写坏的类型一律退回默认，业务口径不变。"""
+    """按登记表归一化一个值；写坏的类型一律退回默认，业务口径不变。
+    """
     if setting.clean is not None:
         return setting.clean(value)
     if setting.type == "bool":
@@ -408,7 +418,8 @@ def is_extension_key(key):
 
 
 def clean_extension_value(value):
-    """扩展设置的类型由插件前端声明，服务端只收能原样存盘的标量或字符串列表。"""
+    """扩展设置的类型由插件前端声明，服务端只收能原样存盘的标量或字符串列表。
+    """
     if isinstance(value, bool) or isinstance(value, (int, float)):
         return True, value
     if isinstance(value, str):
@@ -420,7 +431,8 @@ def clean_extension_value(value):
 
 
 def values_flat(document):
-    """从存储取出扁平值：登记过的键一个不少，缺的与写坏的都按默认；扩展键原样带回。"""
+    """从存储取出扁平值：登记过的键一个不少，缺的与写坏的都按默认；扩展键原样带回。
+    """
     stored = _stored(document)
     out = {}
     for setting in SETTINGS:

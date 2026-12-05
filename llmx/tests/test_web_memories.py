@@ -1,4 +1,5 @@
-"""Claude Code 项目持久记忆的网页读写与路径限制。"""
+"""Claude Code 项目持久记忆的网页读写与路径限制。
+"""
 
 import os
 import sys

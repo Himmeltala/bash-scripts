@@ -31,7 +31,8 @@ def _list_param(query, key):
 
 
 def scan(handler, method, query, body):
-    """从工作区根往下扫文本文件，带截止时间与条数上限，不碰忽略目录。"""
+    """从工作区根往下扫文本文件，带截止时间与条数上限，不碰忽略目录。
+    """
     ws_id = (query.get("ws") or [""])[0]
     ws = handler.store.find(ws_id) if ws_id else None
     if ws is None:

@@ -1,4 +1,5 @@
-"""把记录聚合成日报、会话报和时段报，每个模型单独成行，并渲染成对齐的表格。"""
+"""把记录聚合成日报、会话报和时段报，每个模型单独成行，并渲染成对齐的表格。
+"""
 
 from __future__ import annotations
 
@@ -70,7 +71,8 @@ def _money(value: float) -> str:
 
 
 def _cost(value: float | None) -> str:
-    """费用算不全时显示 --，表示没有可用的金额，而不是 0。"""
+    """费用算不全时显示 --，表示没有可用的金额，而不是 0。
+    """
     return "--" if value is None else _money(value)
 
 
@@ -109,7 +111,8 @@ def _totals(rows: list[dict]) -> dict:
 
 
 def _cache_note(rows: list[dict], has_total: bool) -> str:
-    """表里有从账本回显的行时，单独列出这些会话占了其中多少，免得和现扫的数字混在一起看。"""
+    """表里有从账本回显的行时，单独列出这些会话占了其中多少，免得和现扫的数字混在一起看。
+    """
     cached = [row for row in rows if row.get("origin") == ORIGIN_CACHE]
     if not cached:
         return ""
@@ -131,7 +134,8 @@ def _cache_note(rows: list[dict], has_total: bool) -> str:
 
 
 def _unpriced_note(models: list[str], has_total: bool) -> str:
-    """表下说明哪些模型没价格，说明 -- 与合计的口径。"""
+    """表下说明哪些模型没价格，说明 -- 与合计的口径。
+    """
     if not models:
         return ""
     if has_total:
@@ -140,7 +144,8 @@ def _unpriced_note(models: list[str], has_total: bool) -> str:
 
 
 def _cost_parts_note(total: dict) -> str:
-    """表下按 token 类别拆一遍费用，说明钱花在哪一类上。"""
+    """表下按 token 类别拆一遍费用，说明钱花在哪一类上。
+    """
     parts = (
         ("输入未命中", total.get("cost_input")),
         ("缓存读", total.get("cost_cache_read")),
@@ -158,12 +163,14 @@ def _cost_parts_note(total: dict) -> str:
 
 
 def _model_name(record: Record, book: PriceBook) -> str:
-    """表里显示的模型名：别名归到当前在售名，查不到时按原样显示。"""
+    """表里显示的模型名：别名归到当前在售名，查不到时按原样显示。
+    """
     return book.resolve(record.model) or "未知"
 
 
 def _cost_key(bucket: Bucket) -> tuple[bool, float]:
-    """费用算得出来的行排在前面，同一档里贵的在前。"""
+    """费用算得出来的行排在前面，同一档里贵的在前。
+    """
     return (bucket.unpriced != 0, -bucket.cost)
 
 
@@ -358,7 +365,8 @@ def api(records: list[Record], book: PriceBook) -> tuple[list[dict], dict]:
 
 
 def _project_labels(paths: set[str]) -> dict[str, str]:
-    """项目列显示目录名；不同路径同名时补上一级目录，不把两个项目并成一行。"""
+    """项目列显示目录名；不同路径同名时补上一级目录，不把两个项目并成一行。
+    """
     bases: dict[str, set[str]] = {}
     for path in paths:
         bases.setdefault(_project_name(path), set()).add(path)
@@ -445,7 +453,8 @@ def _project_name(path: str) -> str:
 
 
 def render(headers: list[str], rows: list[list[str]], aligns: list[str]) -> str:
-    """按东亚字符宽度补齐，输出对齐的纯文本表格。"""
+    """按东亚字符宽度补齐，输出对齐的纯文本表格。
+    """
     widths = [display_width(item) for item in headers]
     for row in rows:
         for index, cell in enumerate(row):

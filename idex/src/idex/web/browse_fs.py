@@ -34,7 +34,8 @@ SEARCH_LINE_MAX = 400
 
 
 def browse_rel(rel):
-    """浏览接口的路径：空串表示登记的目录本身，其余按工作副本内相对路径校验。"""
+    """浏览接口的路径：空串表示登记的目录本身，其余按工作副本内相对路径校验。
+    """
     rel = (rel or "").strip()
     if not rel:
         return ""
@@ -42,7 +43,8 @@ def browse_rel(rel):
 
 
 def browse_list(root, rel):
-    """列一层目录，目录在前、文件在后；先收名字排序，只给真正显示的那段取大小，大目录不必逐个 stat。"""
+    """列一层目录，目录在前、文件在后；先收名字排序，只给真正显示的那段取大小，大目录不必逐个 stat。
+    """
     rel = browse_rel(rel).rstrip("/")
     target = os.path.join(root, rel) if rel else root
     if not inside(root, target):
@@ -79,7 +81,8 @@ def browse_list(root, rel):
 
 
 def _contains_bytes(data, needle, chunk=64 * 1024):
-    """整份里有没有这个 ASCII 片段；按块比，别为了一次预筛复制整份文件。"""
+    """整份里有没有这个 ASCII 片段；按块比，别为了一次预筛复制整份文件。
+    """
     overlap = max(0, len(needle) - 1)
     start = 0
     size = len(data)
@@ -92,7 +95,8 @@ def _contains_bytes(data, needle, chunk=64 * 1024):
 
 
 def search_lines(path, needle, should_stop=None, needle_bytes=None):
-    """逐行找内容，跳过二进制、超大与非 UTF-8 文件；纯 ASCII 查询先用字节预筛，整份未命中就不解码。"""
+    """逐行找内容，跳过二进制、超大与非 UTF-8 文件；纯 ASCII 查询先用字节预筛，整份未命中就不解码。
+    """
     try:
         if os.path.getsize(path) > MAX_FILE:
             return
@@ -130,7 +134,8 @@ def _ignored_path(relpath, skip):
 
 
 def browse_files(root, ignore=(), vcs="none"):
-    """快速打开用的文件清单：跳过 ignore 目录，按路径排序，到上限就停；Git 工作区用 git ls-files，结果缓存一小段时间。"""
+    """快速打开用的文件清单：跳过 ignore 目录，按路径排序，到上限就停；Git 工作区用 git ls-files，结果缓存一小段时间。
+    """
     skip = {str(name) for name in ignore if name}
     key = (root, tuple(sorted(skip)), vcs)
     now = time.time()
@@ -178,7 +183,8 @@ def _file_size(path):
 
 
 def browse_search(root, rel, query, mode, ignore=(), should_stop=None):
-    """按文件名或内容搜索，跳过 ignore 目录与二进制；命中或扫过的文件到上限就停，should_stop 由调用方控制。"""
+    """按文件名或内容搜索，跳过 ignore 目录与二进制；命中或扫过的文件到上限就停，should_stop 由调用方控制。
+    """
     base = browse_rel(rel).rstrip("/")
     target = os.path.join(root, base) if base else root
     if not inside(root, target):
@@ -248,7 +254,8 @@ def browse_search(root, rel, query, mode, ignore=(), should_stop=None):
 
 
 def browse_file(root, rel):
-    """读工作副本里的一个文件，大小、编码与二进制的限制跟未纳管文件预览一致。"""
+    """读工作副本里的一个文件，大小、编码与二进制的限制跟未纳管文件预览一致。
+    """
     rel = browse_rel(rel)
     if not rel:
         raise ApiError(400, "没给文件路径")
@@ -256,7 +263,8 @@ def browse_file(root, rel):
 
 
 def browse_file_info(root, rel):
-    """读文件内容并带上修改时间、大小与换行风格，页面据此判断磁盘上那份换没换。"""
+    """读文件内容并带上修改时间、大小与换行风格，页面据此判断磁盘上那份换没换。
+    """
     rel = browse_rel(rel)
     text = browse_file(root, rel)
     info = os.stat(os.path.join(root, rel))
@@ -270,7 +278,8 @@ def browse_file_info(root, rel):
 
 
 def read_unversioned(root, rel):
-    """未纳入版本控制的文件没有差异，读内容当整份新增显示。"""
+    """未纳入版本控制的文件没有差异，读内容当整份新增显示。
+    """
     target = os.path.join(root, rel)
     if not inside(root, target):
         raise ApiError(400, "路径要在工作副本里：%s" % rel)
@@ -289,7 +298,8 @@ def read_unversioned(root, rel):
 
 
 def save_file(root, rel, text):
-    """把浏览目录里改过的文件按 UTF-8 写回，换行风格跟原来保持一致。"""
+    """把浏览目录里改过的文件按 UTF-8 写回，换行风格跟原来保持一致。
+    """
     rel = browse_rel(rel)
     if not rel:
         raise ApiError(400, "没给文件路径")
@@ -319,7 +329,8 @@ def save_file(root, rel, text):
 
 
 def entry_name(name):
-    """新建与改名只认单个名字：不能带路径分隔符，不能是 . 或 ..。"""
+    """新建与改名只认单个名字：不能带路径分隔符，不能是 . 或 ..。
+    """
     name = (name or "").strip()
     if not name:
         raise ApiError(400, "没给名字")
@@ -333,7 +344,8 @@ def join_rel(parent, name):
 
 
 def browse_parent(root, rel):
-    """取一个要在里面新建东西的目录，空串表示登记的目录本身。"""
+    """取一个要在里面新建东西的目录，空串表示登记的目录本身。
+    """
     rel = browse_rel(rel).rstrip("/")
     target = os.path.join(root, rel) if rel else root
     if not inside(root, target):
@@ -344,7 +356,8 @@ def browse_parent(root, rel):
 
 
 def browse_target(root, rel):
-    """取一个要改名或删除的条目；不允许动登记的目录本身。"""
+    """取一个要改名或删除的条目；不允许动登记的目录本身。
+    """
     rel = browse_rel(rel)
     if not rel:
         raise ApiError(400, "不能对工作副本的根目录做这个操作")
@@ -361,7 +374,8 @@ def entry_kind(target):
 
 
 def git_tracks(root, rel):
-    """Git 认得这个路径下的文件就算纳管；目录只要里面有已跟踪的文件也算。"""
+    """Git 认得这个路径下的文件就算纳管；目录只要里面有已跟踪的文件也算。
+    """
     rc, out, _ = git(["ls-files", "-z", "--", ":(literal)" + rel], cwd=root)
     return rc == 0 and bool(out.strip(b"\0"))
 
@@ -372,7 +386,8 @@ def svn_tracks(root, rel):
 
 
 def make_entry(root, rel, name, kind):
-    """在指定目录下新建目录或空文件；同名已存在时拒绝，不覆盖。"""
+    """在指定目录下新建目录或空文件；同名已存在时拒绝，不覆盖。
+    """
     parent_rel, parent = browse_parent(root, rel)
     name = entry_name(name)
     target = os.path.join(parent, name)
@@ -415,7 +430,8 @@ def _group_name(gid):
 
 
 def entry_stat(root, rel):
-    """右键属性要的基础信息：类型、大小、修改时间、权限与所有者。"""
+    """右键属性要的基础信息：类型、大小、修改时间、权限与所有者。
+    """
     rel = browse_rel(rel).rstrip("/") if rel else ""
     target = os.path.join(root, rel) if rel else root
     if not inside(root, target):
@@ -446,7 +462,8 @@ def entry_stat(root, rel):
 
 
 def save_upload(root, rel, name, stream, length, overwrite=False):
-    """先写同目录临时文件，收全了再原子改名；断网、取消、写盘失败都不会在目标位置留下半截文件。"""
+    """先写同目录临时文件，收全了再原子改名；断网、取消、写盘失败都不会在目标位置留下半截文件。
+    """
     parent_rel, parent = browse_parent(root, rel)
     name = entry_name(name)
     target = os.path.join(parent, name)
@@ -497,7 +514,8 @@ def save_upload(root, rel, name, stream, length, overwrite=False):
 
 
 def rename_entry(root, vcs, rel, name):
-    """同目录改名：已纳管的走 git mv / svn mv，未纳管的直接改名。"""
+    """同目录改名：已纳管的走 git mv / svn mv，未纳管的直接改名。
+    """
     rel, src = browse_target(root, rel)
     name = entry_name(name)
     dest_rel = join_rel(os.path.dirname(rel), name)
@@ -525,7 +543,8 @@ def rename_entry(root, vcs, rel, name):
 
 
 def move_entry(root, vcs, rel, dest_dir):
-    """把文件或目录移到另一层目录；已纳管的走 git mv / svn mv，未纳管的直接改名。"""
+    """把文件或目录移到另一层目录；已纳管的走 git mv / svn mv，未纳管的直接改名。
+    """
     rel, src = browse_target(root, rel)
     parent_rel, parent = browse_parent(root, dest_dir)
     name = os.path.basename(rel)
@@ -559,7 +578,8 @@ def move_entry(root, vcs, rel, dest_dir):
 
 
 def delete_entry(root, vcs, rel):
-    """删除文件或整个目录：已纳管的走 git rm / svn rm，未纳管的直接删磁盘。"""
+    """删除文件或整个目录：已纳管的走 git rm / svn rm，未纳管的直接删磁盘。
+    """
     rel, target = browse_target(root, rel)
     tracked = False
     if vcs == "git" and git_tracks(root, rel):

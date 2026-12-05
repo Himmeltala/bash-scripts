@@ -5,7 +5,8 @@
 # @FilePath: \idex\src\idex\engines\jvm\store.py
 # @Description: 工作区登记表：state.json 里存工作区、别名与每行参数。
 
-"""引擎不解析 pom / settings.gradle，目标由 mvnx / gradlex 的 ``--list --json`` 给出；这里只保存扫描结果与页面改过的参数，分组在 groups.json 由共享 LayoutStore 管理。"""
+"""引擎不解析 pom / settings.gradle，目标由 mvnx / gradlex 的 ``--list --json`` 给出；这里只保存扫描结果与页面改过的参数，分组在 groups.json 由共享 LayoutStore 管理。
+"""
 
 import copy
 import hashlib
@@ -33,12 +34,14 @@ ROW_KEYS = ("args", "mode", "refresh")
 
 
 def workspace_id(root):
-    """工作区 id 取根目录的短哈希，跨次稳定，与 mvnx 网页的算法一致。"""
+    """工作区 id 取根目录的短哈希，跨次稳定，与 mvnx 网页的算法一致。
+    """
     return hashlib.md5(str(root).encode("utf-8")).hexdigest()[:12]
 
 
 def detect_project(path):
-    """从选中目录向上找工程根，返回 (根目录, 类型)；同时有 Maven 与 Gradle 标记时直接拒绝，不替用户挑一种。"""
+    """从选中目录向上找工程根，返回 (根目录, 类型)；同时有 Maven 与 Gradle 标记时直接拒绝，不替用户挑一种。
+    """
     try:
         current = Path(os.path.expanduser(str(path))).resolve()
     except OSError as exc:
@@ -71,7 +74,8 @@ def detect_project(path):
 
 
 def service_id(ws, target):
-    """服务 id 带工作区前缀，页面回传时不会撞到别的工作区里的同名目标。"""
+    """服务 id 带工作区前缀，页面回传时不会撞到别的工作区里的同名目标。
+    """
     return "%s.%s:%s" % (ws["id"], target.get("command", ""), target.get("tag", ""))
 
 
@@ -80,7 +84,8 @@ def normalize_alias(value):
 
 
 def clean_targets(items, kind):
-    """只收形状认得出的目标；命令必须是这个工程类型认识的几种。"""
+    """只收形状认得出的目标；命令必须是这个工程类型认识的几种。
+    """
     allowed = {"mvn": ("run", "war", "install", "package"), "gradle": ("run", "build")}[kind]
     out = []
     seen = set()
@@ -108,7 +113,8 @@ def clean_targets(items, kind):
 
 
 class Store:
-    """state.json 的读写；每次整体替换，读的人要么看到旧的整份，要么看到新的整份。"""
+    """state.json 的读写；每次整体替换，读的人要么看到旧的整份，要么看到新的整份。
+    """
 
     def __init__(self, path):
         self.path = Path(path)
@@ -164,7 +170,8 @@ class Store:
         return None
 
     def add(self, root, kind):
-        """登记一个工作区；同一个根已有的保留别名、JDK 与页面参数，只重扫目标。"""
+        """登记一个工作区；同一个根已有的保留别名、JDK 与页面参数，只重扫目标。
+        """
         root = str(root)
         ws_id = workspace_id(root)
         with self.lock:
@@ -250,7 +257,8 @@ class Store:
         return dict((ws.get("rows") or {}).get(svc_id) or {})
 
     def set_row(self, ws_id, svc_id, values):
-        """只收白名单里的键，页面传别的字段不会落进状态文件。"""
+        """只收白名单里的键，页面传别的字段不会落进状态文件。
+        """
         clean = dict((key, values[key]) for key in ROW_KEYS if key in values)
         with self.lock:
             data = self._read()

@@ -55,14 +55,16 @@ def _npm_bin():
 
 
 def _script_or_sh(path, fallback):
-    """包装脚本能直接跑就直接跑；没有执行位时交给 sh，克隆下来常见这种情况。"""
+    """包装脚本能直接跑就直接跑；没有执行位时交给 sh，克隆下来常见这种情况。
+    """
     if os.path.isfile(path):
         return [path] if os.access(path, os.X_OK) else ["sh", path]
     return [fallback]
 
 
 def _npm_tasks(root):
-    """根目录与两层内的 package.json，按脚本名列出。"""
+    """根目录与两层内的 package.json，按脚本名列出。
+    """
     tasks = []
     for dirpath, dirnames, filenames in os.walk(root):
         rel = os.path.relpath(dirpath, root).replace(os.sep, "/")
@@ -103,7 +105,8 @@ def _local(tag):
 
 
 def _maven_poms(root):
-    """根 pom 加上 <modules> 声明的子模块，最多两层、封顶 MAX_MODULES。"""
+    """根 pom 加上 <modules> 声明的子模块，最多两层、封顶 MAX_MODULES。
+    """
     found = []
 
     def walk(rel, depth):
@@ -186,7 +189,8 @@ def _parse_gradle_tasks(text):
 
 
 def _gradle_tasks(root, refresh=False):
-    """任务发现要起 Gradle，默认只回缓存；缓存为空时给常用任务，刷新才真跑。"""
+    """任务发现要起 Gradle，默认只回缓存；缓存为空时给常用任务，刷新才真跑。
+    """
     now = time.time()
     cached = GRADLE_CACHE.get(root)
     if cached and not refresh:

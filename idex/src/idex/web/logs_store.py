@@ -18,7 +18,8 @@ MAX_ENTRIES = 5000
 
 
 class LogStore:
-    """线程安全的日志文件：内部保存全部已加载条目，读时按 id 倒序分页。"""
+    """线程安全的日志文件：内部保存全部已加载条目，读时按 id 倒序分页。
+    """
 
     def __init__(self, path, max_entries=MAX_ENTRIES):
         self.path = Path(path)

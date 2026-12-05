@@ -11,7 +11,8 @@ from pathlib import Path
 
 
 class PreviewError(Exception):
-    """预览读不了；kind 是 too_large、binary 或 encoding，调用方换成自己的回话。"""
+    """预览读不了；kind 是 too_large、binary 或 encoding，调用方换成自己的回话。
+    """
 
     def __init__(self, kind, size=0, max_bytes=0, encoding="utf-8"):
         Exception.__init__(self, kind)
@@ -22,7 +23,8 @@ class PreviewError(Exception):
 
 
 def read_text(path, encoding="utf-8", errors=None, default=None):
-    """读文本；文件不在、读不了或按这个编码解不开时返回 default。"""
+    """读文本；文件不在、读不了或按这个编码解不开时返回 default。
+    """
     try:
         if errors is None:
             return Path(path).read_text(encoding=encoding)
@@ -32,7 +34,8 @@ def read_text(path, encoding="utf-8", errors=None, default=None):
 
 
 def read_json(path, default=None):
-    """读 JSON；文件不在、读不了或不是合法 JSON 时返回 default。"""
+    """读 JSON；文件不在、读不了或不是合法 JSON 时返回 default。
+    """
     text = read_text(path, default=None)
     if text is None:
         return default
@@ -63,13 +66,15 @@ def atomic_write_text(path, text, on_error=None, encoding="utf-8"):
 
 
 def write_json(path, payload, indent=2, ensure_ascii=False, on_error=None):
-    """按给定的缩进与转义方式写 JSON，落盘走原子替换。"""
+    """按给定的缩进与转义方式写 JSON，落盘走原子替换。
+    """
     text = json.dumps(payload, ensure_ascii=ensure_ascii, indent=indent)
     return atomic_write_text(path, text, on_error=on_error)
 
 
 def read_text_preview(path, max_bytes=512 * 1024, encoding="utf-8"):
-    """读一份给页面预览的文本：超过大小上限、含 NUL 或不是 UTF-8 时抛 PreviewError。"""
+    """读一份给页面预览的文本：超过大小上限、含 NUL 或不是 UTF-8 时抛 PreviewError。
+    """
     path = Path(path)
     size = path.stat().st_size
     if size > max_bytes:

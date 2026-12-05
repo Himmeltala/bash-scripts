@@ -200,7 +200,6 @@ onBeforeUnmount(unbind)
 <style scoped>
 .ctx-menu {
   position: fixed;
-  /* 压过 Dock 与面板（3080–3100）。 */
   z-index: 3200;
   min-width: 196px;
   max-width: 320px;

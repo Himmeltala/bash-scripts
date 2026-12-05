@@ -37,7 +37,8 @@ WORKSPACE_SYMBOL_LIMIT = 200
 
 
 def _merge_options(base: dict, extra: dict) -> dict:
-    """初始化选项按层合并，扩展只写要改的键。"""
+    """初始化选项按层合并，扩展只写要改的键。
+    """
     merged = dict(base)
     for name, value in extra.items():
         if isinstance(value, dict) and isinstance(merged.get(name), dict):
@@ -73,7 +74,8 @@ class LspManager:
         threading.Thread(target=self._reap, daemon=True).start()
 
     def _command(self, key):
-        """当前命令：测试可以按服务器 id 覆盖，其余取扩展登记的定义。"""
+        """当前命令：测试可以按服务器 id 覆盖，其余取扩展登记的定义。
+        """
         override = self.commands.get(key)
         return tuple(override or SERVERS[key]["command"])
 
@@ -108,13 +110,15 @@ class LspManager:
         return rows
 
     def _which(self, name):
-        """按页面进程的 PATH 找命令；STABLE_BIN 里那份也算。"""
+        """按页面进程的 PATH 找命令；STABLE_BIN 里那份也算。
+        """
         extra = [path for path in STABLE_BIN if os.path.isdir(path)]
         path = os.pathsep.join(extra + [os.environ.get("PATH", "")])
         return shutil.which(name, path=path)
 
     def _bridge_ready(self):
-        """Vue 的脚本插件能不能用：要看 node、带 tsserver.js 的 TypeScript 与 @vue/typescript-plugin。"""
+        """Vue 的脚本插件能不能用：要看 node、带 tsserver.js 的 TypeScript 与 @vue/typescript-plugin。
+        """
         if self.bridge_command is not None:
             return bool(self.bridge_command)
         lib = typescript_lib()
@@ -190,7 +194,8 @@ class LspManager:
         return {"server": key, "hover": {"text": lsp_hover_text(raw)}}
 
     def diagnostics(self, ws, root, path, text):
-        """把文件交给服务器，返回当前攒下的诊断；服务器是异步推的，前端隔一会儿再取。"""
+        """把文件交给服务器，返回当前攒下的诊断；服务器是异步推的，前端隔一会儿再取。
+        """
         key, instance, full = self._target(ws, root, path)
         language = language_id(key, path)
         with instance.lock:
@@ -206,7 +211,8 @@ class LspManager:
         return {"server": key, "diagnostics": items}
 
     def symbols(self, ws, root, path, text):
-        """整份文件的符号大纲；Vue 由语言服务器给出模板结构。"""
+        """整份文件的符号大纲；Vue 由语言服务器给出模板结构。
+        """
         key, instance, full = self._target(ws, root, path)
         server = instance.server
         with instance.lock:
@@ -216,7 +222,8 @@ class LspManager:
         return {"server": key, "symbols": normalize_symbols(raw)}
 
     def workspace_symbols(self, ws, root, query):
-        """全工作区找符号：按目录里出现的语言起对应服务器，合并结果。"""
+        """全工作区找符号：按目录里出现的语言起对应服务器，合并结果。
+        """
         text = str(query or "").strip()
         keys = self._workspace_keys(root)
         if not keys:
@@ -252,7 +259,8 @@ class LspManager:
         return {"servers": servers, "symbols": symbols[:WORKSPACE_SYMBOL_LIMIT]}
 
     def _workspace_keys(self, root):
-        """扫工作副本表层，按后缀认出用到了哪几种语言。"""
+        """扫工作副本表层，按后缀认出用到了哪几种语言。
+        """
         keys = []
         checked = 0
         stack = [(root, 0)]
@@ -277,7 +285,8 @@ class LspManager:
         return keys
 
     def rename_plan(self, ws, root, path, text, line, character, new_name):
-        """问一次重命名，把结果整理成要改的文件与改动；这里不动磁盘。"""
+        """问一次重命名，把结果整理成要改的文件与改动；这里不动磁盘。
+        """
         name = str(new_name or "").strip()
         if not name or len(name) > 200 or "\n" in name:
             raise LspUnavailable("新名字不能为空，也不能换行")
@@ -298,12 +307,14 @@ class LspManager:
         return {"server": key, "plan": plan}
 
     def _target(self, ws, root, path):
-        """一次拿齐实例、语言键与文件全路径；六个操作都从这里起手。"""
+        """一次拿齐实例、语言键与文件全路径；六个操作都从这里起手。
+        """
         key = self._ready(path)
         return key, self._instance(ws, key, root), os.path.join(root, path)
 
     def _ready(self, path):
-        """这个文件能不能查：有对应的语言、没在设置里关掉、服务器受支持且装好了。"""
+        """这个文件能不能查：有对应的语言、没在设置里关掉、服务器受支持且装好了。
+        """
         key = server_key(path)
         if not key:
             raise LspUnavailable("这种文件没有语言服务器：%s" % path)
@@ -319,7 +330,8 @@ class LspManager:
         return key
 
     def _signature(self, key):
-        """命令、初始化选项或环境变量一变，旧实例就不能再用。"""
+        """命令、初始化选项或环境变量一变，旧实例就不能再用。
+        """
         entry = SERVERS[key]
         return (
             self._command(key),
@@ -403,7 +415,8 @@ class LspManager:
             return instance
 
     def _options(self, key) -> dict:
-        """先放内置选项，再合并扩展设置里的初始化选项。"""
+        """先放内置选项，再合并扩展设置里的初始化选项。
+        """
         options: dict = {}
         if key == "typescript":
             lib = typescript_lib()
@@ -412,7 +425,8 @@ class LspManager:
         return _merge_options(options, SERVERS[key].get("options") or {})
 
     def _vue_script_options(self) -> dict:
-        """Vue 的脚本服务器：同一份 typescript-language-server，加上 Vue 插件。"""
+        """Vue 的脚本服务器：同一份 typescript-language-server，加上 Vue 插件。
+        """
         options = self._options("typescript")
         lib = typescript_lib()
         if lib:
@@ -431,7 +445,8 @@ class LspManager:
         return options
 
     def _server_for(self, instance, text, line):
-        """Vue 按块分工：脚本走 TypeScript 服务器，模板与样式走 Vue 服务器。"""
+        """Vue 按块分工：脚本走 TypeScript 服务器，模板与样式走 Vue 服务器。
+        """
         if instance.script is None:
             return instance.server
         if vue_block(text, line) == "script":
@@ -462,7 +477,8 @@ class LspManager:
                 stop_instance(item)
 
     def prune_servers(self):
-        """扩展停用或卸载后，把不再登记的服务器实例收掉。"""
+        """扩展停用或卸载后，把不再登记的服务器实例收掉。
+        """
         dead = []
         with self.lock:
             for mark, item in list(self.instances.items()):

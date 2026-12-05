@@ -1,4 +1,5 @@
-"""把来源里的 provider 解析成实际请求的 API 地址。"""
+"""把来源里的 provider 解析成实际请求的 API 地址。
+"""
 
 from __future__ import annotations
 
@@ -85,7 +86,8 @@ class ApiBook:
         )
 
     def address(self, source: str, provider: str, project: str = "") -> str:
-        """查不到时返回空串，表里显示 -，不拿 provider 冒充地址。"""
+        """查不到时返回空串，表里显示 -，不拿 provider 冒充地址。
+        """
         key = (source, provider, project)
         cached = self._cache.get(key)
         if cached is not None:
@@ -142,7 +144,8 @@ class ApiBook:
 
 
 def _project_start(project: str) -> Path | None:
-    """记录里的工作目录；不是绝对路径或已经不存在时返回 None。"""
+    """记录里的工作目录；不是绝对路径或已经不存在时返回 None。
+    """
     if not project:
         return None
     try:
@@ -153,7 +156,8 @@ def _project_start(project: str) -> Path | None:
 
 
 def _project_root(project: str) -> Path | None:
-    """工作目录所在的项目根：最近的有 .git 的目录；没有仓库时就是工作目录本身。"""
+    """工作目录所在的项目根：最近的有 .git 的目录；没有仓库时就是工作目录本身。
+    """
     start = _project_start(project)
     if start is None:
         return None
@@ -167,7 +171,8 @@ def _project_root(project: str) -> Path | None:
 
 
 def _project_routes(start: Path) -> dict[str, str]:
-    """opencode 的项目配置：先看工作目录，再看最近的仓库根。"""
+    """opencode 的项目配置：先看工作目录，再看最近的仓库根。
+    """
     routes = _config_routes(start)
     if routes:
         return routes
@@ -194,7 +199,8 @@ def _managed_address() -> str:
 
 
 def _project_settings(root: Path) -> str:
-    """项目级设置：local 优先于共享。"""
+    """项目级设置：local 优先于共享。
+    """
     for name in ("settings.local.json", "settings.json"):
         value = _env_base(root / ".claude" / name)
         if value:
@@ -239,7 +245,8 @@ def _routes_from_doc(doc: dict) -> dict[str, str]:
 
 
 def _dsh_routes(profiles: Path) -> tuple[dict[str, str], set[str]]:
-    """合并各 profile 的路由；同一 provider 写了不同地址时记成冲突，不进路由表。"""
+    """合并各 profile 的路由；同一 provider 写了不同地址时记成冲突，不进路由表。
+    """
     routes = dict(DSH_DEFAULTS)
     seen: dict[str, str] = {}
     conflicts: set[str] = set()
@@ -258,7 +265,8 @@ def _dsh_routes(profiles: Path) -> tuple[dict[str, str], set[str]]:
 
 
 def _providers_from_yaml(path: Path) -> dict[str, str]:
-    """只认 providers 下带 baseURL 的条目，够读 profile 补丁，不当作通用 YAML 解析器。"""
+    """只认 providers 下带 baseURL 的条目，够读 profile 补丁，不当作通用 YAML 解析器。
+    """
     try:
         lines = path.read_text(encoding="utf-8").splitlines()
     except OSError:
@@ -292,7 +300,8 @@ def _providers_from_yaml(path: Path) -> dict[str, str]:
 
 
 def _expand_env(text: str) -> str:
-    """展开 ${VAR} 与 $VAR；变量没定义时返回空串，宁可显示 - 也不存一个假地址。"""
+    """展开 ${VAR} 与 $VAR；变量没定义时返回空串，宁可显示 - 也不存一个假地址。
+    """
     expanded = os.path.expandvars(text)
     return "" if _UNEXPANDED.search(expanded) else expanded
 
@@ -321,7 +330,8 @@ def _load_json(path: Path) -> dict:
 
 
 def _strip_jsonc(text: str) -> str:
-    """去掉 JSONC 的注释，字符串里的内容原样保留。"""
+    """去掉 JSONC 的注释，字符串里的内容原样保留。
+    """
     out: list[str] = []
     index = 0
     size = len(text)

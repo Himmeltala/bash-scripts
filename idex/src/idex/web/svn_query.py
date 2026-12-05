@@ -80,7 +80,8 @@ def svn_add_args(root, paths):
 
 
 def svn_add_paths(state, paths):
-    """纳入版本控制只接受未纳管的路径；已纳管或本地缺失的先让用户看清楚。"""
+    """纳入版本控制只接受未纳管的路径；已纳管或本地缺失的先让用户看清楚。
+    """
     if not paths:
         raise ApiError(400, "没有选中要纳入版本控制的路径")
     clean = []
@@ -93,7 +94,8 @@ def svn_add_paths(state, paths):
 
 
 def svn_commit_detail(root, rev):
-    """一个版本的完整信息；svn log 本来就给整段提交说明。"""
+    """一个版本的完整信息；svn log 本来就给整段提交说明。
+    """
     if not (rev or "").isdigit():
         raise ApiError(400, "版本号不对：%s" % rev)
     rc, out, err = svn(["log", "--xml", "-v", "-r", rev], cwd=root)
@@ -117,7 +119,8 @@ def svn_commit_detail(root, rev):
 
 
 def svn_entry_local(entry, prefix, revs, top, base_rev):
-    """根已更新到这一版或更新时整棵树都算本地已有；否则按文件各自版本看，新加后又被删的文件不在 revs 里，不能判成未更新。"""
+    """根已更新到这一版或更新时整棵树都算本地已有；否则按文件各自版本看，新加后又被删的文件不在 revs 里，不能判成未更新。
+    """
     try:
         rev = int(entry["revision"])
     except (TypeError, ValueError):
@@ -169,7 +172,8 @@ def svn_info(root):
 
 
 def svn_log_meta(root, limit, skip=0):
-    """日志连同工作副本的版本位置：文件里最高的版本号。"""
+    """日志连同工作副本的版本位置：文件里最高的版本号。
+    """
     # 工作副本根目录本身的 BASE 往往是 r0，直接 svn log 会一条都没有；从 HEAD 往回想。
     # svn log 没有跳过多少条的参数，多取 skip 条再切掉前面已有的。
     fetch = limit + skip
@@ -201,7 +205,8 @@ def svn_log_meta(root, limit, skip=0):
 
 
 def svn_workspace_path(path, prefix):
-    """仓库根相对路径换成工作区相对路径；工作区外的路径按仓库根相对原样返回。"""
+    """仓库根相对路径换成工作区相对路径；工作区外的路径按仓库根相对原样返回。
+    """
     rel = (path or "").lstrip("/")
     root_prefix = (prefix or "").strip("/")
     if not root_prefix:
@@ -213,7 +218,8 @@ def svn_workspace_path(path, prefix):
 
 
 def svn_status_state(root):
-    """路径到状态的对照表；未纳管目录按文件展开，与页面列的一致。"""
+    """路径到状态的对照表；未纳管目录按文件展开，与页面列的一致。
+    """
     rc, out, err = svn(["status", "--xml"], cwd=root)
     if rc != 0:
         raise ApiError(500, err or "svn status 失败")
@@ -236,7 +242,8 @@ def svn_sync_info(root):
 
 
 def svn_original(root, rel, rev=None):
-    """差异编辑器左栏要的原始版本：默认 BASE，也可指定版本；未纳管返回空。"""
+    """差异编辑器左栏要的原始版本：默认 BASE，也可指定版本；未纳管返回空。
+    """
     # 日志里的仓库根相对路径以 / 开头，用 ^/ 让 svn 按仓库根取，不当作本地绝对路径。
     target = "^" + rel if rel.startswith("/") else rel
     args = ["cat", "-r", str(rev) if rev else "BASE", "--", target]
@@ -258,7 +265,8 @@ def svn_unadd_args(root, paths):
 
 
 def svn_unadd_paths(state, paths):
-    """取消纳入只认刚纳入、还没提交的路径；改过或已提交的不在这里撤。"""
+    """取消纳入只认刚纳入、还没提交的路径；改过或已提交的不在这里撤。
+    """
     if not paths:
         raise ApiError(400, "没有选中要取消纳入版本控制的路径")
     clean = []
@@ -271,7 +279,8 @@ def svn_unadd_paths(state, paths):
 
 
 def svn_working_revisions(root):
-    """工作副本里每个条目各自的版本；根目录版本只记上次更新位置，判断“这一版在本地”要按文件各自的版本看。"""
+    """工作副本里每个条目各自的版本；根目录版本只记上次更新位置，判断“这一版在本地”要按文件各自的版本看。
+    """
     rc, out, err = svn(["info", "--xml", "-R"], cwd=root)
     if rc != 0:
         raise ApiError(500, err or "svn info 失败")
@@ -292,7 +301,8 @@ def xml_of(out):
 
 
 def svn_revision(root):
-    """工作副本记着的版本号；查不到就返回 None，别把一次失败当成版本变了。"""
+    """工作副本记着的版本号；查不到就返回 None，别把一次失败当成版本变了。
+    """
     try:
         rc, out, _ = svn(["info", "--xml"], cwd=root)
         if rc != 0:
@@ -304,7 +314,8 @@ def svn_revision(root):
 
 
 def svn_log(root, limit):
-    """读日志，并标出哪些提交已经随工作副本更新到了本地。"""
+    """读日志，并标出哪些提交已经随工作副本更新到了本地。
+    """
     entries, _ = svn_log_meta(root, limit)
     return entries
 

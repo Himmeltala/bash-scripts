@@ -14,7 +14,8 @@ _BARE = re.compile(r"^[A-Za-z0-9_-]+$")
 
 
 class Inline(dict):
-    """写成行内表的字典：off = { hit = 0.02, miss = 1.0, output = 4.0 }。"""
+    """写成行内表的字典：off = { hit = 0.02, miss = 1.0, output = 4.0 }。
+    """
 
 
 def _key(name):
@@ -72,7 +73,8 @@ def _write(table, path, out):
 
 
 def dumps(data, header=""):
-    """把嵌套字典写成 TOML 文本；header 原样放在最前面，当作说明注释。"""
+    """把嵌套字典写成 TOML 文本；header 原样放在最前面，当作说明注释。
+    """
     out = []
     if header:
         out.append(header.rstrip("\n"))

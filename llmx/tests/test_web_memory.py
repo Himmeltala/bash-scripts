@@ -1,4 +1,5 @@
-"""用户级 CLAUDE.md 的网页读写与本机限制。"""
+"""用户级 CLAUDE.md 的网页读写与本机限制。
+"""
 
 import os
 import sys

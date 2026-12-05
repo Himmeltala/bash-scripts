@@ -5,7 +5,8 @@
 # @FilePath: \idex\src\idex\web\lsp\protocol.py
 # @Description: LSP 的帧与结果换算：Content-Length 帧、URI、位置、诊断、符号与文本编辑。
 
-"""纯协议层，不拉进程；会话与管理器在这里拿编解码与归一化函数。"""
+"""纯协议层，不拉进程；会话与管理器在这里拿编解码与归一化函数。
+"""
 
 import json
 import os
@@ -16,11 +17,13 @@ MAX_LOCATIONS = 20
 
 
 class LspError(Exception):
-    """LSP 会话出错：超时、服务器退出、回话里带 error。"""
+    """LSP 会话出错：超时、服务器退出、回话里带 error。
+    """
 
 
 class LspUnavailable(LspError):
-    """这种文件没有对应的语言服务器，或者服务器没装。"""
+    """这种文件没有对应的语言服务器，或者服务器没装。
+    """
 
 
 def encode_message(payload):
@@ -29,7 +32,8 @@ def encode_message(payload):
 
 
 def read_message(stream):
-    """读一条 LSP 消息；流结束或头坏了返回 None。"""
+    """读一条 LSP 消息；流结束或头坏了返回 None。
+    """
     headers = {}
     while True:
         line = stream.readline()
@@ -76,7 +80,8 @@ DIAGNOSTIC_LEVELS = {1: "error", 2: "warning", 3: "info", 4: "hint"}
 
 
 def normalize_diagnostics(items):
-    """LSP 的 Diagnostic[] 换成带严重级别与位置的列表。"""
+    """LSP 的 Diagnostic[] 换成带严重级别与位置的列表。
+    """
     out = []
     for item in items or []:
         if not isinstance(item, dict):
@@ -108,7 +113,8 @@ def normalize_diagnostics(items):
 
 
 def normalize_locations(result, root):
-    """把 Location / Location[] / LocationLink[] 换成工作副本相对路径，去重并过滤越界。"""
+    """把 Location / Location[] / LocationLink[] 换成工作副本相对路径，去重并过滤越界。
+    """
     items = []
     if isinstance(result, dict):
         items = [result]
@@ -151,7 +157,8 @@ SYMBOL_KINDS = {
 
 
 def lsp_hover_text(raw):
-    """LSP hover 的 contents（MarkedString / MarkupContent / 数组）换成一段纯文本。"""
+    """LSP hover 的 contents（MarkedString / MarkupContent / 数组）换成一段纯文本。
+    """
     if not isinstance(raw, dict):
         return ""
     contents = raw.get("contents")
@@ -171,7 +178,8 @@ def lsp_hover_text(raw):
 
 
 def normalize_workspace_symbols(raw, root, limit=MAX_LOCATIONS):
-    """workspace/symbol 的结果换成工作副本相对路径；越界条目丢掉。"""
+    """workspace/symbol 的结果换成工作副本相对路径；越界条目丢掉。
+    """
     out = []
     seen = set()
     for item in raw or []:
@@ -213,7 +221,8 @@ def normalize_workspace_symbols(raw, root, limit=MAX_LOCATIONS):
 
 
 def normalize_symbols(raw):
-    """LSP 的 DocumentSymbol[] 或 SymbolInformation[] 摊平成带层级的列表。"""
+    """LSP 的 DocumentSymbol[] 或 SymbolInformation[] 摊平成带层级的列表。
+    """
     out = []
 
     def walk(items, depth):
@@ -260,7 +269,8 @@ MAX_EDIT_FILE = 512 * 1024
 
 
 def position_to_index(text, line, character):
-    """LSP 的行列换成文本下标：行从 0 起，character 按 UTF-16 单元数算。"""
+    """LSP 的行列换成文本下标：行从 0 起，character 按 UTF-16 单元数算。
+    """
     if line < 0 or character < 0:
         raise ValueError("行列不能是负数")
     starts = [0]
@@ -282,7 +292,8 @@ def position_to_index(text, line, character):
 
 
 def apply_text_edits(text, edits):
-    """把一组 LSP 文本改动应用到文本上；范围重叠或越界都报错，不留半份改动。"""
+    """把一组 LSP 文本改动应用到文本上；范围重叠或越界都报错，不留半份改动。
+    """
     spans = []
     for edit in edits:
         rng = edit.get("range") or {}
@@ -309,7 +320,8 @@ def apply_text_edits(text, edits):
 
 
 def normalize_workspace_edit(edit, root):
-    """WorkspaceEdit 换成 [{path, edits}]；建删改名与工作副本外的改动都不接。"""
+    """WorkspaceEdit 换成 [{path, edits}]；建删改名与工作副本外的改动都不接。
+    """
     if not isinstance(edit, dict):
         return []
     grouped = {}
@@ -343,7 +355,8 @@ def normalize_workspace_edit(edit, root):
 
 
 def apply_workspace_edit(root, plan):
-    """把重命名的改动落到磁盘：先把所有文件算好，再逐个替换，改一半好收场。"""
+    """把重命名的改动落到磁盘：先把所有文件算好，再逐个替换，改一半好收场。
+    """
     prepared = []
     summary = []
     for item in plan:
@@ -458,7 +471,8 @@ def _text_edit(value):
 
 
 def normalize_completions(raw):
-    """LSP 的补全结果：接受数组或 CompletionList，最多 200 条。"""
+    """LSP 的补全结果：接受数组或 CompletionList，最多 200 条。
+    """
     if isinstance(raw, dict):
         items = raw.get("items")
         incomplete = bool(raw.get("isIncomplete"))
@@ -495,7 +509,8 @@ def normalize_completions(raw):
 
 
 def normalize_format_edits(raw):
-    """整份格式化的 TextEdit 列表，丢掉缺字段与负行列的条目。"""
+    """整份格式化的 TextEdit 列表，丢掉缺字段与负行列的条目。
+    """
     if not isinstance(raw, list):
         return []
     out = []

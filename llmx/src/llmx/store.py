@@ -66,18 +66,21 @@ ON CONFLICT (source, session) DO UPDATE SET last_at = excluded.last_at
 
 
 def _migrate(con: sqlite3.Connection) -> None:
-    """老账本没有 api 列，补上；已有记录留空，出表时按当前配置回填。"""
+    """老账本没有 api 列，补上；已有记录留空，出表时按当前配置回填。
+    """
     columns = {row[1] for row in con.execute("pragma table_info(request)")}
     if "api" not in columns:
         con.execute("alter table request add column api text not null default ''")
 
 
 class StoreError(Exception):
-    """账本读不了、写不了时抛出，CLI 会降级成警告。"""
+    """账本读不了、写不了时抛出，CLI 会降级成警告。
+    """
 
 
 class Store:
-    """账本句柄，按需建库，用完关掉。"""
+    """账本句柄，按需建库，用完关掉。
+    """
 
     def __init__(self, path: Path, tz: ZoneInfo) -> None:
         self.path = path
@@ -175,7 +178,8 @@ class Store:
         return int(row[0] or 0) if row else 0
 
     def sources_with_rows(self, sources: Iterable[str]) -> set[str]:
-        """账本里已经有请求行的来源；一个来源一条都没有时，这一轮要全量补一次。"""
+        """账本里已经有请求行的来源；一个来源一条都没有时，这一轮要全量补一次。
+        """
         wanted = tuple(sources)
         if not wanted:
             return set()
@@ -190,7 +194,8 @@ class Store:
         return {str(row[0]) for row in rows}
 
     def touch(self, batches: dict[str, dict[str, list[Record]]]) -> None:
-        """只更新会话的最后采集时间，不重写请求行；没有变化的会话也照常记一次。"""
+        """只更新会话的最后采集时间，不重写请求行；没有变化的会话也照常记一次。
+        """
         now = int(time.time() * 1000)
         items = [
             (source, session, now)
@@ -211,7 +216,8 @@ class Store:
         start: int | None = None,
         end: int | None = None,
     ) -> list[Record]:
-        """账本里的请求，折算成与现扫同形的 Record；start 与 end 是毫秒时间戳，前闭后开。"""
+        """账本里的请求，折算成与现扫同形的 Record；start 与 end 是毫秒时间戳，前闭后开。
+        """
         wanted = tuple(sources)
         if not wanted:
             return []
@@ -255,7 +261,8 @@ class Store:
         ]
 
     def forget(self, sessions: Iterable[tuple[str, str]]) -> int:
-        """删掉指定会话的记录，返回删了多少行。"""
+        """删掉指定会话的记录，返回删了多少行。
+        """
         items = list(sessions)
         if not items:
             return 0
@@ -273,7 +280,8 @@ class Store:
             raise StoreError(f"写账本失败: {exc}") from exc
 
     def stale(self, sources: Iterable[str], keep_days: int) -> list[tuple[str, str]]:
-        """超过 keep_days 天没再采到的会话；按请求时间算而非采集时间，否则老会话反复被扫到就永远清不掉。"""
+        """超过 keep_days 天没再采到的会话；按请求时间算而非采集时间，否则老会话反复被扫到就永远清不掉。
+        """
         wanted = tuple(sources)
         if not wanted:
             return []
@@ -291,7 +299,8 @@ class Store:
         return [(str(row[0]), str(row[1])) for row in rows]
 
     def clear(self, sources: Iterable[str] | None = None) -> None:
-        """清空账本，sources 为空时全部清掉，rebuild 用。"""
+        """清空账本，sources 为空时全部清掉，rebuild 用。
+        """
         wanted = tuple(sources or ())
         try:
             with self.con:
@@ -337,7 +346,8 @@ class Store:
         }
 
     def models(self) -> list[str]:
-        """账本里出现过的模型名，用来看还有哪些没配价格。"""
+        """账本里出现过的模型名，用来看还有哪些没配价格。
+        """
         try:
             rows = self.con.execute("select distinct model from request").fetchall()
         except sqlite3.Error as exc:
