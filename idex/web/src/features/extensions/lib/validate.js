@@ -68,7 +68,8 @@ function validIconSet(item) {
   return !!item && typeof item === 'object'
     && (typeof item.resolve === 'function'
       || typeof item.names === 'object'
-      || typeof item.extensions === 'object')
+      || typeof item.extensions === 'object'
+      || typeof item.folders === 'object')
 }
 
 // 认识的贡献点按形状校验，新增的点先原样放行。

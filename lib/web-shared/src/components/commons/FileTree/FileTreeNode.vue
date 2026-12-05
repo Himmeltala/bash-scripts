@@ -166,19 +166,18 @@ function onDrop(event) {
 const open = computed(() => props.expanded[key.value] === true)
 const state = computed(() => props.cache[key.value] || EMPTY)
 
-const file = computed(() => {
-  if (isDir.value) return null
+// 目录也给扩展一次机会：state 里带上收起还是展开；没命中再回落到内置文件夹图标。
+const iconInfo = computed(() => {
   const name = props.nameOf(props.node)
-  return props.iconOf ? props.iconOf(name) : fileIcon(name)
+  const hit = props.iconOf ? props.iconOf(name, { dir: isDir.value, open: open.value }) : null
+  if (isDir.value) {
+    if (hit && hit.icon) return hit
+    return { icon: open.value ? 'mdi-folder-open-outline' : 'mdi-folder-outline', color: '' }
+  }
+  return hit || fileIcon(name)
 })
-const icon = computed(() => {
-  if (isDir.value) return open.value ? 'mdi-folder-open-outline' : 'mdi-folder-outline'
-  return file.value.icon
-})
-const iconStyle = computed(() => {
-  if (isDir.value) return null
-  return file.value.color ? { color: file.value.color } : null
-})
+const icon = computed(() => iconInfo.value.icon)
+const iconStyle = computed(() => (iconInfo.value.color ? { color: iconInfo.value.color } : null))
 
 function onRowClick(event) {
   // Ctrl/Cmd 点行只切换多选，不展开也不打开。

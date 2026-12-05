@@ -97,10 +97,24 @@ export interface ViewerView {
   load: () => Promise<unknown>
 }
 
+export interface IconRule {
+  icon: string
+  color?: string
+}
+
+export interface IconResolveState {
+  dir: boolean
+  open: boolean
+}
+
 export interface IconSet {
-  names?: Record<string, { icon: string; color?: string }>
-  extensions?: Record<string, { icon: string; color?: string }>
-  default?: { icon: string; color?: string }
+  names?: Record<string, IconRule>
+  extensions?: Record<string, IconRule>
+  /** 目录图标：展开与收起各一个；不写就回落内置文件夹图标。 */
+  folders?: { open?: IconRule; closed?: IconRule }
+  default?: IconRule
+  /** 自定义解析；目录与展开状态在 state 里。返空时回落上面几张表与共享库。 */
+  resolve?: (name: string, state: IconResolveState) => IconRule | null | undefined
 }
 
 export interface StatusbarItem {
