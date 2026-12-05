@@ -159,129 +159,44 @@
       <SplitHandle axis="x" :active="resizing" @start="startSplit" @reset="resetSplit" />
 
       <div class="main">
-        <div v-if="tabs.length" ref="tabbarRef" class="tabbar">
-          <div
-            v-for="(tab, index) in tabs"
-            :key="tab.path"
-            class="tab"
-            :class="{
-              active: tab.path === activePath,
-              dragging: tabDrag.active && tabDrag.path === tab.path,
-              'drop-before': tabDrag.active && tabDrag.drop === index,
-              'drop-after':
-                tabDrag.active && tabDrag.drop === tabs.length && index === tabs.length - 1,
-            }"
-            :data-path="tab.path"
-            :title="tab.path"
-            @click="onTabClick(tab)"
-            @pointerdown="onTabPointerDown(tab, $event)"
-            @mousedown.middle.prevent="closeTab(tab)"
-            @contextmenu.prevent="openTabMenu(tab, $event)"
-          >
-            <v-icon
-              size="14"
-              class="tab-icon"
-              :style="tabIcon(tab).color ? { color: tabIcon(tab).color } : null"
-            >
-              {{ tabIcon(tab).icon }}
-            </v-icon>
-            <span class="tab-name">{{ tab.name }}</span>
-            <span v-if="tab.dirty" class="tab-dirty" title="还没保存" />
-            <span v-if="tab.stale" class="tab-stale" title="磁盘上已更新，点页签重新载入" />
-            <button
-              class="tab-close"
-              type="button"
-              :title="`关闭 ${tab.name}`"
-              @click.stop="closeTab(tab)"
-            >
-              <v-icon size="14">mdi-close</v-icon>
-            </button>
-          </div>
-        </div>
+        <BrowseTabBar
+          ref="tabbarRef"
+          :tabs="tabs"
+          :active-path="activePath"
+          :drag="tabDrag"
+          :icon-of="tabIcon"
+          @select="onTabClick"
+          @pointer-down="onTabPointerDown"
+          @close="closeTab"
+          @menu="openTabMenu"
+        />
 
         <div class="panes">
-          <template v-if="tabs.length">
-            <div
-              v-for="tab in tabs"
-              v-show="tab.path === activePath"
-              :key="tab.path"
-              class="pane"
-            >
-              <component
-                :is="viewerFor(tab)"
-                v-if="viewerFor(tab) && !sourceView.has(tab.path)"
-                :key="`preview:${tab.path}`"
-                :url="viewerUrl(tab)"
-                :name="tab.name"
-                :path="tab.path"
-                :size="tab.size"
-                :settings="viewerSettings(tab.path)"
-                :services="viewerServices(tab.path)"
-                @source="toggleSource(tab.path)"
-              />
-              <EmptyState
-                v-else-if="isHeldNode(tab)"
-                icon="mdi-file-hidden"
-                :icon-size="28"
-                :path="tab.path"
-                :hint="`这个文件有 ${formatBytes(tab.size)}，超过 ${formatBytes(PREVIEW_MAX)} 的预览上限，默认不加载。`"
-                action="下载文件"
-                action-icon="mdi-download"
-                @action="downloadHeld"
-              />
-              <template v-else>
-                <FileEditor
-                  :ref="(el) => setEditor(tab.path, el)"
-                  :root-name="rootName"
-                  :size="tab.size"
-                  :loader="loadFile"
-                  :saver="saveFile"
-                  :initial-mode="preferences.markdownMode"
-                  @mode-change="rememberViewMode"
-                  @saved="onSaved"
-                  @dirty="(on) => setDirty(tab.path, on)"
-                  @edit="onEdit"
-                >
-                  <template v-if="viewerFor(tab)" #head-actions>
-                    <v-btn
-                      size="small"
-                      variant="text"
-                      color="primary"
-                      @click="toggleSource(tab.path)"
-                    >
-                      {{ viewerLabel(tab) }}
-                    </v-btn>
-                  </template>
-                  <template #editor="{ value, update, register }">
-                    <CodeEditorShell
-                      :model-value="value"
-                      @update:model-value="update"
-                      :path="tab.path"
-                      :minimap="editorSettings.minimap"
-                      :minimap-width="editorSettings.minimapWidth"
-                      :minimap-text-opacity="editorSettings.minimapTextOpacity"
-                      :minimap-row="editorSettings.minimapRow"
-                      :minimap-syntax="editorSettings.minimapSyntax"
-                      :register="register"
-                      :markers="markers"
-                      :can-define="canDefine"
-                      v-bind="editorViewProps"
-                      @definition="onDefinition"
-                      @menu="openSymbolMenu"
-                      @rename="openRename"
-                      @caret="onCaret"
-                      @edit="onEdit"
-                      @hover="onHover"
-                      @hover-end="onHoverEnd"
-                      @diffhunk="openDiffHunk"
-                    />
-                  </template>
-                </FileEditor>
-              </template>
-            </div>
-          </template>
+          <BrowsePane
+            v-for="tab in tabs"
+            v-show="tab.path === activePath"
+            :key="tab.path"
+            :tab="tab"
+            :mode="paneMode(tab)"
+            :viewer="viewerPane(tab)"
+            :held="heldPane(tab)"
+            :editor="editorPane(tab)"
+            @source="toggleSource(tab.path)"
+            @download="downloadHeld"
+            @mode-change="rememberViewMode"
+            @saved="onSaved"
+            @dirty="setDirty"
+            @edit="onEdit"
+            @definition="onDefinition"
+            @menu="openSymbolMenu"
+            @rename="openRename"
+            @caret="onCaret"
+            @hover="onHover"
+            @hover-end="onHoverEnd"
+            @diffhunk="openDiffHunk"
+          />
           <EmptyState
-            v-else
+            v-if="!tabs.length"
             icon="mdi-file-outline"
             hint="从左边选一个文件，右边显示它的内容。"
           />
@@ -289,26 +204,17 @@
       </div>
     </div>
 
-    <div v-if="activePath" class="statusbar">
-      <button type="button" class="cell link" title="跳到行（Ctrl+G）" @click="openGotoLine">
-        {{ caret.line }}:{{ caret.column }}
-      </button>
-      <span class="cell">{{ languageLabel }}</span>
-      <span class="cell" :class="{ muted: !serverReady }" :title="serverTitle">{{ serverLabel }}</span>
-      <!-- 扩展往状态栏放的小条目。 -->
-      <button
-        v-for="item in statusbarItems"
-        :key="item.id"
-        type="button"
-        class="cell link"
-        :title="item.title || item.text || ''"
-        @click="runStatusbarItem(item)"
-      >
-        <v-icon v-if="item.icon" size="14" class="mr-1">{{ item.icon }}</v-icon>{{ item.text || item.title }}
-      </button>
-      <v-spacer />
-      <span class="cell">UTF-8</span>
-    </div>
+    <BrowseStatusBar
+      :visible="!!activePath"
+      :caret="caret"
+      :language-label="languageLabel"
+      :server-ready="serverReady"
+      :server-label="serverLabel"
+      :server-title="serverTitle"
+      :items="statusbarItems"
+      @goto="openGotoLine"
+      @run="runStatusbarItem"
+    />
 
     <NameDialog
       v-model="nameAsk.on"
@@ -489,6 +395,9 @@ import { FileEditor, FileTree, copyText, fileIcon } from '@bash-scripts/web-shar
 import { EmptyState, LoadingState, SplitHandle } from '@bash-scripts/web-shared/layouts'
 import { ContextMenu } from '@bash-scripts/web-shared/feedbacks'
 import './dialogs/dialogStyles.css'
+import BrowseTabBar from './BrowseTabBar.vue'
+import BrowseStatusBar from './BrowseStatusBar.vue'
+import BrowsePane from './BrowsePane.vue'
 import NameDialog from './dialogs/NameDialog.vue'
 import DeleteDialog from './dialogs/DeleteDialog.vue'
 import SelectionDeleteDialog from './dialogs/SelectionDeleteDialog.vue'
@@ -619,6 +528,43 @@ function viewerComponent(item) {
   if (!item) return null
   if (!viewerCache.has(item.id)) viewerCache.set(item.id, defineAsyncComponent(item.load))
   return viewerCache.get(item.id)
+}
+
+// 内容区分三种形态：扩展预览、过大文件占位、编辑器。各自要的数据在这里打包。
+function paneMode(tab) {
+  if (viewerFor(tab) && !sourceView.has(tab.path)) return 'viewer'
+  if (isHeldNode(tab)) return 'held'
+  return 'editor'
+}
+
+function viewerPane(tab) {
+  const component = viewerFor(tab)
+  if (!component) return null
+  return {
+    component,
+    url: viewerUrl(tab),
+    settings: viewerSettings(tab.path),
+    services: viewerServices(tab.path),
+  }
+}
+
+function heldPane(tab) {
+  return isHeldNode(tab) ? { size: tab.size, max: PREVIEW_MAX } : null
+}
+
+function editorPane(tab) {
+  return {
+    rootName: rootName.value,
+    loader: loadFile,
+    saver: saveFile,
+    initialMode: preferences.markdownMode,
+    settings: editorSettings.value,
+    markers: markers.value,
+    canDefine,
+    viewProps: editorViewProps.value,
+    headAction: viewerFor(tab) ? viewerLabel(tab) : '',
+    setEditor,
+  }
 }
 // 预览切回源码的页签；不改源码的类型一直走预览。
 const sourceView = reactive(new Set())
@@ -864,7 +810,7 @@ function tabIcon(tab) {
 async function locate(path) {
   if (!path) return
   await nextTick()
-  const rows = tabbarRef.value?.querySelectorAll('[data-path]')
+  const rows = tabbarRef.value?.rootEl?.querySelectorAll('[data-path]')
   for (const el of rows || []) {
     if (el.dataset.path !== path) continue
     el.scrollIntoView({ block: 'nearest', inline: 'nearest' })
@@ -1549,7 +1495,7 @@ const { activateTab } = diskSync
 // 页签拖拽的按住、落点与切换都在组合式函数里。
 const tabDragApi = useBrowseTabDrag({
   tabs,
-  tabbar: tabbarRef,
+  tabbar: () => tabbarRef.value?.rootEl || null,
   activate: activateTab,
   move: moveTab,
 })
@@ -1764,35 +1710,6 @@ onBeforeUnmount(() => {
 .busy {
   flex: 0 0 auto;
   margin-right: 4px;
-}
-.statusbar {
-  flex: 0 0 auto;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 2px 12px;
-  border-top: 1px solid rgba(var(--v-theme-on-surface), 0.12);
-  background: rgba(var(--v-theme-on-surface), 0.03);
-  font-size: 0.72rem;
-  color: rgb(var(--v-theme-on-surface-variant));
-}
-.cell {
-  flex: 0 0 auto;
-}
-.cell.link {
-  padding: 0 2px;
-  border: 0;
-  border-radius: 4px;
-  background: none;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-}
-.cell.link:hover {
-  background: rgba(var(--v-theme-on-surface), 0.08);
-}
-.cell.muted {
-  color: rgb(var(--v-theme-warning));
 }
 .problems-btn {
   min-width: 0;
@@ -2015,113 +1932,10 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
 }
-.tabbar {
-  flex: 0 0 auto;
-  display: flex;
-  overflow-x: auto;
-  border-bottom: 1px solid rgba(var(--v-theme-on-surface), 0.12);
-}
-.tabbar::-webkit-scrollbar {
-  height: 6px;
-}
-.tab {
-  position: relative;
-  flex: 0 0 auto;
-  max-width: 220px;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 6px 6px 10px;
-  border-right: 1px solid rgba(var(--v-theme-on-surface), 0.1);
-  color: rgb(var(--v-theme-on-surface-variant));
-  font-size: 0.78rem;
-  cursor: pointer;
-  user-select: none;
-}
-.tab.dragging {
-  opacity: 0.45;
-}
-.tab.drop-before::before,
-.tab.drop-after::after {
-  content: '';
-  position: absolute;
-  top: 4px;
-  bottom: 4px;
-  width: 2px;
-  border-radius: 1px;
-  background: rgb(var(--v-theme-primary));
-}
-.tab.drop-before::before {
-  left: -1px;
-}
-.tab.drop-after::after {
-  right: -1px;
-}
-body.browse-tab-dragging .tab {
-  cursor: grabbing;
-}
-.tab:hover {
-  background: rgba(var(--v-theme-on-surface), 0.06);
-}
-.tab.active {
-  color: rgb(var(--v-theme-on-surface));
-  background: rgb(var(--v-theme-surface));
-  box-shadow: inset 0 -2px 0 rgb(var(--v-theme-primary));
-}
-.tab-icon {
-  flex: 0 0 auto;
-}
-.tab-name {
-  flex: 0 1 auto;
-  min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.tab-dirty {
-  flex: 0 0 auto;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: rgb(var(--v-theme-modified));
-}
-.tab-stale {
-  flex: 0 0 auto;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: rgb(var(--v-theme-primary));
-}
-.tab-close {
-  flex: 0 0 auto;
-  display: flex;
-  padding: 1px;
-  border: 0;
-  border-radius: 4px;
-  background: none;
-  color: inherit;
-  opacity: 0;
-  cursor: pointer;
-}
-.tab:hover .tab-close,
-.tab.active .tab-close {
-  opacity: 0.7;
-}
-.tab .tab-close:hover {
-  opacity: 1;
-  background: rgba(var(--v-theme-on-surface), 0.12);
-}
 .panes {
   flex: 1 1 auto;
   min-height: 0;
   display: flex;
-}
-.pane {
-  flex: 1 1 auto;
-  min-width: 0;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
 }
 .tree {
   width: var(--tree-width, 300px);

@@ -54,7 +54,8 @@ export function useBrowseTabDrag({ tabs, tabbar, activate, move }) {
   }
 
   function updateDrop(x) {
-    const nodes = tabbar.value ? [...tabbar.value.querySelectorAll('.tab')] : []
+    const root = tabbar()
+    const nodes = root ? [...root.querySelectorAll('.tab')] : []
     let drop = nodes.length
     for (const [index, node] of nodes.entries()) {
       const rect = node.getBoundingClientRect()
