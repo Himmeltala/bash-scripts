@@ -87,24 +87,27 @@
           :class="{
             dir: row.type === 'dir',
             file: row.type === 'file',
-            active: row.type === 'file' && activePath === row.path,
+            picked: row.type === 'file' && activePath === row.path,
           }"
-          :style="{ paddingLeft: `${6 + Math.min(row.depth, 4) * 12}px` }"
+          :style="{ paddingLeft: `${4 + row.depth * 18}px` }"
           :title="row.path"
           @click="onResultRow(row)"
         >
-          <v-icon v-if="row.type === 'dir'" size="16" class="sicon">
-            {{ collapsedDirs.has(row.path) ? 'mdi-chevron-right' : 'mdi-chevron-down' }}
-          </v-icon>
-          <v-icon
-            v-else
-            size="16"
-            class="sicon"
-            :style="iconOf(row).color ? { color: iconOf(row).color } : null"
-          >
-            {{ iconOf(row).icon }}
-          </v-icon>
-          <span class="sname mono">{{ row.name }}</span>
+          <template v-if="row.type === 'dir'">
+            <v-icon size="16" class="sarrow">
+              {{ collapsedDirs.has(row.path) ? 'mdi-chevron-right' : 'mdi-chevron-down' }}
+            </v-icon>
+            <v-icon size="16" class="sfolder" :style="folderIcon(row).color ? { color: folderIcon(row).color } : null">
+              {{ folderIcon(row).icon }}
+            </v-icon>
+          </template>
+          <template v-else>
+            <span class="sarrow-space" />
+            <v-icon size="16" class="sicon" :style="fileIcon(row).color ? { color: fileIcon(row).color } : null">
+              {{ fileIcon(row).icon }}
+            </v-icon>
+          </template>
+          <span class="sname">{{ row.name }}</span>
           <span v-if="row.type === 'file' && row.hits.length > 1" class="scount">
             {{ row.hits.length }}
           </span>
@@ -113,7 +116,7 @@
           v-for="hit in row.hits || []"
           :key="hit.line"
           class="shit"
-          :style="{ paddingLeft: `${20 + Math.min(row.depth, 4) * 12}px` }"
+          :style="{ paddingLeft: `${4 + row.depth * 18 + 36}px` }"
           @click="openResultHit(row, hit)"
         >
           <span class="shit-line mono">{{ hit.line }}</span>
@@ -224,6 +227,21 @@ const {
   cancel: cancelHover,
   dispose: disposeHover,
 } = useBrowseHover({ wsId: () => props.ws.id })
+
+// 搜索结果的图标与主树一致：文件走主题表，目录按展开状态取，没命中回落内置文件夹。
+function fileIcon(row) {
+  return props.iconOf(String(row.name || row.path), { dir: false }) || { icon: 'mdi-file-outline', color: '' }
+}
+
+function folderIcon(row) {
+  const open = !collapsedDirs.value.has(row.path)
+  return (
+    props.iconOf(String(row.name || row.path), { dir: true, open }) || {
+      icon: open ? 'mdi-folder-open-outline' : 'mdi-folder-outline',
+      color: '',
+    }
+  )
+}
 
 function openSearch() {
   searchOpen.value = true
@@ -394,29 +412,35 @@ defineExpose({
 .srow {
   display: flex;
   align-items: center;
-  gap: 6px;
-  min-height: 26px;
-  padding: 3px 6px;
+  gap: 2px;
+  min-height: 28px;
+  padding-right: 8px;
   border-radius: 6px;
-  font-size: 0.78rem;
+  font-size: 0.84rem;
   cursor: pointer;
 }
 .srow:hover {
   background: rgba(var(--v-theme-on-surface), 0.06);
 }
-.srow.active {
-  background: rgba(var(--v-theme-primary), 0.14);
+.srow.picked {
+  outline: 1px dashed rgb(var(--v-theme-primary));
+  outline-offset: -1px;
+  background: rgba(var(--v-theme-primary), 0.12);
 }
 .srow.dir {
-  min-height: 23px;
-  padding-top: 1px;
-  padding-bottom: 1px;
-  font-size: 0.72rem;
-  font-weight: 500;
-  color: rgb(var(--v-theme-on-surface-variant));
+  font-size: 0.84rem;
+  font-weight: 400;
+  color: inherit;
 }
-.srow.dir .sicon {
-  opacity: 0.75;
+.sarrow {
+  flex: 0 0 auto;
+}
+.sarrow-space {
+  flex: 0 0 16px;
+}
+.sfolder {
+  flex: 0 0 auto;
+  color: rgb(var(--v-theme-primary));
 }
 .sicon {
   flex: 0 0 auto;
@@ -448,7 +472,7 @@ defineExpose({
   padding: 2px 8px 2px 6px;
   border-left: 2px solid rgba(var(--v-theme-primary), 0.22);
   border-radius: 0 6px 6px 0;
-  font-size: 0.72rem;
+  font-size: 0.74rem;
   cursor: pointer;
 }
 .shit:hover {
