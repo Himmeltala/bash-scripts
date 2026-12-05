@@ -42,7 +42,7 @@
                   : '这个工作副本里没有可打开的文件。'
             "
           />
-          <div v-else class="quick-list">
+          <div v-else ref="listRef" class="quick-list">
             <button
               v-for="(item, index) in results"
               :key="item.key"
@@ -96,6 +96,7 @@ const commands = useCommandsStore()
 const filter = ref('')
 const active = ref(0)
 const inputRef = ref(null)
+const listRef = ref(null)
 const loading = ref(false)
 const error = ref('')
 const prepared = ref([])
@@ -161,6 +162,15 @@ function move(step) {
   const count = results.value.length
   if (!count) return
   active.value = (active.value + step + count) % count
+  nextTick(scrollActiveIntoView)
+}
+
+// 键盘选择移出可见区时把当前行滚进列表，只滚最近的容器，不动页面。
+function scrollActiveIntoView() {
+  const list = listRef.value
+  if (!list) return
+  const row = list.children[active.value]
+  if (row) row.scrollIntoView({ block: 'nearest' })
 }
 
 async function loadFiles() {
@@ -230,6 +240,7 @@ watch(
 
 watch(filter, () => {
   active.value = 0
+  nextTick(scrollActiveIntoView)
 })
 
 watch(results, (rows) => {
