@@ -109,11 +109,13 @@ test('状态栏条目也校验', () => {
     contributes: {
       'statusbar.items': [
         { id: 'ok', text: '示例', run: () => {} },
+        { id: 'dynamic', text: () => '实时', run: () => {} },
+        { id: 'custom', component: { load: async () => ({}) }, run: () => {} },
         { id: 'no-run', text: '缺命令' },
       ],
     },
   })
-  assert.equal(extension.contributes['statusbar.items'].length, 1)
+  assert.equal(extension.contributes['statusbar.items'].length, 3)
   assert.equal(warnings.length, 1)
 })
 

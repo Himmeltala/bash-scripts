@@ -7,7 +7,9 @@
  * @Description: 扩展给的编辑器装饰：行样式、行尾文字、区间下划线与 gutter 标记。
  */
 
+import { shallowReactive } from 'vue'
 import { RangeSet, StateEffect, StateField } from '@codemirror/state'
+import { lazyComponentOf } from '../../extensions/lib/lazyComponent.js'
 import { Decoration, EditorView, GutterMarker, WidgetType, gutter } from '@codemirror/view'
 
 const setExtDecorations = StateEffect.define()
@@ -25,6 +27,46 @@ function classNames(base, extra) {
   return extra ? `${base} ${extra}` : base
 }
 
+// 悬停卡片的插槽状态：宿主只管定位与挂载，卡片 UI 由插件自己的组件画。
+export const extHoverState = shallowReactive({
+  visible: false,
+  left: 0,
+  top: 0,
+  rectTop: 0,
+  rectBottom: 0,
+  component: null,
+  props: {},
+})
+
+let hoverTimer = 0
+
+function hideExtHover() {
+  clearTimeout(hoverTimer)
+  extHoverState.visible = false
+}
+
+function showExtHover(target, payload) {
+  clearTimeout(hoverTimer)
+  hoverTimer = window.setTimeout(() => {
+    const rect = target.getBoundingClientRect()
+    const component = lazyComponentOf(payload.load)
+    if (!component) return
+    extHoverState.left = Math.max(rect.left, 8)
+    extHoverState.top = rect.bottom + 6
+    extHoverState.rectTop = rect.top
+    extHoverState.rectBottom = rect.bottom
+    extHoverState.component = component
+    extHoverState.props = payload.props || {}
+    extHoverState.visible = true
+  }, 180)
+}
+
+// 行尾文字与 gutter 标记共用：元素自己挂进出事件，重绘后自动跟着新的 DOM。
+function bindExtHover(el, payload) {
+  el.addEventListener('mouseenter', () => showExtHover(el, payload))
+  el.addEventListener('mouseleave', hideExtHover)
+}
+
 // 行尾的一段文字：Git blame、行内提示之类都从这里画。
 class ExtTextWidget extends WidgetType {
   constructor(spec) {
@@ -32,6 +74,7 @@ class ExtTextWidget extends WidgetType {
     this.text = String(spec.text || '')
     this.className = classNames('cm-ext-widget', spec.class || '')
     this.title = String(spec.title || '')
+    this.hover = spec.hover || null
     this.style = styleText(spec.style)
   }
 
@@ -46,7 +89,12 @@ class ExtTextWidget extends WidgetType {
     const span = document.createElement('span')
     span.className = this.className
     span.textContent = this.text
-    if (this.title) span.title = this.title
+    // 有结构化卡片就不再用原生 title，免得两个提示叠着。
+    if (this.hover) {
+      bindExtHover(span, this.hover)
+    } else if (this.title) {
+      span.title = this.title
+    }
     if (this.style) span.setAttribute('style', this.style)
     return span
   }
@@ -58,6 +106,7 @@ class ExtGutterMark extends GutterMarker {
     this.text = String(spec.text || '')
     this.className = classNames('cm-ext-gutter-mark', spec.class || '')
     this.title = String(spec.title || '')
+    this.hover = spec.hover || null
     this.style = styleText(spec.style)
   }
 
@@ -72,7 +121,11 @@ class ExtGutterMark extends GutterMarker {
     const span = document.createElement('span')
     span.className = this.className
     span.textContent = this.text
-    if (this.title) span.title = this.title
+    if (this.hover) {
+      bindExtHover(span, this.hover)
+    } else if (this.title) {
+      span.title = this.title
+    }
     if (this.style) span.setAttribute('style', this.style)
     return span
   }

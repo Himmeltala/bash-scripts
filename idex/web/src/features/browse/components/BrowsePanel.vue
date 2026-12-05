@@ -283,6 +283,7 @@ import { SYMBOL_MENU, TAB_MENU } from '../lib/browseMenus'
 import { editorHost, extensionHost } from '../../extensions/index.js'
 import { iconResolver, themedIconSets } from '../../extensions/lib/fileIcons.js'
 import { extensionServices, extensionServicesFor } from '../../extensions/lib/services.js'
+import { lazyComponentOf } from '../../extensions/lib/lazyComponent.js'
 import { emitEvent } from '../../extensions/lib/events.js'
 import { activeFile } from '../lib/activeFile.js'
 import { runEditorCommand } from '../../editor/core/commandBridge.js'
@@ -339,6 +340,7 @@ const {
   activeTab,
   drafts,
   editorOf,
+  editorVersion,
   setEditor,
   takeDrafts,
   restoreDraft,
@@ -541,8 +543,11 @@ const editorViewProps = computed(() => ({
   theme: editorSettings.value.theme,
   diff: diffCache.value,
   // 扩展装饰：行样式、行尾文字与 gutter，输入停下再由编辑器来问。
-  decorate: (path, text) =>
-    extensionHost.decorations({ wsId: props.ws.id, path, text }, extensions.installed),
+  decorate: (path, text, line) =>
+    editorHost.decorations(
+      { wsId: props.ws.id, path, text, line },
+      extensions.installed,
+    ),
 }))
 
 const gotoOpen = ref(false)
@@ -1317,22 +1322,65 @@ const {
 // 回来时把树摊回原来的层次，读出停着的那一个页签，草稿跟着放回去；其余页签等点开再读。
 // 浏览页给扩展的常用能力：发提示、按行打开文件。
 
-// 状态栏上的扩展条目，点一下执行自己的命令。
+// 状态栏上的扩展条目，点一下执行自己的命令。文案可以是函数，跟着当前文件变。
 const statusbarEntries = computed(() =>
   extensionHost
     .contributions('statusbar.items', extensions.installed)
-    .filter(({ value }) => value && value.id && (value.text || value.title)),
+    .filter(({ value }) => value && value.id && (value.text || value.title || value.component)),
 )
-const statusbarItems = computed(() => statusbarEntries.value.map(({ value }) => value))
+
+const activeEditorText = computed(() => {
+  // 实例挂上来之后才算得到内容；序号让它跟着登记变化重算。
+  editorVersion.value
+  const path = activePath.value
+  if (!path) return ''
+  const editor = editorOf(path)
+  return editor && editor.path ? editor.text : ''
+})
+
+function statusbarContext(extensionId) {
+  const entry = statusbarEntries.value.find(({ extension }) => extension.id === extensionId)
+  const editor = activePath.value ? editorOf(activePath.value) : null
+  return {
+    wsId: props.ws.id,
+    path: activePath.value,
+    text: activeEditorText.value,
+    // 磁盘上的换行风格：编辑器草稿里已经统一成 \n。
+    newline: editor && editor.newline ? editor.newline : '',
+    settings: entry ? extensionHost.settingsOf(entry.extension) : { get: () => undefined },
+    services: extensionId ? extensionServicesFor(extensionId) : extensionServices(),
+  }
+}
+
+const statusbarItems = computed(() =>
+  statusbarEntries.value
+    .map(({ extension, value }) => {
+      const ctx = statusbarContext(extension.id)
+      try {
+        const text = typeof value.text === 'function' ? value.text(ctx) : value.text
+        const title = typeof value.title === 'function' ? value.title(ctx) : value.title
+        // 插件给了组件就整块交给它画；没给才用 text / icon 的通用样子。
+        const component = value.component ? lazyComponentOf(value.component.load) : null
+        if (!text && !title && !component) return null
+        return {
+          ...value,
+          extension: extension.id,
+          text: String(text || ''),
+          title: String(title || ''),
+          component,
+          props: component ? value.component.props || {} : {},
+        }
+      } catch (err) {
+        console.warn(`[idex] 扩展 ${extension.id} 的状态栏条目 ${value.id} 出错`, err)
+        return null
+      }
+    })
+    .filter(Boolean),
+)
 
 function runStatusbarItem(item) {
-  const entry = statusbarEntries.value.find(({ value }) => value === item)
   try {
-    item.run({
-      wsId: props.ws.id,
-      path: activePath.value,
-      services: entry ? extensionServicesFor(entry.extension.id) : extensionServices(),
-    })
+    item.run(statusbarContext(item.extension || ''))
   } catch (err) {
     toast(err && err.message ? err.message : '扩展命令出错', 'error')
   }

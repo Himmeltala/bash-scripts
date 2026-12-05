@@ -22,7 +22,9 @@ sys.path.insert(0, str(HERE.parent.parent / "lib" / "py-shared" / "services"))
 sys.path.insert(0, str(WEB))
 
 from terminal import ws
+from terminal.routes import TerminalRoutes
 from terminal.service import TerminalSession
+from web import ApiError
 
 
 def client_frame(opcode, payload, *, fin=True, mask=b"\x01\x02\x03\x04"):
@@ -140,6 +142,51 @@ class TerminalSessionTest(unittest.TestCase):
                 self.assertEqual(session.chunks_since(before), [])
             finally:
                 session.close()
+
+    def test_session_starts_in_given_dir(self):
+        with tempfile.TemporaryDirectory() as root:
+            sub = Path(root) / "src"
+            sub.mkdir()
+            session = TerminalSession("w3", str(sub), 80, 24)
+            try:
+                self.wait_for(session, b"$")
+                self.assertTrue(session.write(b"printf '__idex_cwd__%s\\n' \"$PWD\"\n"))
+                self.wait_for(
+                    session,
+                    b"__idex_cwd__" + os.path.realpath(sub).encode(),
+                )
+            finally:
+                session.close()
+
+
+class TerminalDirTest(unittest.TestCase):
+    def make_routes(self, root):
+        routes = TerminalRoutes()
+        workspace = {"id": "w", "root": str(root)}
+        return routes, workspace
+
+    def test_relative_dir_inside_workspace(self):
+        with tempfile.TemporaryDirectory() as root:
+            sub = Path(root) / "src"
+            sub.mkdir()
+            routes, workspace = self.make_routes(root)
+            found = routes._terminal_dir(workspace, {"dir": ["src"]})
+            self.assertEqual(found, os.path.realpath(sub))
+
+    def test_missing_dir_raises(self):
+        with tempfile.TemporaryDirectory() as root:
+            routes, workspace = self.make_routes(root)
+            with self.assertRaises(ApiError):
+                routes._terminal_dir(workspace, {"dir": ["nope"]})
+
+    def test_escape_rejected(self):
+        with tempfile.TemporaryDirectory() as root:
+            outside = Path(root).parent / "outside-dir"
+            outside.mkdir(exist_ok=True)
+            self.addCleanup(lambda: outside.rmdir() if outside.exists() else None)
+            routes, workspace = self.make_routes(root)
+            with self.assertRaises(ApiError):
+                routes._terminal_dir(workspace, {"dir": ["../outside-dir"]})
 
 
 if __name__ == "__main__":

@@ -16,16 +16,19 @@
     <!-- 扩展往状态栏放的小条目。 -->
     <button
       v-for="item in items"
-      :key="item.id"
+      :key="`${item.extension || ''}.${item.id}`"
       type="button"
       class="cell link"
+      :class="{ 'has-component': item.component }"
       :title="item.title || item.text || ''"
       @click="emit('run', item)"
     >
-      <v-icon v-if="item.icon" size="14" class="mr-1">{{ item.icon }}</v-icon>{{ item.text || item.title }}
+      <component :is="item.component" v-if="item.component" v-bind="item.props" />
+      <template v-else>
+        <v-icon v-if="item.icon" size="14" class="mr-1">{{ item.icon }}</v-icon>{{ item.text || item.title }}
+      </template>
     </button>
     <v-spacer />
-    <span class="cell">UTF-8</span>
   </div>
 </template>
 

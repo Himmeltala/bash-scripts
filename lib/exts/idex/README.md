@@ -45,7 +45,7 @@ lib/exts/idex/
 | `editor.completions` | 补全 |
 | `editor.hovers` | 悬停提示 |
 | `editor.diagnostics` | 诊断 |
-| `editor.decorations` | 编辑器行样式、行尾文字、区间标记与 gutter |
+| `editor.decorations` | 编辑器行样式、行尾文字、区间标记与 gutter；上下文带光标行，可带 `hover` 插槽（卡片组件由插件提供） |
 | `editor.saveHooks` | 保存前改写文本、保存后跑动作 |
 | `explorer.menus` | 资源管理器右键菜单 |
 | `workspace.symbols` | 全局符号搜索（快速打开 `@`），与语言服务器合并 |
@@ -54,10 +54,12 @@ lib/exts/idex/
 | `editor.viewers` | 文件预览器 |
 | `ui.fileIcons` | 资源管理器文件与目录图标 |
 | `dock.views` | 底部 Dock 视图；组件拿 `wsId` 与 `services` |
-| `statusbar.items` | 资源管理器状态栏 |
+| `statusbar.items` | 资源管理器状态栏；`text` / `title` 可给函数，也可给 `component` 插槽自己画 |
 | `commands` / `keybindings` | 命令面板与全局快捷键 |
 
 各贡献点的字段见 `extension-api.d.ts` 与 `_template/src/index.js`；候选插件与待补的扩展点见 `idex/docs/插件路线图.md`。
+
+UI 归属：视图与浮层由插件组件画（`editor.viewers`、`dock.views`、装饰的 `hover`、状态栏的 `component`），宿主只给挂载点、层级、主题变量与 props；菜单、图标、诊断、状态栏 `text` 走数据。宿主不写死插件的业务界面。
 
 ## 后端贡献点
 

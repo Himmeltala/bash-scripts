@@ -22,7 +22,14 @@ export function encodeInput(text) {
   return encoder.encode(String(text ?? ''))
 }
 
-export function terminalSocketUrl({ wsId, sessionId = '', cols = 100, rows = 30, since = 0 }) {
+export function terminalSocketUrl({
+  wsId,
+  sessionId = '',
+  cols = 100,
+  rows = 30,
+  since = 0,
+  dir = '',
+}) {
   const scheme = globalThis.location?.protocol === 'https:' ? 'wss:' : 'ws:'
   const host = globalThis.location?.host || '127.0.0.1'
   const params = new URLSearchParams({
@@ -32,6 +39,7 @@ export function terminalSocketUrl({ wsId, sessionId = '', cols = 100, rows = 30,
     since: String(since || 0),
   })
   if (sessionId) params.set('session', sessionId)
+  if (dir) params.set('dir', dir)
   return `${scheme}//${host}${API_PREFIX}/terminal/ws?${params.toString()}`
 }
 

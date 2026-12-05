@@ -340,6 +340,8 @@ function cancelLeave() {
 const text = computed(() => state.draft)
 // 打开或上次保存时的磁盘内容：调用方拿它判断文件有没有在外面被改过。
 const base = computed(() => state.base)
+// 磁盘上的换行风格；草稿内部统一按 \n。
+const newline = computed(() => state.newline)
 function restore(value) {
   state.draft = value == null ? '' : String(value)
 }
@@ -359,6 +361,7 @@ defineExpose({
   dirty,
   text,
   base,
+  newline,
   restore,
 })
 </script>

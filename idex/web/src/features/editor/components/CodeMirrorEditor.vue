@@ -10,11 +10,22 @@
   <div class="cm-shell">
     <div ref="host" class="cm-host" />
     <EditorFindBar :controller="findCtl" />
+    <!-- 扩展卡片的浮层：位置由宿主定，内容组件由插件给。 -->
+    <Teleport to="body">
+      <div
+        v-if="extHoverState.visible"
+        ref="hoverBox"
+        class="cm-ext-hover"
+        :style="{ left: extHoverState.left + 'px', top: extHoverState.top + 'px' }"
+      >
+        <component :is="extHoverState.component" v-bind="extHoverState.props" />
+      </div>
+    </Teleport>
   </div>
 </template>
 
 <script setup>
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { editorSetup } from '../core/setup.js'
 import { foldEffect, unfoldEffect } from '@codemirror/language'
 import { Compartment, EditorState, Prec, StateEffect } from '@codemirror/state'
@@ -29,7 +40,12 @@ import { handlerOf } from '../core/handlers/registry.js'
 import { registerEditorCommands } from '../core/commandBridge.js'
 import { languageExtension } from '../core/languageExtension.js'
 import { jumpHintExtension } from '../core/jumpHint.js'
-import { extDecorationExtension, extGutterExtension, pushExtDecorations } from '../core/extDecorations.js'
+import {
+  extDecorationExtension,
+  extGutterExtension,
+  extHoverState,
+  pushExtDecorations,
+} from '../core/extDecorations.js'
 import { editorThemeExtensions, minimapHighlight } from '../core/themes.js'
 import {
   completionAnchor,
@@ -92,6 +108,7 @@ const emit = defineEmits([
 
 const shortcuts = useShortcutBindings()
 const host = ref(null)
+const hoverBox = ref(null)
 const language = new Compartment()
 const appearance = new Compartment()
 const minimapConf = new Compartment()
@@ -101,6 +118,8 @@ const extGutterConf = new Compartment()
 let extGutterOn = false
 let decorTimer = 0
 let decorSeq = 0
+// 上一次求装饰时光标所在行；只给行内提示类提供者参考。
+let decorLine = 0
 const requests = latestRequests()
 let view = null
 let foldedRanges = []
@@ -387,6 +406,8 @@ const updateListener = EditorView.updateListener.of((update) => {
   if (update.docChanged || update.selectionSet) {
     const at = positionOf(update.state.selection.main.head)
     emit('caret', { line: at.line + 1, column: at.character + 1 })
+    // 行内装饰（比如 blame）只认光标这一行，换行就重新问一次。
+    if (at.line + 1 !== decorLine) scheduleDecorations(120)
   }
 })
 
@@ -477,9 +498,11 @@ async function runDecorations() {
   const seq = ++decorSeq
   const path = props.path
   const text = view.state.doc.toString()
+  const line = view.state.doc.lineAt(view.state.selection.main.head).number
+  decorLine = line
   let spec = null
   try {
-    spec = await props.decorate(path, text)
+    spec = await props.decorate(path, text, line)
   } catch (err) {
     console.warn('[idex] 扩展装饰出错', err)
     return
@@ -574,6 +597,28 @@ watch(
   () => props.collapsedRanges,
   (ranges) => setCollapsedRanges(ranges),
   { deep: true },
+)
+
+// 卡片尺寸要等插件组件挂出来才知道；量完再收进视口，放不下就翻到行上方。
+watch(
+  () => extHoverState.visible && extHoverState.component,
+  async (shown) => {
+    if (!shown) return
+    await nextTick()
+    const el = hoverBox.value
+    if (!el) return
+    const width = el.offsetWidth
+    const height = el.offsetHeight
+    extHoverState.left = Math.min(
+      Math.max(extHoverState.left, 8),
+      Math.max(8, window.innerWidth - width - 8),
+    )
+    const below = extHoverState.rectBottom + 6
+    extHoverState.top = below + height <= window.innerHeight - 8
+      ? below
+      : Math.max(8, extHoverState.rectTop - height - 6)
+  },
+  { flush: 'post' },
 )
 
 // 换文件先清掉上一份装饰，再按新文件问一次。
@@ -730,5 +775,11 @@ defineExpose({ locate, resetScroll, setCollapsedRanges })
   margin-left: 8px;
   font-size: 0.76em;
   opacity: 0.55;
+}
+
+.cm-ext-hover {
+  position: fixed;
+  z-index: 10000;
+  pointer-events: none;
 }
 </style>

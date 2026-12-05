@@ -22,12 +22,17 @@ export function useBrowseEditors({ kept, refreshDiagnostics, onLoaded, onNavigat
   const activePath = ref(kept ? kept.active : '')
   const drafts = new Map(kept && kept.drafts ? kept.drafts : [])
   const editors = new Map()
+  // 编辑器实例是普通 Map，挂上或摘下来时靠这个序号让依赖它的计算属性重算。
+  const editorVersion = ref(0)
   const activeTab = computed(() => tabOf(tabs.value, activePath.value))
 
   // 页签与编辑器实例对起来：挂载时登记，卸载时按挂载时那个路径注销。
+  // 模板 ref 每次渲染都会调用；实例没变时不动序号，免得触发下一轮渲染。
   function setEditor(path, el) {
+    const before = editors.get(path) || null
     if (el) editors.set(path, el)
     else editors.delete(path)
+    if (before !== (el || null)) editorVersion.value += 1
   }
 
   function editorOf(path) {
@@ -131,6 +136,7 @@ export function useBrowseEditors({ kept, refreshDiagnostics, onLoaded, onNavigat
     activeTab,
     drafts,
     editorOf,
+    editorVersion,
     setEditor,
     takeDrafts,
     restoreDraft,

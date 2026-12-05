@@ -27,9 +27,11 @@ function validDockView(item) {
 }
 
 function validStatusItem(item) {
+  const shown = (value) => typeof value === 'string' || typeof value === 'function'
+  const component = item && item.component && typeof item.component.load === 'function'
   return !!item && typeof item.id === 'string' && !!item.id
     && typeof item.run === 'function'
-    && (typeof item.text === 'string' || typeof item.title === 'string')
+    && (shown(item.text) || shown(item.title) || component)
 }
 
 function validCommand(item) {

@@ -230,6 +230,16 @@ setExtensionServices({
     active: () => activeFile.value,
     open: (path, line = 0) => openFile(path, line),
   },
+  // 按工作区与目录新开终端：目录是工作副本相对路径，空串就用根。
+  terminal: {
+    open: ({ wsId, dir = '' } = {}) => {
+      const target = wsId || currentId.value
+      if (!target) throw new Error('先选一个工作区')
+      terminals.createSlot(target, dir)
+      terminals.setView(target)
+      dock.show('terminal')
+    },
+  },
   // 命令互相调用走这一份；id 与命令面板里看到的一致。
   commands: {
     list: commandList,

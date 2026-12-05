@@ -30,6 +30,7 @@ export function connectTerminal(slot, { onData, onReady, onExit, onError }) {
         cols: slot.term.cols,
         rows: slot.term.rows,
         since: slot.since || 0,
+        dir: slot.dir || '',
       }),
     )
     socket.binaryType = 'arraybuffer'

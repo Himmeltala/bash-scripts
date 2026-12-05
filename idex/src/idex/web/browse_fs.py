@@ -256,11 +256,17 @@ def browse_file(root, rel):
 
 
 def browse_file_info(root, rel):
-    """读文件内容并带上修改时间与大小，页面据此判断磁盘上那份换没换。"""
+    """读文件内容并带上修改时间、大小与换行风格，页面据此判断磁盘上那份换没换。"""
     rel = browse_rel(rel)
     text = browse_file(root, rel)
     info = os.stat(os.path.join(root, rel))
-    return {"text": text, "size": info.st_size, "mtime_ns": info.st_mtime_ns}
+    return {
+        "text": text,
+        "size": info.st_size,
+        "mtime_ns": info.st_mtime_ns,
+        # 编辑器内部统一按 \n 处理，原始风格留一份给状态栏。
+        "newline": "CRLF" if "\r\n" in text else "LF",
+    }
 
 
 def read_unversioned(root, rel):

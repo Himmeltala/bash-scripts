@@ -112,9 +112,13 @@ export function createExtensionHost(initial = [], { settingsFor = null } = {}) {
         try {
           // 清理统一进 dispose bag：activate 自己的返回值与 subscriptions 里的都算。
           const subscriptions = createSubscriptions(id)
+          // 设置来源可能晚于扩展清单接上；这里只给懒入口，真要值时再报错。
+          const settings = {
+            get: (key) => settingsOf(entry.extension).get(key),
+          }
           const dispose = activate({
             extension: entry.extension,
-            settings: settingsOf(entry.extension),
+            settings,
             services: extensionServicesFor(id),
             subscriptions,
             log: (...args) => console.log(`[idex:${id}]`, ...args),

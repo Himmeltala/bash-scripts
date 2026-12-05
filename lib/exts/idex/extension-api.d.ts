@@ -59,6 +59,8 @@ export interface ExtensionServices {
     list: () => ExtensionCommandInfo[]
     execute: (id: string, args?: Record<string, unknown>) => unknown
   }
+  /** 终端入口：按工作区与目录新开一个终端并展开 Dock。 */
+  terminal?: { open: (options: { wsId?: string; dir?: string }) => void }
   /** 宿主设置只读入口；扩展自己的设置在 context.settings。 */
   settings?: { host: { get: (key: string) => unknown } }
   /** 事件总线：宿主事件与 ext.<id>.* 自定义事件。 */
@@ -74,11 +76,14 @@ export interface ExtensionContext {
   wsId?: string
   path?: string
   text?: string
+  /** 行号从 1 起；装饰提供者拿到的是光标所在行。 */
   line?: number
   character?: number
   trigger?: string
   /** 工作区符号查询词。 */
   query?: string
+  /** 磁盘上的换行风格（`LF` / `CRLF`）；只有状态栏条目拿得到。 */
+  newline?: string
   settings: { get(key: string): unknown }
   services: ExtensionServices
 }
@@ -199,9 +204,13 @@ export interface IconSet {
 
 export interface StatusbarItem {
   id: string
-  text?: string
-  title?: string
+  /** 文案；给函数时按当前文件上下文实时取值，返回空串就不显示。 */
+  text?: string | ((ctx: ExtensionContext) => string)
+  /** 悬停提示；同样可以给函数。 */
+  title?: string | ((ctx: ExtensionContext) => string)
   icon?: string
+  /** 要自己画整块界面时给组件插槽；给了就不用 text / icon。 */
+  component?: ComponentSlot
   run: (ctx: ExtensionContext) => void
 }
 
@@ -243,6 +252,18 @@ export interface ExplorerMenuItem {
   run: (ctx: ExplorerContext) => void | Promise<void>
 }
 
+/**
+ * 插件 UI 插槽：宿主只给定位、层级、挂载点与主题变量，界面由插件组件自己画。
+ * 组件拿 `props`；加载器相同就复用同一个异步组件。
+ */
+export interface ComponentSlot {
+  load: () => Promise<{ default: unknown }>
+  props?: Record<string, unknown>
+}
+
+/** 悬停卡片就是组件插槽。 */
+export type DecorationHover = ComponentSlot
+
 export interface DecorationLine {
   /** 行号从 1 起。 */
   line: number
@@ -251,6 +272,8 @@ export interface DecorationLine {
   title?: string
   /** 行尾追加的一段文字，像 blame 那样。 */
   text?: string
+  /** 结构化悬停卡片；给了就不再用 title。 */
+  hover?: DecorationHover
 }
 
 export interface DecorationMark {
@@ -269,6 +292,7 @@ export interface DecorationGutter {
   class?: string
   style?: string
   title?: string
+  hover?: DecorationHover
 }
 
 export interface DecorationSet {

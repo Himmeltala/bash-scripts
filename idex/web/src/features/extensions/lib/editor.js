@@ -248,7 +248,7 @@ export function createEditorApi(host) {
     // 一次画太多会把编辑器拖住，三类各封顶。
     out.lines = out.lines.slice(0, 2000)
     out.marks = out.marks.slice(0, 2000)
-    out.gutter = out.gutter.slice(0, 500)
+    out.gutter = out.gutter.slice(0, 2000)
     return out
   }
 

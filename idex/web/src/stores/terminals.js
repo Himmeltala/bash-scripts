@@ -92,11 +92,13 @@ export const useTerminalsStore = defineStore('terminals', () => {
     return found.items.find((item) => item.key === found.activeKey) || found.items[0] || null
   }
 
-  function createSlot(wsId) {
+  function createSlot(wsId, dir = '') {
     slotSeq += 1
     const slot = reactive({
       key: `term-${slotSeq}`,
       wsId,
+      // 新开时的起始目录（工作副本相对路径）；接回的旧会话不带。
+      dir: String(dir || ''),
       id: '',
       title: '终端',
       // 用户改过名字之后，重连拿到的 shell 名不再覆盖它。
@@ -130,6 +132,7 @@ export const useTerminalsStore = defineStore('terminals', () => {
           return reactive({
             key: `term-${slotSeq}`,
             wsId,
+            dir: '',
             id: item.id,
             title: names.value?.[item.id] || item.title || '终端',
             renamed: !!names.value?.[item.id],

@@ -6,6 +6,7 @@
 # @Description: 终端的 HTTP 与 WebSocket 入口：会话管理、输入输出、重放与心跳。
 
 import json
+import os
 import queue
 import socket
 import struct
@@ -35,6 +36,19 @@ class TerminalRoutes:
         if self.terminals is None:
             raise ApiError(503, "终端服务没有起来")
         return self.terminals
+
+    # 新会话的起始目录：缺省是工作副本根，给了相对目录就必须落在工作副本里。
+    def _terminal_dir(self, workspace, query):
+        root = os.path.realpath(workspace["root"])
+        rel = (query.get("dir") or [""])[0].strip()
+        if not rel:
+            return root
+        target = os.path.realpath(os.path.join(root, rel))
+        if target != root and not target.startswith(root + os.sep):
+            raise ApiError(400, "终端目录不在工作副本里")
+        if not os.path.isdir(target):
+            raise ApiError(400, "终端目录不存在")
+        return target
 
     def _terminal_ws(self, url):
         query = parse_qs(url.query)
@@ -67,6 +81,12 @@ class TerminalRoutes:
         if session is not None and session.ws_id != workspace["id"]:
             self._json(403, {"error": "这个终端不属于当前工作区"})
             return
+        # 新会话先定好起始目录；旧会话接回来仍旧目录。
+        try:
+            cwd = workspace["root"] if session is not None else self._terminal_dir(workspace, query)
+        except ApiError as exc:
+            self._json(exc.status, {"error": exc.message})
+            return
 
         self.send_response(101, "Switching Protocols")
         self.send_header("Upgrade", "websocket")
@@ -84,7 +104,7 @@ class TerminalRoutes:
             cols = int((query.get("cols") or ["100"])[0] or 100)
             rows = int((query.get("rows") or ["30"])[0] or 30)
             try:
-                session = self._terminal_manager().create(workspace["id"], workspace["root"], cols, rows)
+                session = self._terminal_manager().create(workspace["id"], cwd, cols, rows)
             except ValueError as exc:
                 self._terminal_send(ws.OP_TEXT, json.dumps({"type": "error", "error": str(exc)}))
                 return

@@ -188,6 +188,21 @@ test('菜单项支持子菜单与提示', () => {
   assert.equal(item.children[0].run(), 'child-run')
 })
 
+test('设置来源晚到也能 activate，真取值时才要来源', () => {
+  const started = []
+  const ext = {
+    id: 'late',
+    apiVersion: EXTENSION_API,
+    activate: (ctx) => {
+      started.push(typeof ctx.settings.get)
+    },
+  }
+  const host = createExtensionHost([])
+  host.setExtensions([ext])
+  assert.deepEqual(started, ['function'])
+  assert.throws(() => host.settingsOf(ext), /扩展设置还没接上/)
+})
+
 test('没有扩展时菜单为空，格式化返回 null', async () => {
   const { editor } = setup([])
   assert.deepEqual(editor.menuItems({ path: 'a.js' }), [])
