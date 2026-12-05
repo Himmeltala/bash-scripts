@@ -26,7 +26,7 @@
         v-for="row in rows"
         :key="row.key"
         :active="row.kind === 'ws' && row.id === current"
-        active-color="primary"
+        color="primary"
         draggable="true"
         :style="{ paddingLeft: `${12 + row.depth * 18}px` }"
         :class="rowClass(row)"

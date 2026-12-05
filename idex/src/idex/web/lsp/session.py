@@ -315,6 +315,13 @@ class LspServer:
             timeout=self.request_timeout,
         )
 
+    def workspace_symbol(self, query):
+        return self.request(
+            "workspace/symbol",
+            {"query": str(query or "")},
+            timeout=self.request_timeout,
+        )
+
     def rename(self, path, text, language, line, character, new_name):
         self.sync(path, text, language)
         return self.request(

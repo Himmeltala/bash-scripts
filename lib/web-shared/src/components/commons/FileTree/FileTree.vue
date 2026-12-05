@@ -134,6 +134,8 @@ const props = defineProps({
   selectable: { type: Boolean, default: false },
   selected: { type: Array, default: () => [] },
   selectionMenu: { type: Array, default: () => [] },
+  // 宿主追加的菜单项：收 (node, { dir, selected })，返回带 action/label/run 的条目。
+  extraMenu: { type: Function, default: null },
 })
 
 const emit = defineEmits(['pick', 'action', 'select', 'clear-selection', 'drag-start'])
@@ -345,6 +347,21 @@ function openMenu({ node, event }) {
   menu.open = true
 }
 
+// 宿主追加的菜单项，按当前右键的节点算；一个出错不影响内置项。
+const extraItems = computed(() => {
+  if (typeof props.extraMenu !== 'function' || !menu.node) return []
+  try {
+    const list = props.extraMenu(menu.node, {
+      dir: isDirNode.value,
+      selected: selectedSet.value.size,
+    })
+    return Array.isArray(list) ? list.filter((item) => item && item.action && item.label) : []
+  } catch (err) {
+    console.warn('[FileTree] extraMenu 出错', err)
+    return []
+  }
+})
+
 // 按当前右键的节点算菜单项：可编辑、目录、路径是否有效都会影响条目。
 const menuItems = computed(() => {
   // 右键点在已选中的条目上、且不止一项：整套菜单换成调用方给的多选动作。
@@ -354,7 +371,9 @@ const menuItems = computed(() => {
     && menu.node
     && selectedSet.value.has(String(props.keyOf(menu.node)))
   ) {
-    return props.selectionMenu
+    return extraItems.value.length
+      ? [...props.selectionMenu, { sep: true }, ...extraItems.value]
+      : props.selectionMenu
   }
   const items = []
   const path = relativePath.value
@@ -407,6 +426,7 @@ const menuItems = computed(() => {
       icon: isDirNode.value ? 'mdi-folder-zip-outline' : 'mdi-download',
     })
   }
+  if (extraItems.value.length) items.push({ sep: true }, ...extraItems.value)
   return items
 })
 
@@ -427,6 +447,13 @@ async function copyPath(kind) {
 
 // 增删改交给调用方：菜单只报动作与节点，弹窗与接口都在各自面板里。
 function run(action) {
+  // 宿主追加的项自带 run，找不到再走内置动作。
+  const extra = menuItems.value.find((item) => item && item.action === action)
+  if (extra && typeof extra.run === 'function') {
+    closeMenu()
+    extra.run()
+    return
+  }
   if (action === 'copy-rel') return copyPath('rel')
   if (action === 'copy-abs') return copyPath('abs')
   if (action === 'download') return download()

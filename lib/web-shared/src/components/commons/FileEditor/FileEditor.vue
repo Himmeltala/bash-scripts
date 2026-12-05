@@ -119,6 +119,8 @@ const props = defineProps({
   // 取数与落盘由调用方给：打开哪个文件、存到哪里，组件不认。
   loader: { type: Function, required: true },
   saver: { type: Function, required: true },
+  // 保存前改写：拿路径与草稿回一段新文本，保存与草稿都按新文本走。
+  beforeSave: { type: Function, default: null },
   // 上次选过的视图；由调用方从业务层存储里取，交空就用类型默认。
   initialMode: { type: String, default: '' },
 })
@@ -137,6 +139,9 @@ const {
 } = useFileEditor({
   loader: props.loader,
   saver: props.saver,
+  beforeSave: (path, text) => (
+    typeof props.beforeSave === 'function' ? props.beforeSave(path, text) : text
+  ),
 })
 const paneRef = ref(null)
 // 插槽里的编辑器自己注册实例方法；内置处理器则用 paneRef。

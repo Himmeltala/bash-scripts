@@ -24,6 +24,7 @@
         :drag-on="dragOn"
         :drop-dir="dropDir"
         :icon-of="treeIcon"
+        :extra-menu="explorerExtraMenu"
         @update:searching="searching = $event"
         @pick="pick"
         @action="onTreeAction"
@@ -419,6 +420,7 @@ function editorPane(tab) {
     rootName: rootName.value,
     loader: loadFile,
     saver: saveFile,
+    beforeSave: beforeSaveFile,
     initialMode: preferences.markdownMode,
     settings: editorSettings.value,
     markers: markers.value,
@@ -538,6 +540,9 @@ const editorViewProps = computed(() => ({
   notice: (text) => flash(text),
   theme: editorSettings.value.theme,
   diff: diffCache.value,
+  // 扩展装饰：行样式、行尾文字与 gutter，输入停下再由编辑器来问。
+  decorate: (path, text) =>
+    extensionHost.decorations({ wsId: props.ws.id, path, text }, extensions.installed),
 }))
 
 const gotoOpen = ref(false)
@@ -655,7 +660,14 @@ async function locate(path) {
 // 文件的取数与落盘留在这一侧，编辑器只认路径和文本。
 const loadFile = (path) => api.file(props.ws.id, path)
 const statFile = (path) => api.stat(props.ws.id, path)
-const saveFile = (path, text) => api.save(props.ws.id, path, text)
+// 落盘走这里：保存前给扩展一次改写机会，保存后通知扩展。
+const saveFile = async (path, text) => {
+  const saved = await api.save(props.ws.id, path, text)
+  editorHost.afterSave({ wsId: props.ws.id, path, text }, extensions.installed)
+  return saved
+}
+const beforeSaveFile = (path, text) =>
+  editorHost.beforeSave({ wsId: props.ws.id, path, text, readFile: loadFile }, extensions.installed)
 
 const held = computed(() => (isHeldNode(activeTab.value) ? activeTab.value : null))
 // 「过大文件」占位上的下载按钮取原文件地址。
@@ -677,6 +689,20 @@ const selectionMenu = computed(() => [
   { sep: true },
   { action: 'selection-delete', label: '删除', icon: 'mdi-trash-can-outline', danger: true },
 ])
+
+// 扩展往资源管理器右键菜单加的项：节点信息与当前多选一起给。
+function explorerExtraMenu(node, info) {
+  return editorHost.explorerMenuItems(
+    {
+      wsId: props.ws.id,
+      path: String((node && node.path) || ''),
+      name: String((node && node.name) || ''),
+      isDir: !!(info && info.dir),
+      selected: selectedPaths.value.slice(),
+    },
+    extensions.installed,
+  )
+}
 
 function toggleNodeSelection(node) {
   const path = String((node && node.path) || '')

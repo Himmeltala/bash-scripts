@@ -36,6 +36,7 @@
       :collapsed-ranges="collapsedRanges"
       :diff="diff"
       :can-define="canDefine"
+      :decorate="decorate"
       @update:model-value="$emit('update:modelValue', $event)"
       v-on="forwarders"
     />
@@ -64,6 +65,7 @@ const props = defineProps({
   collapsedRanges: { type: Array, default: () => [] },
   diff: { type: Object, default: () => ({}) },
   canDefine: { type: Function, default: null },
+  decorate: { type: Function, default: null },
   // FileEditor 给的注册回调：内部编辑器就绪后交 locate/resetScroll，卸载时交 null。
   register: { type: Function, default: null },
 })

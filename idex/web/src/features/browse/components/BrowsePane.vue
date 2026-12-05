@@ -37,6 +37,7 @@
       :size="tab.size"
       :loader="editor.loader"
       :saver="editor.saver"
+      :before-save="editor.beforeSave"
       :initial-mode="editor.initialMode"
       @mode-change="emit('mode-change', $event)"
       @saved="emit('saved', $event)"

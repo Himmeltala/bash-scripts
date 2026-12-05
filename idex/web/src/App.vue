@@ -197,6 +197,8 @@ function select(id) {
 
 const preferences = usePreferencesStore()
 const settings = useSettingsStore()
+// 扩展读设置的唯一入口：设置仓库就绪后接上，扩展开关和贡献点都按这里取值。
+extensionHost.setSettingsProvider((extension) => settings.settingsFor(extension.id))
 const terminals = useTerminalsStore()
 const dock = useDockStore()
 const extensions = useExtensionsStore()

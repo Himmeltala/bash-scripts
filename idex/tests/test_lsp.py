@@ -314,6 +314,51 @@ class SymbolResults(unittest.TestCase):
         self.assertEqual(lspmod.normalize_symbols(None), [])
 
 
+class WorkspaceSymbols(unittest.TestCase):
+    def test_workspace_symbols_map_to_relative_paths(self):
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "src").mkdir()
+            (root / "src" / "a.ts").write_text("export const alpha = 1\n", encoding="utf-8")
+            raw = [
+                {
+                    "name": "alpha",
+                    "kind": 14,
+                    "containerName": "a.ts",
+                    "location": {
+                        "uri": lspmod.path_to_uri(str(root / "src" / "a.ts")),
+                        "range": {"start": {"line": 0, "character": 13}},
+                    },
+                },
+                {
+                    "name": "outside",
+                    "kind": 12,
+                    "location": {
+                        "uri": "file:///etc/passwd",
+                        "range": {"start": {"line": 0, "character": 0}},
+                    },
+                },
+            ]
+            items = lspmod.normalize_workspace_symbols(raw, str(root))
+            self.assertEqual(
+                items,
+                [
+                    {
+                        "name": "alpha",
+                        "kind": "constant",
+                        "path": "src/a.ts",
+                        "line": 0,
+                        "character": 13,
+                        "container": "a.ts",
+                    }
+                ],
+            )
+            self.assertEqual(lspmod.normalize_workspace_symbols(None, str(root)), [])
+
+
 class RenameEdits(unittest.TestCase):
     def test_position_uses_utf16_units(self):
         text = "名字 = 1\n😀x = 2\n"

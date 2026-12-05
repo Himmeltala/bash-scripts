@@ -157,5 +157,111 @@ export function createEditorApi(host) {
     return null
   }
 
-  return { menuItems, formattersFor, format, completions, hover, diagnostics }
+  // 资源管理器右键菜单：按文件类型或 when 认领，动作 id 带扩展前缀，跑的时候现拼上下文。
+  function explorerMenuItems(ctx, enabled) {
+    const items = []
+    for (const { extension, value: item } of host.contributions('explorer.menus', enabled)) {
+      if (!item || !item.id || !item.label || typeof item.run !== 'function') continue
+      try {
+        if (typeof item.when === 'function' && !item.when(ctx)) continue
+      } catch (err) {
+        console.warn(`[idex] 扩展 ${extension.id} 的资源管理器菜单 ${item.id} 判断出错`, err)
+        continue
+      }
+      if ((typeof item.test === 'function' || Array.isArray(item.extensions))
+        && !claims(item, ctx.path)) continue
+      const settings = host.settingsOf(extension)
+      const services = extensionServicesFor(extension.id)
+      items.push({
+        action: `ext-explorer.${extension.id}.${item.id}`,
+        label: item.label,
+        icon: item.icon || 'mdi-puzzle-outline',
+        hint: item.hint || '',
+        disabled: typeof item.disabled === 'function' ? !!item.disabled(ctx) : !!item.disabled,
+        run: () => item.run({ ...ctx, settings, services }),
+      })
+    }
+    return items
+  }
+
+  // 保存钩子：保存前按顺序改写文本，保存后跑动作；一个出错只记日志。
+  function saveHooks(ctx, enabled) {
+    return host
+      .contributions('editor.saveHooks', enabled)
+      .filter(({ value: hook }) => hook && (typeof hook.beforeSave === 'function' || typeof hook.afterSave === 'function'))
+      .filter(({ value: hook }) => {
+        if (typeof hook.test !== 'function' && !Array.isArray(hook.extensions)) return true
+        return claims(hook, ctx.path)
+      })
+  }
+
+  async function beforeSave(ctx, enabled) {
+    let text = String(ctx.text ?? '')
+    for (const { extension, value: hook } of saveHooks(ctx, enabled)) {
+      if (typeof hook.beforeSave !== 'function') continue
+      try {
+        const out = await hook.beforeSave({
+          ...ctx,
+          text,
+          settings: host.settingsOf(extension),
+          services: extensionServicesFor(extension.id),
+        })
+        if (typeof out === 'string') text = out
+      } catch (err) {
+        console.warn(`[idex] 扩展 ${extension.id} 的保存前钩子出错`, err)
+      }
+    }
+    return text
+  }
+
+  function afterSave(ctx, enabled) {
+    for (const { extension, value: hook } of saveHooks(ctx, enabled)) {
+      if (typeof hook.afterSave !== 'function') continue
+      Promise.resolve()
+        .then(() => hook.afterSave({
+          ...ctx,
+          settings: host.settingsOf(extension),
+          services: extensionServicesFor(extension.id),
+        }))
+        .catch((err) => console.warn(`[idex] 扩展 ${extension.id} 的保存后钩子出错`, err))
+    }
+  }
+
+  // 编辑器装饰：行、区间与 gutter 三类，按顺序取各扩展的结果再合并。
+  async function decorations(ctx, enabled) {
+    const out = { lines: [], marks: [], gutter: [] }
+    for (const { extension, value: provide } of host.contributions('editor.decorations', enabled)) {
+      if (typeof provide !== 'function') continue
+      try {
+        const data = await provide({
+          ...ctx,
+          settings: host.settingsOf(extension),
+          services: extensionServicesFor(extension.id),
+        })
+        for (const key of Object.keys(out)) {
+          if (data && Array.isArray(data[key])) out[key].push(...data[key])
+        }
+      } catch (err) {
+        console.warn(`[idex] 扩展 ${extension.id} 的装饰提供者出错`, err)
+      }
+    }
+    // 一次画太多会把编辑器拖住，三类各封顶。
+    out.lines = out.lines.slice(0, 2000)
+    out.marks = out.marks.slice(0, 2000)
+    out.gutter = out.gutter.slice(0, 500)
+    return out
+  }
+
+  return {
+    menuItems,
+    explorerMenuItems,
+    beforeSave,
+    afterSave,
+    decorations,
+    formattersFor,
+    format,
+    completions,
+    hover,
+    diagnostics,
+  }
 }

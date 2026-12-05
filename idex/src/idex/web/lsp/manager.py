@@ -19,11 +19,21 @@ from .protocol import (
     normalize_locations,
     normalize_symbols,
     normalize_workspace_edit,
+    normalize_workspace_symbols,
     path_to_uri,
 )
 from .servers import SERVERS, STABLE_BIN, language_id, server_key, typescript_lib, which_node
 from .session import LspServer, _Instance, stop_instance
 from .vue import TsslsBridge, merge_diagnostics, vue_block
+
+
+# 工作区符号要认出用到了哪些语言，扫目录时跳过这些重目录。
+WORKSPACE_SKIP = {
+    ".git", ".svn", ".hg", ".idea", ".vscode", "node_modules",
+    "dist", "build", "target", "out", "vendor", "__pycache__", ".gradle",
+}
+WORKSPACE_MAX_FILES = 20000
+WORKSPACE_SYMBOL_LIMIT = 200
 
 
 def _merge_options(base: dict, extra: dict) -> dict:
@@ -204,6 +214,67 @@ class LspManager:
             raw = server.documentsymbol(full, text, language_id(key, path))
             instance.last_used = time.time()
         return {"server": key, "symbols": normalize_symbols(raw)}
+
+    def workspace_symbols(self, ws, root, query):
+        """全工作区找符号：按目录里出现的语言起对应服务器，合并结果。"""
+        text = str(query or "").strip()
+        keys = self._workspace_keys(root)
+        if not keys:
+            raise LspUnavailable("这个工作区里没有认得出的源码文件")
+        symbols = []
+        servers = []
+        errors = []
+        for key in keys:
+            entry = SERVERS.get(key)
+            if not entry or entry.get("uses_bridge"):
+                continue
+            if not self._which(self._command(key)[0]):
+                errors.append("%s 没装" % entry["title"])
+                continue
+            try:
+                instance = self._instance(ws, key, root)
+                server = instance.server
+                if not server.capabilities.get("workspaceSymbolProvider"):
+                    continue
+                with instance.lock:
+                    instance.last_used = time.time()
+                    raw = server.workspace_symbol(text)
+                    instance.last_used = time.time()
+            except Exception as exc:  # 一台没起来不该拖垮整次查询
+                errors.append(str(exc))
+                continue
+            servers.append(key)
+            symbols.extend(normalize_workspace_symbols(raw, root))
+            if len(symbols) >= WORKSPACE_SYMBOL_LIMIT:
+                break
+        if not servers:
+            raise LspUnavailable("；".join(errors) or "没有语言服务器支持工作区符号")
+        return {"servers": servers, "symbols": symbols[:WORKSPACE_SYMBOL_LIMIT]}
+
+    def _workspace_keys(self, root):
+        """扫工作副本表层，按后缀认出用到了哪几种语言。"""
+        keys = []
+        checked = 0
+        stack = [(root, 0)]
+        while stack and len(keys) < len(SERVERS) and checked < WORKSPACE_MAX_FILES:
+            dirpath, depth = stack.pop()
+            try:
+                names = sorted(os.listdir(dirpath))
+            except OSError:
+                continue
+            for name in names:
+                full = os.path.join(dirpath, name)
+                if os.path.isdir(full):
+                    if depth < 3 and name not in WORKSPACE_SKIP:
+                        stack.append((full, depth + 1))
+                    continue
+                checked += 1
+                key = server_key(name)
+                if key and key not in keys:
+                    keys.append(key)
+                if len(keys) >= len(SERVERS):
+                    break
+        return keys
 
     def rename_plan(self, ws, root, path, text, line, character, new_name):
         """问一次重命名，把结果整理成要改的文件与改动；这里不动磁盘。"""

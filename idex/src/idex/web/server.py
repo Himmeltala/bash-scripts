@@ -346,6 +346,7 @@ WRITE_ROUTES = {
     "lsp/definition": lambda h, m, q, b: h._lsp_definition(b),
     "lsp/query": lambda h, m, q, b: h._lsp_query(b, str(b.get("action") or "definition")),
     "lsp/symbols": lambda h, m, q, b: h._lsp_symbols(b),
+    "lsp/workspace-symbols": lambda h, m, q, b: h._lsp_workspace_symbols(b),
     "lsp/diagnostics": lambda h, m, q, b: h._lsp_diagnostics(b),
     "lsp/hover": lambda h, m, q, b: h._lsp_hover(b),
     "lsp/completion": lambda h, m, q, b: h._lsp_completion(b),

@@ -55,14 +55,14 @@ export function createExtensionHost(initial = [], { settingsFor = null } = {}) {
   // 安装清单：为 null 时全部算启用，App 按实际安装状态同步。
   let enabledFilter = null
 
-  // 设置弹窗负责渲染，这里只把当前值交给扩展。
+  // 设置弹窗负责渲染，这里只把当前值交给扩展；App 拿到设置仓库后接上来源。
+  function setSettingsProvider(provider) {
+    settingsFor = typeof provider === 'function' ? provider : null
+  }
+
   function settingsOf(extension) {
-    if (!settingsFor) return null
-    try {
-      return settingsFor(extension)
-    } catch (err) {
-      return null
-    }
+    if (!settingsFor) throw new Error('扩展设置还没接上')
+    return settingsFor(extension)
   }
 
   // 没给安装清单就全用。
@@ -163,6 +163,7 @@ export function createExtensionHost(initial = [], { settingsFor = null } = {}) {
     contributions,
     point,
     settingsOf,
+    setSettingsProvider,
     setExtensions,
     setEnabled,
     dispose: deactivateAll,

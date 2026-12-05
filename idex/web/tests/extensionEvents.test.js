@@ -61,7 +61,7 @@ test('插件只能发自己命名空间的事件', () => {
 
 test('activate 拿到 services 与 dispose bag，停用时一起清理', () => {
   setExtensionServices({ notify: () => {} })
-  const host = createExtensionHost([])
+  const host = createExtensionHost([], { settingsFor: () => ({ get: () => undefined }) })
   let context = null
   let returned = 0
   let subscribed = 0

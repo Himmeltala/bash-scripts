@@ -10,6 +10,7 @@ import { reactive } from 'vue'
 import { EXTENSION_API, createExtensionHost } from './lib/host.js'
 import { createEditorApi } from './lib/editor.js'
 import { createCommandApi } from './lib/commands.js'
+import { createWorkspaceApi } from './lib/workspace.js'
 import { sanitizeExtension } from './lib/validate.js'
 import { registerHandlers } from '../editor/core/handlers/registry.js'
 import { registerThemes } from '../editor/core/themeRegistry.js'
@@ -48,6 +49,7 @@ const host = createExtensionHost([])
 export const extensionHost = host
 export const editorHost = createEditorApi(host)
 export const extensionCommands = createCommandApi(host)
+export const workspaceHost = createWorkspaceApi(host)
 
 function fail(errors, file, message) {
   errors.push({ file, message })

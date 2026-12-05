@@ -138,6 +138,7 @@
       :extractable="extractablePath"
       :selected="selectedPaths"
       :selection-menu="selectionMenu"
+      :extra-menu="extraMenu"
       selectable
       pick-on-row-click
       :texts="treeTexts"
@@ -186,6 +187,8 @@ const props = defineProps({
   dropDir: { type: String, default: '' },
   // 图标解析：文件名 → { icon, color }。
   iconOf: { type: Function, required: true },
+  // 扩展追加到右键菜单的条目。
+  extraMenu: { type: Function, default: null },
 })
 const emit = defineEmits(['pick', 'action', 'select', 'clear-selection', 'open', 'update:searching'])
 

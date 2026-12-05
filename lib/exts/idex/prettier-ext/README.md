@@ -5,6 +5,7 @@
 ## 什么时候生效
 
 - 右键编辑器 → 「格式化文档」，或编辑器格式化快捷键。
+- 保存文件时按「保存时格式化」先排一遍，默认开；关掉就只在手动触发时格式化。
 - 从当前文件所在目录逐级向上找配置：`.prettierrc`、`.prettierrc.json`、`.prettierrc.yaml`、`.prettierrc.yml`、`package.json` 的 `prettier` 字段。
 - 默认只有找到配置才接管；可以在设置里关掉「有配置文件才启用」。
 - `.prettierrc.js` / `prettier.config.js` 这类 JS 配置浏览器不执行，改回语言服务器。
@@ -24,6 +25,7 @@
 | 设置 | 默认 | 对应 Prettier 选项 |
 | --- | --- | --- |
 | 有配置文件才启用 | 开 | — |
+| 保存时格式化 | 开 | — |
 | 语句末尾加分号 | 开 | `semi` |
 | 优先用单引号 | 关 | `singleQuote` |
 | 每行宽度 | 80 | `printWidth` |

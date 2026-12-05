@@ -72,6 +72,21 @@ class LspRoutes:
         ws, rel, text = self._lsp_file_args(body)
         return _lsp_call(self.lsp.symbols, ws["id"], ws["root"], rel, text)
 
+    def _lsp_workspace_symbols(self, body):
+        # 会把本机有哪些源码暴露出来，和单文件查询一样只许本机问。
+        self._check_write()
+        if self.lsp is None:
+            raise ApiError(404, "代码索引没有起来")
+        ws = self.store.find(str(body.get("ws", "")))
+        if ws is None:
+            raise ApiError(404, "没有这个工作区：%s" % body.get("ws", ""))
+        query = body.get("query")
+        if not isinstance(query, str) or len(query) > 200:
+            raise ApiError(400, "查询词要是字符串，最长 200 字符")
+        if not os.path.isdir(ws["root"]):
+            raise ApiError(400, "工作区目录不在了")
+        return _lsp_call(self.lsp.workspace_symbols, ws["id"], ws["root"], query)
+
     def _lsp_hover(self, body):
         ws, rel, text, line, character = self._lsp_args(body)
         return _lsp_call(self.lsp.hover, ws["id"], ws["root"], rel, text, line, character)

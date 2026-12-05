@@ -19,17 +19,26 @@
             class="quick-input"
             type="text"
             spellcheck="false"
-            :placeholder="mode === 'command' ? '输入命令名' : '输入文件名；前缀 > 查命令'"
+            :placeholder="
+              mode === 'command'
+                ? '输入命令名'
+                : mode === 'symbol'
+                  ? '输入符号名'
+                  : '输入文件名；前缀 > 查命令，@ 查符号'
+            "
             @keydown.down.prevent="move(1)"
             @keydown.up.prevent="move(-1)"
             @keydown.enter.prevent="pick(active)"
             @keydown.esc.prevent="close"
           />
-          <span class="quick-mode">{{ mode === 'command' ? '命令' : '文件' }}</span>
+          <span class="quick-mode">{{ mode === 'command' ? '命令' : mode === 'symbol' ? '符号' : '文件' }}</span>
         </div>
         <div class="quick-body">
-          <LoadingState v-if="loading" hint="正在列文件…" />
-          <p v-else-if="error" class="ask-error">{{ error }}</p>
+          <LoadingState
+            v-if="loading || symbolLoading"
+            :hint="mode === 'symbol' ? '正在查符号…' : '正在列文件…'"
+          />
+          <p v-else-if="error || symbolError" class="ask-error">{{ error || symbolError }}</p>
           <EmptyState
             v-else-if="!results.length"
             icon="mdi-file-search-outline"
@@ -37,9 +46,13 @@
             :hint="
               mode === 'command'
                 ? '没有匹配的命令。'
-                : filter.trim()
-                  ? '没有匹配的文件。'
-                  : '这个工作副本里没有可打开的文件。'
+                : mode === 'symbol'
+                  ? filter.trim().length > 1
+                    ? '没有匹配的符号。'
+                    : '输入符号名开始搜索。'
+                  : filter.trim()
+                    ? '没有匹配的文件。'
+                    : '这个工作副本里没有可打开的文件。'
             "
           />
           <div v-else ref="listRef" class="quick-list">
@@ -55,6 +68,7 @@
               <v-icon size="16" class="quick-row-icon">{{ item.icon }}</v-icon>
               <span class="quick-name mono">{{ item.name }}</span>
               <span v-if="item.dir" class="quick-dir mono">{{ item.dir }}</span>
+          <span v-if="item.line" class="quick-line mono">:{{ item.line }}</span>
               <span v-if="item.hint" class="quick-hint">{{ item.hint }}</span>
               <span v-if="item.ext" class="quick-ext mono">{{ item.ext }}</span>
             </button>
@@ -64,7 +78,7 @@
           <span><b>↑↓</b> 选择</span>
           <span><b>Enter</b> 打开</span>
           <span><b>Esc</b> 关闭</span>
-          <span class="quick-prefixes"><code>&gt;</code> 命令</span>
+          <span class="quick-prefixes"><code>&gt;</code> 命令 <code>@</code> 符号</span>
         </div>
       </div>
       </div>
@@ -80,7 +94,7 @@ import { toast } from '../../../utils/notice'
 import { useCommandsStore } from '../../../stores/commands'
 import { useExtensionsStore } from '../../../stores/extensions'
 import { usePreferencesStore } from '../../../stores/preferences'
-import { extensionCommands } from '../../extensions/index.js'
+import { extensionCommands, workspaceHost } from '../../extensions/index.js'
 import { filterPrepared, preparePaths } from '../lib/fuzzyMatch'
 import { recentPaths, rememberPath } from '../lib/browseRecent'
 
@@ -101,12 +115,42 @@ const loading = ref(false)
 const error = ref('')
 const prepared = ref([])
 const recent = ref([])
+const symbolRows = ref([])
+const symbolLoading = ref(false)
+const symbolError = ref('')
 let loaded = false
 let loadedAt = 0
+let symbolSeq = 0
+let symbolTimer = 0
 // 清单缓存半分钟：新加的文件重新打开面板能刷出来，连续打开不重复请求。
 const FILES_TTL = 30000
+const SYMBOL_ICONS = {
+  file: 'mdi-file-outline',
+  module: 'mdi-package-variant',
+  namespace: 'mdi-folder-outline',
+  package: 'mdi-package-variant-closed',
+  class: 'mdi-shape-outline',
+  method: 'mdi-function-variant',
+  property: 'mdi-tag-outline',
+  field: 'mdi-tag-outline',
+  constructor: 'mdi-function-variant',
+  enum: 'mdi-format-list-bulleted-square',
+  interface: 'mdi-shape-outline',
+  function: 'mdi-function-variant',
+  variable: 'mdi-variable',
+  constant: 'mdi-variable-box',
+  struct: 'mdi-shape-outline',
+  typeParameter: 'mdi-format-letter-case',
+}
 
-const mode = computed(() => (filter.value.trimStart().startsWith('>') ? 'command' : 'file'))
+const mode = computed(() => {
+  const head = filter.value.trimStart()
+  if (head.startsWith('>')) return 'command'
+  if (head.startsWith('@')) return 'symbol'
+  return 'file'
+})
+
+const symbolQuery = computed(() => filter.value.trimStart().slice(1).trim())
 
 const fileRows = computed(() =>
   filterPrepared(prepared.value, filter.value, 100, recent.value).map((path) => {
@@ -145,7 +189,11 @@ const commandRows = computed(() => {
     }))
 })
 
-const results = computed(() => (mode.value === 'command' ? commandRows.value : fileRows.value))
+const results = computed(() => {
+  if (mode.value === 'command') return commandRows.value
+  if (mode.value === 'symbol') return symbolRows.value
+  return fileRows.value
+})
 
 function close() {
   emit('update:modelValue', false)
@@ -190,6 +238,57 @@ async function loadFiles() {
   }
 }
 
+// 符号查询走宿主：先收扩展提供的，再补语言服务器的工作区符号。
+async function loadSymbols() {
+  const query = symbolQuery.value
+  if (!query) {
+    symbolRows.value = []
+    symbolError.value = ''
+    return
+  }
+  const seq = ++symbolSeq
+  symbolLoading.value = true
+  symbolError.value = ''
+  try {
+    const rows = await workspaceHost.symbols(
+      { wsId: props.wsId, query },
+      extensions.installed,
+      { limit: 200 },
+    )
+    if (seq !== symbolSeq) return
+    symbolRows.value = rows.map((row) => ({
+      key: `${row.path}:${row.line}:${row.character}:${row.name}`,
+      name: row.name,
+      dir: row.path,
+      line: row.line + 1,
+      hint: row.container || row.kind,
+      ext: row.kind,
+      icon: SYMBOL_ICONS[row.kind] || 'mdi-symbol',
+      path: row.path,
+      targetLine: row.line + 1,
+    }))
+  } catch (err) {
+    if (seq === symbolSeq) {
+      symbolRows.value = []
+      symbolError.value = err && err.message ? err.message : '查询符号出错'
+    }
+  } finally {
+    if (seq === symbolSeq) symbolLoading.value = false
+  }
+}
+
+function scheduleSymbols() {
+  clearTimeout(symbolTimer)
+  symbolRows.value = []
+  symbolLoading.value = false
+  symbolSeq += 1
+  if (!symbolQuery.value) {
+    symbolError.value = ''
+    return
+  }
+  symbolTimer = setTimeout(loadSymbols, 250)
+}
+
 function pick(index) {
   const item = results.value[index]
   if (!item) return
@@ -204,7 +303,11 @@ function pick(index) {
   }
   rememberPath(props.wsId, item.path)
   preferences.activeTab = 'browse'
-  preferences.pendingOpen = { path: item.path, line: 1, seq: Date.now() }
+  preferences.pendingOpen = {
+    path: item.path,
+    line: item.targetLine || 1,
+    seq: Date.now(),
+  }
   close()
 }
 
@@ -213,6 +316,9 @@ watch(
   (on) => {
     if (!on) {
       window.removeEventListener('keydown', onEsc, true)
+      clearTimeout(symbolTimer)
+      symbolSeq += 1
+      symbolRows.value = []
       return
     }
     window.addEventListener('keydown', onEsc, true)
@@ -225,21 +331,29 @@ watch(
   },
 )
 
-onBeforeUnmount(() => window.removeEventListener('keydown', onEsc, true))
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onEsc, true)
+  clearTimeout(symbolTimer)
+  symbolSeq += 1
+})
 
-// 换工作区时丢掉上一条清单。
+// 换工作区时丢掉上一条清单与符号结果。
 watch(
   () => props.wsId,
   () => {
     loaded = false
     prepared.value = []
     recent.value = recentPaths(props.wsId)
+    clearTimeout(symbolTimer)
+    symbolSeq += 1
+    symbolRows.value = []
     if (props.modelValue) loadFiles()
   },
 )
 
 watch(filter, () => {
   active.value = 0
+  if (mode.value === 'symbol') scheduleSymbols()
   nextTick(scrollActiveIntoView)
 })
 
@@ -367,6 +481,11 @@ watch(results, (rows) => {
   white-space: nowrap;
   font-size: 0.74rem;
   opacity: 0.55;
+}
+.quick-line {
+  flex: 0 0 auto;
+  font-size: 0.7rem;
+  opacity: 0.4;
 }
 .quick-ext {
   flex: 0 0 auto;

@@ -77,8 +77,19 @@ export interface ExtensionContext {
   line?: number
   character?: number
   trigger?: string
+  /** 工作区符号查询词。 */
+  query?: string
   settings: { get(key: string): unknown }
   services: ExtensionServices
+}
+
+/** 资源管理器右键菜单拿到的上下文。 */
+export interface ExplorerContext extends ExtensionContext {
+  /** 右键节点的文件名。 */
+  name: string
+  isDir: boolean
+  /** 当前多选的相对路径。 */
+  selected: string[]
 }
 
 export interface SettingRow {
@@ -208,6 +219,75 @@ export interface Keybinding {
   key: string
 }
 
+/** 保存前改写文本；返回空表示这次不接。 */
+export interface SaveHook {
+  id: string
+  /** 按文件后缀认领；不写就接所有文件。 */
+  extensions?: string[]
+  test?: (path: string) => boolean
+  /** 返回新文本即改写，返回空表示不动。 */
+  beforeSave?: (ctx: ExtensionContext) => string | null | Promise<string | null>
+  afterSave?: (ctx: ExtensionContext) => void | Promise<void>
+}
+
+/** 资源管理器右键菜单项：跑的时候拿当前节点与多选。 */
+export interface ExplorerMenuItem {
+  id: string
+  label: string
+  icon?: string
+  hint?: string
+  extensions?: string[]
+  test?: (path: string) => boolean
+  when?: (ctx: ExplorerContext) => boolean
+  disabled?: boolean | ((ctx: ExtensionContext) => boolean)
+  run: (ctx: ExplorerContext) => void | Promise<void>
+}
+
+export interface DecorationLine {
+  /** 行号从 1 起。 */
+  line: number
+  class?: string
+  style?: string
+  title?: string
+  /** 行尾追加的一段文字，像 blame 那样。 */
+  text?: string
+}
+
+export interface DecorationMark {
+  /** 行号从 1 起，列从 0 起；to 缺省到行尾。 */
+  line: number
+  from?: number
+  to?: number
+  class?: string
+  style?: string
+  title?: string
+}
+
+export interface DecorationGutter {
+  line: number
+  text?: string
+  class?: string
+  style?: string
+  title?: string
+}
+
+export interface DecorationSet {
+  lines?: DecorationLine[]
+  marks?: DecorationMark[]
+  gutter?: DecorationGutter[]
+}
+
+export interface WorkspaceSymbol {
+  name: string
+  /** 工作副本相对路径。 */
+  path: string
+  /** 行从 0 起。 */
+  line?: number
+  character?: number
+  kind?: string
+  container?: string
+}
+
 export interface Extension {
   id: string
   /** 必须等于当前宿主接口版本 3。 */
@@ -229,6 +309,10 @@ export interface Extension {
     'editor.completions'?: ((ctx: ExtensionContext) => unknown)[]
     'editor.hovers'?: ((ctx: ExtensionContext) => string | null | Promise<string | null>)[]
     'editor.diagnostics'?: ((ctx: ExtensionContext) => unknown[] | Promise<unknown[]>)[]
+    'editor.decorations'?: ((ctx: ExtensionContext) => DecorationSet | null | Promise<DecorationSet | null>)[]
+    'editor.saveHooks'?: SaveHook[]
+    'explorer.menus'?: ExplorerMenuItem[]
+    'workspace.symbols'?: ((ctx: ExtensionContext) => WorkspaceSymbol[] | Promise<WorkspaceSymbol[]>)[]
     'editor.languages'?: LanguageHandler[]
     'editor.themes'?: EditorTheme[]
     'editor.viewers'?: ViewerView[]

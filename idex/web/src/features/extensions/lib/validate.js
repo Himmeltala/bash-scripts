@@ -48,6 +48,17 @@ function validProvider(item) {
     || (!!item && typeof item.provide === 'function')
 }
 
+function validSaveHook(item) {
+  return !!item && typeof item === 'object'
+    && (typeof item.beforeSave === 'function' || typeof item.afterSave === 'function')
+}
+
+function validExplorerMenu(item) {
+  return !!item && typeof item.id === 'string' && !!item.id
+    && typeof item.label === 'string' && !!item.label
+    && typeof item.run === 'function'
+}
+
 function validLanguage(item) {
   return !!item && typeof item.id === 'string' && !!item.id
     && Array.isArray(item.extensions) && item.extensions.length > 0
@@ -79,6 +90,10 @@ const CHECKS = {
   'editor.completions': validProvider,
   'editor.hovers': validProvider,
   'editor.diagnostics': validProvider,
+  'editor.decorations': validProvider,
+  'editor.saveHooks': validSaveHook,
+  'explorer.menus': validExplorerMenu,
+  'workspace.symbols': validProvider,
   'editor.languages': validLanguage,
   'editor.themes': validTheme,
   'editor.viewers': validViewer,

@@ -45,6 +45,10 @@ lib/exts/idex/
 | `editor.completions` | 补全 |
 | `editor.hovers` | 悬停提示 |
 | `editor.diagnostics` | 诊断 |
+| `editor.decorations` | 编辑器行样式、行尾文字、区间标记与 gutter |
+| `editor.saveHooks` | 保存前改写文本、保存后跑动作 |
+| `explorer.menus` | 资源管理器右键菜单 |
+| `workspace.symbols` | 全局符号搜索（快速打开 `@`），与语言服务器合并 |
 | `editor.languages` | 语言支持：语法着色、语言服务器、格式化选项 |
 | `editor.themes` | 编辑器配色 |
 | `editor.viewers` | 文件预览器 |

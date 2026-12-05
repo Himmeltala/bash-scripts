@@ -11,6 +11,7 @@ import assert from 'node:assert/strict'
 import { EXTENSION_API, createExtensionHost } from '../src/features/extensions/lib/host.js'
 import { createEditorApi } from '../src/features/extensions/lib/editor.js'
 import { createCommandApi } from '../src/features/extensions/lib/commands.js'
+import { onEvent } from '../src/features/extensions/lib/events.js'
 
 function fakeExtension() {
   return {
@@ -30,12 +31,41 @@ function fakeExtension() {
         },
       ],
       'dock.views': [{ id: 'demo-view', title: '示例' }],
+      'editor.saveHooks': [
+        {
+          id: 'js',
+          extensions: ['js'],
+          beforeSave: (ctx) => `${ctx.text}!`,
+          afterSave: (ctx) => ctx.services.events.emit('ext.demo.saved', ctx.path),
+        },
+      ],
+      'editor.decorations': [
+        () => ({ lines: [{ line: 1, class: 'demo-line' }], gutter: [{ line: 1, text: '★' }] }),
+      ],
+      'explorer.menus': [
+        {
+          id: 'js-only',
+          label: '只给 JS',
+          icon: 'mdi-x',
+          extensions: ['js'],
+          run: (ctx) => ctx.path,
+        },
+        {
+          id: 'dirs',
+          label: '只给目录',
+          when: (ctx) => ctx.isDir,
+          run: (ctx) => ctx.selected.length,
+        },
+      ],
     },
   }
 }
 
-function setup(extensions, options) {
-  const host = createExtensionHost(extensions, options)
+function setup(extensions, options = {}) {
+  const host = createExtensionHost(extensions, {
+    settingsFor: (extension) => ({ get: (key) => `${extension.id}:${key}` }),
+    ...options,
+  })
   return { host, editor: createEditorApi(host) }
 }
 
@@ -162,4 +192,48 @@ test('没有扩展时菜单为空，格式化返回 null', async () => {
   const { editor } = setup([])
   assert.deepEqual(editor.menuItems({ path: 'a.js' }), [])
   assert.equal(await editor.format({ path: 'a.js', text: 'x' }), null)
+})
+
+test('保存钩子：保存前按顺序改写文本，保存后发事件', async () => {
+  const { editor } = setup([fakeExtension()])
+  const text = await editor.beforeSave({ path: 'a.js', text: 'x' }, ['demo'])
+  assert.equal(text, 'x!')
+  assert.equal(await editor.beforeSave({ path: 'a.ts', text: 'x' }, ['demo']), 'x')
+
+  const seen = []
+  const off = onEvent('ext.demo.saved', (path) => seen.push(path))
+  editor.afterSave({ path: 'a.js' }, ['demo'])
+  await Promise.resolve()
+  off()
+  assert.deepEqual(seen, ['a.js'])
+})
+
+test('编辑器装饰按扩展合并三类', async () => {
+  const { editor } = setup([fakeExtension()])
+  const spec = await editor.decorations({ path: 'a.js', text: '' }, ['demo'])
+  assert.deepEqual(spec.lines, [{ line: 1, class: 'demo-line' }])
+  assert.deepEqual(spec.gutter, [{ line: 1, text: '★' }])
+  assert.deepEqual(spec.marks, [])
+})
+
+test('资源管理器菜单按扩展名与 when 过滤，run 拿到节点上下文', () => {
+  const { editor } = setup([fakeExtension()])
+  const js = editor.explorerMenuItems(
+    { path: 'src/a.js', name: 'a.js', isDir: false, selected: [] },
+    ['demo'],
+  )
+  assert.deepEqual(js.map((item) => item.label), ['只给 JS'])
+
+  const ts = editor.explorerMenuItems(
+    { path: 'src/a.ts', name: 'a.ts', isDir: false, selected: [] },
+    ['demo'],
+  )
+  assert.deepEqual(ts, [])
+
+  const dir = editor.explorerMenuItems(
+    { path: 'src', name: 'src', isDir: true, selected: ['src', 'src/a.ts'] },
+    ['demo'],
+  )
+  assert.deepEqual(dir.map((item) => item.label), ['只给目录'])
+  assert.equal(dir[0].run(), 2)
 })

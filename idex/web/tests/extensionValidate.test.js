@@ -61,7 +61,7 @@ test('命令、快捷键、提供者与权限也校验', () => {
 })
 
 test('apiVersion 缺失或不同都不登记', () => {
-  const host = createExtensionHost([])
+  const host = createExtensionHost([], { settingsFor: () => ({ get: () => undefined }) })
   host.setExtensions([{ id: 'none' }, { id: 'old', apiVersion: EXTENSION_API - 1 }])
   assert.deepEqual(host.extensions, [])
 })
@@ -76,7 +76,7 @@ test('setExtensions 启动扩展，替换清单前先清理', () => {
       return () => events.push('off')
     },
   }
-  const host = createExtensionHost([])
+  const host = createExtensionHost([], { settingsFor: () => ({ get: () => undefined }) })
   host.setExtensions([extension])
   assert.deepEqual(events, ['on'])
   host.setExtensions([])
@@ -94,7 +94,7 @@ test('setEnabled 控制启动与清理，卸载即清理', () => {
       return () => events.push('off')
     },
   }
-  const host = createExtensionHost([])
+  const host = createExtensionHost([], { settingsFor: () => ({ get: () => undefined }) })
   host.setExtensions([extension])
   assert.deepEqual(events, ['on'])
   host.setEnabled([])
@@ -118,7 +118,7 @@ test('状态栏条目也校验', () => {
 })
 
 test('activate 抛错不影响其他扩展登记', () => {
-  const host = createExtensionHost([])
+  const host = createExtensionHost([], { settingsFor: () => ({ get: () => undefined }) })
   host.setExtensions([
     { id: 'boom', apiVersion: EXTENSION_API, activate: () => { throw new Error('boom') } },
     { id: 'ok', apiVersion: EXTENSION_API, contributes: { 'x.y': [{ v: 1 }] } },

@@ -170,6 +170,48 @@ def lsp_hover_text(raw):
     return "\n\n".join(item for item in parts if item)[:4000]
 
 
+def normalize_workspace_symbols(raw, root, limit=MAX_LOCATIONS):
+    """workspace/symbol 的结果换成工作副本相对路径；越界条目丢掉。"""
+    out = []
+    seen = set()
+    for item in raw or []:
+        if not isinstance(item, dict):
+            continue
+        name = str(item.get("name") or "")
+        location = item.get("location") if isinstance(item.get("location"), dict) else item
+        if not name or not isinstance(location, dict):
+            continue
+        path = uri_to_path(location.get("uri"))
+        if not path or not inside(root, path):
+            continue
+        start = (location.get("range") or {}).get("start") or {}
+        try:
+            line = int(start.get("line", 0))
+            character = int(start.get("character", 0))
+        except (TypeError, ValueError):
+            continue
+        rel = os.path.relpath(path, root).replace(os.sep, "/")
+        mark = (rel, line, character, name)
+        if mark in seen:
+            continue
+        seen.add(mark)
+        kind = item.get("kind")
+        label = SYMBOL_KINDS.get(kind, "symbol") if isinstance(kind, int) else "symbol"
+        out.append(
+            {
+                "name": name,
+                "kind": label,
+                "path": rel,
+                "line": line,
+                "character": character,
+                "container": str(item.get("containerName") or ""),
+            }
+        )
+        if len(out) >= limit:
+            break
+    return out
+
+
 def normalize_symbols(raw):
     """LSP 的 DocumentSymbol[] 或 SymbolInformation[] 摊平成带层级的列表。"""
     out = []

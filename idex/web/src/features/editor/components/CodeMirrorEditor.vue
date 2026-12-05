@@ -29,6 +29,7 @@ import { handlerOf } from '../core/handlers/registry.js'
 import { registerEditorCommands } from '../core/commandBridge.js'
 import { languageExtension } from '../core/languageExtension.js'
 import { jumpHintExtension } from '../core/jumpHint.js'
+import { extDecorationExtension, extGutterExtension, pushExtDecorations } from '../core/extDecorations.js'
 import { editorThemeExtensions, minimapHighlight } from '../core/themes.js'
 import {
   completionAnchor,
@@ -73,6 +74,8 @@ const props = defineProps({
   diff: { type: Object, default: () => ({}) },
   // 按住 Ctrl 悬浮符号时问有没有定义，有才画下划线。
   canDefine: { type: Function, default: null },
+  // 扩展装饰：收 (path, text) 回 { lines, marks, gutter }，输入停下再问。
+  decorate: { type: Function, default: null },
 })
 
 const emit = defineEmits([
@@ -93,6 +96,11 @@ const language = new Compartment()
 const appearance = new Compartment()
 const minimapConf = new Compartment()
 const keymapConf = new Compartment()
+// 扩展没给 gutter 标记时不挂那条 gutter，免得白占一列。
+const extGutterConf = new Compartment()
+let extGutterOn = false
+let decorTimer = 0
+let decorSeq = 0
 const requests = latestRequests()
 let view = null
 let foldedRanges = []
@@ -374,6 +382,7 @@ const updateListener = EditorView.updateListener.of((update) => {
     const text = update.state.doc.toString()
     if (text !== props.modelValue) emit('update:modelValue', text)
     emit('edit')
+    scheduleDecorations(500)
   }
   if (update.docChanged || update.selectionSet) {
     const at = positionOf(update.state.selection.main.head)
@@ -456,6 +465,41 @@ function hintResolver() {
   return (symbol) => props.canDefine({ ...symbol, path: props.path })
 }
 
+// 扩展装饰：输入停下再问一次，序号对不上就丢掉回来晚的结果。
+function scheduleDecorations(delay = 0) {
+  if (typeof props.decorate !== 'function') return
+  clearTimeout(decorTimer)
+  decorTimer = setTimeout(runDecorations, delay)
+}
+
+async function runDecorations() {
+  if (!view || typeof props.decorate !== 'function') return
+  const seq = ++decorSeq
+  const path = props.path
+  const text = view.state.doc.toString()
+  let spec = null
+  try {
+    spec = await props.decorate(path, text)
+  } catch (err) {
+    console.warn('[idex] 扩展装饰出错', err)
+    return
+  }
+  if (seq !== decorSeq || !view || props.path !== path) return
+  applyDecorations(spec)
+}
+
+function applyDecorations(spec) {
+  if (!view) return
+  const needGutter = !!(spec && spec.gutter && spec.gutter.length)
+  if (needGutter !== extGutterOn) {
+    extGutterOn = needGutter
+    view.dispatch({
+      effects: extGutterConf.reconfigure(needGutter ? extGutterExtension : []),
+    })
+  }
+  pushExtDecorations(view, spec || { lines: [], marks: [], gutter: [] })
+}
+
 function buildExtensions() {
   return [
     editorSetup,
@@ -466,6 +510,8 @@ function buildExtensions() {
     keymapConf.of([Prec.high(keymap.of(findKeys())), keymap.of(editorKeys())]),
     lintGutter(),
     diffGutter(),
+    extDecorationExtension,
+    extGutterConf.of([]),
     language.of(languageExtension(handlerOf(props.path), props.path)),
     autocompletion({ override: [completionSource], activateOnTyping: true }),
     domEvents,
@@ -484,6 +530,7 @@ onMounted(() => {
   })
   pushMarkers(view, props.markers)
   setCollapsedRanges(props.collapsedRanges)
+  scheduleDecorations()
   // 右键菜单按文件路径找执行器，菜单在面板那边渲染。
   stopCommands = registerEditorCommands(props.path, runCommand)
 })
@@ -492,6 +539,8 @@ onBeforeUnmount(() => {
   stopCommands()
   clearTimeout(debounceTimer)
   clearTimeout(hoverTimer)
+  clearTimeout(decorTimer)
+  decorSeq += 1
   requests.cancel()
   if (pendingResolve) pendingResolve(null)
   view?.destroy()
@@ -525,6 +574,23 @@ watch(
   () => props.collapsedRanges,
   (ranges) => setCollapsedRanges(ranges),
   { deep: true },
+)
+
+// 换文件先清掉上一份装饰，再按新文件问一次。
+watch(
+  () => props.path,
+  () => {
+    clearTimeout(decorTimer)
+    decorSeq += 1
+    applyDecorations(null)
+    scheduleDecorations()
+  },
+)
+
+// 扩展安装状态或宿主提供者换了，按当前文本重问一次。
+watch(
+  () => props.decorate,
+  () => scheduleDecorations(),
 )
 
 watch(
@@ -646,5 +712,23 @@ defineExpose({ locate, resetScroll, setCollapsedRanges })
 
 :deep(.cm-diff-mark.delete) {
   background: #c62828;
+}
+
+/* 扩展装饰的默认样子；插件可用 ui.injectStyle 再细化。 */
+:deep(.cm-ext-gutter) {
+  padding: 0 2px;
+}
+
+:deep(.cm-ext-gutter-mark) {
+  display: block;
+  font-size: 0.72rem;
+  line-height: 1;
+  opacity: 0.75;
+}
+
+:deep(.cm-ext-widget) {
+  margin-left: 8px;
+  font-size: 0.76em;
+  opacity: 0.55;
 }
 </style>

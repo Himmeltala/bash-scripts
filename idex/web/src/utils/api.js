@@ -167,6 +167,7 @@ export const api = {
   clearLogs: () => call('POST', '/logs/clear', {}),
   // 整份文件的符号大纲。
   symbols: (ws, path, text) => call('POST', '/lsp/symbols', { ws, path, text }),
+  workspaceSymbols: (ws, query) => call('POST', '/lsp/workspace-symbols', { ws, query }),
   // 悬停信息：类型、函数签名、文档摘要。
   hover: (ws, path, text, line, character) =>
     call('POST', '/lsp/hover', { ws, path, text, line, character }),
