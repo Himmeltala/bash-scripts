@@ -53,7 +53,7 @@ defineProps({
 }
 .short {
   font-weight: 600;
-  font-family: var(--idex-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-family: var(--idex-editor-font, var(--bash-font-mono, monospace));
 }
 .time {
   opacity: 0.65;
@@ -75,6 +75,6 @@ defineProps({
 }
 .full {
   word-break: break-all;
-  font-family: var(--idex-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-family: var(--idex-editor-font, var(--bash-font-mono, monospace));
 }
 </style>

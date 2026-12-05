@@ -39,10 +39,24 @@ export const extHoverState = shallowReactive({
 })
 
 let hoverTimer = 0
+let hideTimer = 0
 
-function hideExtHover() {
+// 鼠标从标记移到卡片要穿过一点空隙，先留一小段时间再收。
+function scheduleHideExtHover() {
+  clearTimeout(hideTimer)
+  hideTimer = window.setTimeout(() => {
+    extHoverState.visible = false
+  }, 240)
+}
+
+// 指针进了卡片就别收，出了再按上面的宽限收。
+export function holdExtHover() {
   clearTimeout(hoverTimer)
-  extHoverState.visible = false
+  clearTimeout(hideTimer)
+}
+
+export function releaseExtHover() {
+  scheduleHideExtHover()
 }
 
 function showExtHover(target, payload) {
@@ -63,8 +77,11 @@ function showExtHover(target, payload) {
 
 // 行尾文字与 gutter 标记共用：元素自己挂进出事件，重绘后自动跟着新的 DOM。
 function bindExtHover(el, payload) {
-  el.addEventListener('mouseenter', () => showExtHover(el, payload))
-  el.addEventListener('mouseleave', hideExtHover)
+  el.addEventListener('mouseenter', () => {
+    holdExtHover()
+    showExtHover(el, payload)
+  })
+  el.addEventListener('mouseleave', scheduleHideExtHover)
 }
 
 // 行尾的一段文字：Git blame、行内提示之类都从这里画。

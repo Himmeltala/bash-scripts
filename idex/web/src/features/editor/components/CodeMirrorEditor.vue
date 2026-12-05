@@ -17,6 +17,8 @@
         ref="hoverBox"
         class="cm-ext-hover"
         :style="{ left: extHoverState.left + 'px', top: extHoverState.top + 'px' }"
+        @mouseenter="holdExtHover"
+        @mouseleave="releaseExtHover"
       >
         <component :is="extHoverState.component" v-bind="extHoverState.props" />
       </div>
@@ -44,7 +46,9 @@ import {
   extDecorationExtension,
   extGutterExtension,
   extHoverState,
+  holdExtHover,
   pushExtDecorations,
+  releaseExtHover,
 } from '../core/extDecorations.js'
 import { editorThemeExtensions, minimapHighlight } from '../core/themes.js'
 import {
@@ -780,6 +784,6 @@ defineExpose({ locate, resetScroll, setCollapsedRanges })
 .cm-ext-hover {
   position: fixed;
   z-index: 10000;
-  pointer-events: none;
+  pointer-events: auto;
 }
 </style>
