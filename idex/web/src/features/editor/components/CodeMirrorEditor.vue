@@ -244,7 +244,8 @@ function completeAt(args) {
 }
 
 async function completionSource(context) {
-  if (!capabilitiesOf().completion || !handlerOf(props.path).cmLanguage(props.path)) return null
+  // 扩展补全不依赖语言服务器，只要有语言处理就算候选。
+  if (!handlerOf(props.path).cmLanguage(props.path)) return null
   const text = currentText()
   const anchor = completionAnchor(text, context.pos)
   if (!context.explicit && (!anchor || (anchor.empty && !anchor.trigger))) return null

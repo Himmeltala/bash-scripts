@@ -508,14 +508,23 @@ function capabilitiesOf(path) {
 }
 
 const editorViewProps = computed(() => ({
-  // 先收扩展给的补全项，一条都没有再问语言服务器。
+  // 扩展补全与语言服务器结果合并，同名的先留扩展那条。
   complete: async ({ path, text, line, character, trigger }) => {
     const items = await editorHost.completions(
       { path, text, line, character, trigger },
       extensions.installed,
     )
-    if (items.length) return { items }
-    return api.completion(props.ws.id, path, text, line, character, trigger)
+    // 没装语言服务器时只给扩展补全，不再发必然失败的请求。
+    if (!capabilitiesOf(path).completion) return { items }
+    try {
+      const data = await api.completion(props.ws.id, path, text, line, character, trigger)
+      const more = data && Array.isArray(data.items) ? data.items : []
+      const seen = new Set(items.map((item) => item && item.label))
+      return { items: [...items, ...more.filter((item) => item && !seen.has(item.label))] }
+    } catch (err) {
+      // 语言服务器临时不可用不该拖累扩展补全。
+      return { items }
+    }
   },
   // 先问扩展（Prettier 有配置才接），不接再交给语言服务器。
   format: async ({ path, text }) => {
