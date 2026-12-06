@@ -143,6 +143,7 @@ import {
   useShortcutBindings,
 } from './features/settings/composables/useSettings'
 import { applyEditorFont } from './features/editor/core/fonts'
+import { activeEditorSelection, applyActiveEditorEdit } from './features/editor/lib/activeEditor'
 import { useTerminalsStore } from './stores/terminals'
 import { useDockStore } from './stores/dock'
 import { useCommandsStore } from './stores/commands'
@@ -229,6 +230,9 @@ setExtensionServices({
   editor: {
     active: () => activeFile.value,
     open: (path, line = 0) => openFile(path, line),
+    // 当前选区与替换：浏览页挂载时登记，没开编辑器时选择为空、改写抛错。
+    selection: () => activeEditorSelection(),
+    applyEdit: (range, text) => applyActiveEditorEdit(range, text),
   },
   // 按工作区与目录新开终端：目录是工作副本相对路径，空串就用根。
   terminal: {

@@ -117,6 +117,14 @@ function resetScroll() {
   innerRef.value?.resetScroll()
 }
 
+function selection() {
+  return innerRef.value?.selection?.() || null
+}
+
+function applyEdit(range, text) {
+  return innerRef.value ? innerRef.value.applyEdit(range, text) : false
+}
+
 function setCollapsedRanges(ranges) {
   innerRef.value?.setCollapsedRanges(ranges)
 }
@@ -134,10 +142,10 @@ onMounted(async () => {
     return
   }
   flushPending()
-  if (props.register) props.register({ locate, resetScroll })
+  if (props.register) props.register({ locate, resetScroll, selection, applyEdit })
 })
 
-defineExpose({ locate, resetScroll, setCollapsedRanges })
+defineExpose({ locate, resetScroll, setCollapsedRanges, selection, applyEdit })
 
 onBeforeUnmount(() => {
   if (props.register) props.register(null)

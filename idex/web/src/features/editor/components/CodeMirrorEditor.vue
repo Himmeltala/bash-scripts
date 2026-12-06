@@ -697,6 +697,45 @@ function locate(line, column) {
   locateInView(view, line, column)
 }
 
+// 行号 1 起、列 0 起；与 LSP 的位置约定一致。
+function offsetOfPosition(doc, position) {
+  if (!position) return -1
+  const line = Number(position.line)
+  const character = Number(position.character)
+  if (!Number.isInteger(line) || line < 1 || line > doc.lines) return -1
+  const target = doc.line(line)
+  const column = Number.isInteger(character) ? character : 0
+  return target.from + Math.min(Math.max(column, 0), target.length)
+}
+
+function selection() {
+  if (!view) return null
+  const main = view.state.selection.main
+  const start = view.state.doc.lineAt(main.from)
+  const end = view.state.doc.lineAt(main.to)
+  return {
+    path: props.path,
+    from: { line: start.number, character: main.from - start.from },
+    to: { line: end.number, character: main.to - end.from },
+    text: view.state.sliceDoc(main.from, main.to),
+  }
+}
+
+// 用一次事务替换区间文本；撤销仍走编辑器的历史。范围越界或没有视图就不改。
+function applyEdit(range, text) {
+  if (!view) return false
+  const from = offsetOfPosition(view.state.doc, range && range.from)
+  const to = range && range.to ? offsetOfPosition(view.state.doc, range.to) : from
+  if (from < 0 || to < 0 || to < from) return false
+  const insert = String(text ?? '')
+  view.dispatch({
+    changes: { from, to, insert },
+    selection: { anchor: from + insert.length },
+  })
+  view.focus()
+  return true
+}
+
 function resetScroll() {
   resetViewScroll(view)
 }
@@ -720,7 +759,7 @@ function setCollapsedRanges(ranges) {
   view.dispatch({ effects })
 }
 
-defineExpose({ locate, resetScroll, setCollapsedRanges })
+defineExpose({ locate, resetScroll, setCollapsedRanges, selection, applyEdit })
 </script>
 
 <style scoped>

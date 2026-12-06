@@ -19,6 +19,26 @@ export interface ExtensionUi {
   injectStyle: (css: string) => () => void
 }
 
+export interface EditorPosition {
+  // 行号从 1 起。
+  line: number
+  // 列从 0 起。
+  character: number
+}
+
+export interface EditorRange {
+  from: EditorPosition
+  // 省略时是插入点。
+  to?: EditorPosition
+}
+
+export interface EditorSelection {
+  path: string
+  from: EditorPosition
+  to: EditorPosition
+  text: string
+}
+
 export interface WorkspaceInfo {
   id: string
   root: string
@@ -49,10 +69,14 @@ export interface ExtensionServices {
     current: () => WorkspaceInfo | null
     list: () => WorkspaceInfo[]
   }
-  // 编辑器入口：当前活动文件与打开文件。
+  // 编辑器入口：当前活动文件、打开文件、选区与文本替换。
   editor?: {
     active: () => string
     open: (path: string, line?: number) => void
+    // 当前编辑器选区；没开编辑器或当前视图不支持时为 null。
+    selection: () => EditorSelection | null
+    // 替换区间文本；返回是否应用。行号 1 起、列 0 起。
+    applyEdit: (range: EditorRange, text: string) => boolean
   }
   // 命令互调：id 与命令面板里看到的一致。
   commands?: {

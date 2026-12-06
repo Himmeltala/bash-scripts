@@ -166,6 +166,20 @@ function currentView() {
   return slotActive.value ? viewApi.value : paneRef.value
 }
 
+// 扩展经宿主读写当前编辑器：选区与替换都交给最底层的编辑器实例。
+function selection() {
+  const view = currentView()
+  return view && typeof view.selection === 'function' ? view.selection() : null
+}
+
+function applyEdit(range, text) {
+  const view = currentView()
+  if (!view || typeof view.applyEdit !== 'function') {
+    throw new Error('当前视图不支持修改文本')
+  }
+  return view.applyEdit(range, text)
+}
+
 function registerView(view) {
   viewApi.value = view
   if (view) locateWhenReady()
@@ -363,6 +377,8 @@ defineExpose({
   base,
   newline,
   restore,
+  selection,
+  applyEdit,
 })
 </script>
 

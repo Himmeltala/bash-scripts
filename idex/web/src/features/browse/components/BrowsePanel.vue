@@ -287,6 +287,7 @@ import { lazyComponentOf } from '../../extensions/lib/lazyComponent.js'
 import { emitEvent } from '../../extensions/lib/events.js'
 import { activeFile } from '../lib/activeFile.js'
 import { runEditorCommand } from '../../editor/core/commandBridge.js'
+import { setActiveEditorApi } from '../../editor/lib/activeEditor.js'
 import { matchesBinding } from '../../settings/lib/shortcuts'
 import { useDiagnostics } from '../../editor/composables/useDiagnostics'
 import { useCodeIndex } from '../../editor/composables/useCodeIndex'
@@ -1392,6 +1393,18 @@ onMounted(async () => {
   window.addEventListener('mouseup', onNavMouse, true)
   window.addEventListener('auxclick', onNavMouse, true)
   window.addEventListener('pagehide', rememberSession)
+  // 插件经 services.editor 读写当前编辑器时走这里。
+  setActiveEditorApi({
+    selection: () => {
+      const editor = activePath.value ? editorOf(activePath.value) : null
+      return editor && typeof editor.selection === 'function' ? editor.selection() : null
+    },
+    applyEdit: (range, text) => {
+      const editor = activePath.value ? editorOf(activePath.value) : null
+      if (!editor || typeof editor.applyEdit !== 'function') throw new Error('当前没有打开的编辑器')
+      return editor.applyEdit(range, text)
+    },
+  })
   loadServers()
   if (keptExpanded.length) treeRef.value?.restoreExpanded(keptExpanded)
   const tab = tabOf(tabs.value, activePath.value) || tabs.value[0] || null
@@ -1415,6 +1428,7 @@ function rememberSession() {
 
 onBeforeUnmount(() => {
   rememberSession()
+  setActiveEditorApi(null)
   window.removeEventListener('keydown', onPanelKey)
   window.removeEventListener('mousedown', onNavMouse, true)
   window.removeEventListener('mouseup', onNavMouse, true)
